@@ -6996,8 +6996,8 @@ function mnShow(id, keepScroll) {
         }
       });
     });
-    // 샘플 신청(생산본부 생산): 생산일 발주서에서 이미 빠졌지만 출고일이 아직인 샘플 (예: 어제 생산 · 오늘 출고)
-    (carrySmp.pairs || []).forEach(x => { if(x.pd >= from && inWin(x.pd, x.sd)) add(x.id, x.p, '샘플' + (x.who ? ' · ' + x.who : ''), x.pd, x.sd, 'smp'); });
+    // 샘플 신청은 출고 대기에 넣지 않음: 재고 이월(전일재고·재고 현황)은 샘플을 출고일에 빼므로,
+    //  어제 생산해 오늘 나가는 샘플은 이미 오늘 가용 재고(전일재고)에 들어 있음 — 출고 대기에 또 넣으면 실물이 두 번 잡힘
     return { map, det };
   }
   window.__phys = { stockPendingAt };   // (점검용)
