@@ -8762,7 +8762,8 @@ function mnShow(id, keepScroll) {
     const dow = dowLabel(v);
     let warn = '';
     if(v && v < currentDateKey) warn = '⚠ 납품일보다 이른 날짜입니다';
-    else if(v && (dow === '토' || dow === '일')) warn = `⚠ ${dow}요일은 출고하지 않는 날입니다`;
+    // 일요일은 출고일(쿠팡 등)이라 안내 없음. 토요일은 원래 출고일이 아니지만 출고할 수도 있어 안내만 (지정은 그대로 됨)
+    else if(v && dow === '토') warn = '⚠ 토요일은 원래 출고일이 아닙니다 (그대로 지정할 수 있습니다)';
     el.textContent = (v ? `(${dow})` : '') + (warn ? ' ' + warn : '');
     el.style.color = warn ? 'var(--danger,#c0392b)' : 'var(--muted)';
     el.style.fontWeight = warn ? '700' : '400';
