@@ -6982,7 +6982,7 @@ function mnShow(id, keepScroll) {
     const map = {}, det = [];
     if(!carryIsKey(T)) return { map, det };
     const from = sampleAddDays(T, -14);
-    const add = (id, q, company, od, sd) => { q = Number(q) || 0; if(!(q > 0) || id === '_meta') return; map[id] = carryRound((map[id] || 0) + q); det.push({ id, q, company, orderDate: od, shipDate: sd }); };
+    const add = (id, q, company, od, sd, kind) => { q = Number(q) || 0; if(!(q > 0) || id === '_meta') return; map[id] = carryRound((map[id] || 0) + q); det.push({ id, q, company, orderDate: od, shipDate: sd, kind: kind || 'order' }); };
     const inWin = (od, sd) => endOfDay ? (od <= T && sd > T) : (od < T && sd >= T);
     Object.keys(ordersByDate).filter(k => carryIsKey(k) && k >= from && k <= T).forEach(k => {
       const orders = ordersPhys(k) || {};
@@ -6996,12 +6996,14 @@ function mnShow(id, keepScroll) {
         }
       });
     });
+    // 샘플 신청(생산본부 생산): 생산일 발주서에서 이미 빠졌지만 출고일이 아직인 샘플 (예: 어제 생산 · 오늘 출고)
+    (carrySmp.pairs || []).forEach(x => { if(x.pd >= from && inWin(x.pd, x.sd)) add(x.id, x.p, '샘플' + (x.who ? ' · ' + x.who : ''), x.pd, x.sd, 'smp'); });
     return { map, det };
   }
   window.__phys = { stockPendingAt };   // (점검용)
   // 샘플 신청(생산본부 생산 품목)을 날짜별로 모아 둠 — 자동 이월 계산용 (서버에서 읽어 둔 값, 없으면 샘플 없이 계산)
   //  byDay[날짜] = { prod: 그날 생산하는 샘플, ship: 그날 출고하는 샘플, use: 그날 출고하는데 앞서 생산해 둔(재고 사용) 샘플 } — 모두 { 품목id: 팩 }
-  let carrySmp = { at: 0, center: '', byDay: {}, loading: false };
+  let carrySmp = { at: 0, center: '', byDay: {}, pairs: [], loading: false };
   const carrySmpOf = (day, kind) => ((carrySmp.byDay[day] || {})[kind]) || {};
   async function carrySmpLoad(){
     const center = currentDateKey;
@@ -7009,8 +7011,8 @@ function mnShow(id, keepScroll) {
     carrySmp.loading = true;
     try{
       const from = new Date(sampleAddDays(center, -45) + 'T00:00:00'), to = new Date(sampleAddDays(center, 9) + 'T00:00:00');
-      const rows = await sbQuery('sample_requests', `?ship_at=gte.${encodeURIComponent(from.toISOString())}&ship_at=lt.${encodeURIComponent(to.toISOString())}&status=neq.${encodeURIComponent('취소')}&select=ship_at,status,production_method,items&limit=2000`);
-      const byDay = {};
+      const rows = await sbQuery('sample_requests', `?ship_at=gte.${encodeURIComponent(from.toISOString())}&ship_at=lt.${encodeURIComponent(to.toISOString())}&status=neq.${encodeURIComponent('취소')}&select=ship_at,status,production_method,items,requester_name&limit=2000`);
+      const byDay = {}, pairs = [];   // pairs: 앞서 생산해 두고 나중에 출고하는 샘플 (생산일 < 출고일) — 실물/가용 재고의 '출고 대기'용
       const add = (day, kind, id, p) => { const d = byDay[day] = byDay[day] || { prod: {}, ship: {}, use: {} }; d[kind][id] = carryRound((d[kind][id] || 0) + p); };
       (rows || []).forEach(r => {
         if(r.status === '취소') return;
@@ -7020,11 +7022,11 @@ function mnShow(id, keepScroll) {
           const p = Number(i.packs) || 0; if(!p || !i.skuId) return;
           const pd = sampleItemProdDay(r, i);
           add(pd, 'prod', i.skuId, p); add(sd, 'ship', i.skuId, p);
-          if(pd < sd) add(sd, 'use', i.skuId, p);
+          if(pd < sd){ add(sd, 'use', i.skuId, p); pairs.push({ pd, sd, id: i.skuId, p, who: String(r.requester_name || '').trim() }); }
         });
       });
       const changed = JSON.stringify(byDay) !== JSON.stringify(carrySmp.byDay);
-      carrySmp = { at: Date.now(), center, byDay, loading: false };
+      carrySmp = { at: Date.now(), center, byDay, pairs, loading: false };
       return changed;
     }catch(e){ carrySmp.loading = false; console.error(e); return false; }
   }
@@ -9995,7 +9997,7 @@ function mnShow(id, keepScroll) {
       if(PH){
         pdTd.className = 'ps-pv ps-pend'; phTd.className = 'ps-pv ps-phys';
         const dl = PEND.det.filter(x => x.id === id);
-        pdTd.title = dl.length ? dl.map(x => `${x.company} · ${md(x.orderDate)} 발주 → ${md(x.shipDate)} 출고 · ${toIn(x.q)}${per > 0 ? '박스' : '팩'}`).join('\n') : '출고 대기 없음';
+        pdTd.title = dl.length ? dl.map(x => `${x.company} · ${md(x.orderDate)} ${x.kind === 'smp' ? '생산' : '발주'} → ${md(x.shipDate)} 출고 · ${toIn(x.q)}${per > 0 ? '박스' : '팩'}`).join('\n') : '출고 대기 없음';
         pdTd.innerHTML = pend ? `${toIn(pend)}<small> ${U}</small>` : '-';
       }
       const refresh = ()=>{
@@ -28448,7 +28450,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       else if(!items.length){ t.innerHTML = '<div class="sub">조건에 맞는 자재가 없습니다.</div>'; }
       else {
         t.innerHTML = `<table class="mat-t"><thead><tr><th>ERP 코드</th><th>품목</th><th>구분</th><th>현재고</th><th>안전재고</th><th>상태</th><th>소비기한 (가장 빠른 것)</th><th>최근 입고·생산일</th><th>재고 실사 (실제 수량 입력)</th></tr></thead><tbody>${items.map(r => {
-          if(r.prod) return `<tr data-sku="${escapeHtml(r.id)}"><td>${window.erpCodeCell ? window.erpCodeCell(r.id) : ''}</td><td>${escapeHtml(r.name)}${r.note ? `<div class="sub" style="margin:0;">${escapeHtml(r.note)}</div>` : ''}</td><td>제품</td><td class="n${r.cur < 0 ? ' mat-low' : ''}">${matN(r.cur)} 팩${r.pend ? `<div class="sub" style="margin:0;cursor:help;" title="${escapeHtml(r.pendDet.map(x => `${x.company} · ${x.orderDate.slice(5)} 발주 → ${x.shipDate.slice(5)} 출고 · ${matN(x.q)}팩`).join('\n'))}">가용 · 실물 ${matN(Math.round((r.cur + r.pend) * 100) / 100)}팩 (출고 대기 ${matN(r.pend)})</div>` : ''}</td><td class="n">-</td><td></td><td>${invExpBadge(r)}${invLotsHtml(r, INV.T)}</td><td>${escapeHtml(r.last || '-')}</td><td><span class="sub" style="margin:0;">발주취합 › 제품 재고(전일 재고)에서 고침</span></td></tr>`;
+          if(r.prod) return `<tr data-sku="${escapeHtml(r.id)}"><td>${window.erpCodeCell ? window.erpCodeCell(r.id) : ''}</td><td>${escapeHtml(r.name)}${r.note ? `<div class="sub" style="margin:0;">${escapeHtml(r.note)}</div>` : ''}</td><td>제품</td><td class="n${r.cur < 0 ? ' mat-low' : ''}">${matN(r.cur)} 팩${r.pend ? `<div class="sub" style="margin:0;cursor:help;" title="${escapeHtml(r.pendDet.map(x => `${x.company} · ${x.orderDate.slice(5)} ${x.kind === 'smp' ? '생산' : '발주'} → ${x.shipDate.slice(5)} 출고 · ${matN(x.q)}팩`).join('\n'))}">가용 · 실물 ${matN(Math.round((r.cur + r.pend) * 100) / 100)}팩 (출고 대기 ${matN(r.pend)})</div>` : ''}</td><td class="n">-</td><td></td><td>${invExpBadge(r)}${invLotsHtml(r, INV.T)}</td><td>${escapeHtml(r.last || '-')}</td><td><span class="sub" style="margin:0;">발주취합 › 제품 재고(전일 재고)에서 고침</span></td></tr>`;
           const i = r.item, cur = r.cur, low = r.low, rawn = MAT.rawIn[i.id];
           return `<tr data-id="${escapeHtml(i.id)}"${i.off ? ' style="opacity:.55;"' : ''}><td>${window.erpCodeCell ? window.erpCodeCell(i.id) : ''}</td><td>${escapeHtml(i.name)}${rawn > 0 ? `<div class="sub" style="margin:0;">원물선별 입고 +${matN(rawn)}${escapeHtml(i.unit)}${(MAT.rawWaste || {})[i.id] > 0 ? ` · 선별 폐기 −${matN(MAT.rawWaste[i.id])}${escapeHtml(i.unit)}` : ''}${(MAT.rawShip || {})[i.id] > 0 ? ` · 선별 출고(외부) −${matN(MAT.rawShip[i.id])}${escapeHtml(i.unit)}` : ''} 포함</div>` : ''}</td><td>${MAT_KIND[i.kind] || ''}</td><td class="n${low ? ' mat-low' : ''}">${matN(cur)} ${escapeHtml(i.unit)}</td><td class="n">${Number(i.safety) > 0 ? matN(i.safety) + ' ' + escapeHtml(i.unit) : '-'}</td><td>${low ? '<span class="mat-low">⚠ 부족</span>' : (Number(i.safety) > 0 ? '<span class="mat-ok">정상</span>' : '')}</td><td>${invExpBadge(r)}${invLotsHtml(r, INV.T)}</td><td>${escapeHtml(matLastIn(i.id) || '-')}</td><td style="white-space:nowrap;"><input type="text" class="mat-cnt" inputmode="decimal" placeholder="실제 수량" style="width:90px;"> <button type="button" class="btn-ghost small-btn mat-cnt-btn">맞추기</button></td></tr>`;
         }).join('')}</tbody></table>`;
