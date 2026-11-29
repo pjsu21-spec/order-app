@@ -12673,6 +12673,7 @@ function mnShow(id, keepScroll) {
     if(ibIsImg(x)){   // 발주표 이미지 → 이미지 읽기 (같은 날짜면 지금 인식 결과에 합침)
       ibMarkDone(x.file); ibRender();
       const card = document.getElementById('msg-input'); if(card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if(typeof window.imgDraftRestore === 'function') window.imgDraftRestore();
       if(typeof window.imgOrderRun === 'function') window.imgOrderRun([x.file]);
       return;
     }
@@ -12702,6 +12703,7 @@ function mnShow(id, keepScroll) {
       if(imgs.length){   // 카톡에서 발주표 이미지를 공유: 여러 장이면 한꺼번에 읽어 같은 날짜는 합침
         const go = document.querySelector('.order-sub-nav-btn[data-order-panel="panel-order"]'); if(go && !go.classList.contains('active')) go.click();
         imgs.forEach(x => ibMarkDone(x.file)); ibRender();
+        if(typeof window.imgDraftRestore === 'function') window.imgDraftRestore();   // 앞서 공유한 이미지의 인식 결과에 이어서 합침
         if(typeof window.imgOrderRun === 'function') window.imgOrderRun(imgs.map(x => x.file));
         const ta = document.getElementById('msg-input'); if(ta) ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
@@ -13262,6 +13264,20 @@ function mnShow(id, keepScroll) {
         imgShowGroup(g.date, g.list, null);
       });
       msg.appendChild(document.createElement('br')); msg.appendChild(b);
+      // 날짜를 잘못 읽었거나 같은 발주인데 날짜만 다른 경우: 지금 인식 결과에 그대로 합치기
+      if(imgPreviewOpen()){
+        const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'btn-ghost small-btn img-pend'; mb.style.margin = '4px 6px 0 0';
+        mb.textContent = `➕ 지금 결과에 합치기 (${g.list.length}장)`;
+        mb.title = '날짜를 잘못 읽었거나 같은 발주라면, 날짜는 지금 결과 그대로 두고 수량만 더합니다';
+        mb.addEventListener('click', () => {
+          if(!imgPreviewOpen()){ toast('합칠 인식 결과가 없습니다'); return; }
+          IMG_OCR.pending.splice(i, 1);
+          imgShowGroup(currentParsed.imgDate, g.list, currentParsed);
+          imgMsg(`이미지 ${g.list.length}장을 지금 결과에 합쳤습니다 — TTL과 대조한 뒤 확정하세요`);
+          imgPaintPending();
+        });
+        msg.appendChild(mb);
+      }
     });
   }
   function imgShowGroup(date, list, base){
@@ -13273,8 +13289,36 @@ function mnShow(id, keepScroll) {
     list.forEach(x => imgMergeInto(parsed, x.res, ++no));
     imgPaintNote(parsed);
     renderParsed(parsed);
+    imgDraftSave(parsed);
     return parsed;
   }
+  // ── 이미지 인식 결과 임시 보관 (휴대폰) ──
+  //  휴대폰에서 카톡 이미지를 한 장씩 공유하면 공유할 때마다 앱이 새로 열려, 앞 이미지의 인식 결과가 사라지고 수량이 합쳐지지 않았음
+  //  → 확정·취소 전의 이미지 인식 결과를 이 기기에 잠시(2시간) 보관했다가, 다음 이미지를 공유받으면 거기에 이어서 합침
+  const IMG_DRAFT_KEY = 'img-order-draft', IMG_DRAFT_MS = 2 * 3600 * 1000;
+  function imgDraftSave(parsed){
+    try{
+      if(!parsed || !parsed.imgMeta) return;
+      const M = parsed.imgMeta;
+      const p = Object.assign({}, parsed, { imgMeta: Object.assign({}, M, { none: [...M.none], hashes: [...M.hashes] }) });
+      localStorage.setItem(IMG_DRAFT_KEY, JSON.stringify({ at: Date.now(), dk: currentDateKey, parsed: p }));
+    }catch(e){ /* 보관 못 해도 지금 화면은 그대로 */ }
+  }
+  function imgDraftClear(){ try{ localStorage.removeItem(IMG_DRAFT_KEY); }catch(e){} }
+  // 보관해 둔 결과가 있으면(같은 날짜·2시간 이내·지금 다른 인식 결과가 없을 때) 화면에 다시 띄움 → 이어서 읽는 이미지가 여기에 합쳐짐
+  function imgDraftRestore(){
+    try{
+      if(currentParsed && document.getElementById('preview-card').style.display !== 'none') return false;
+      const v = JSON.parse(localStorage.getItem(IMG_DRAFT_KEY) || 'null');
+      if(!v || !v.parsed || Date.now() - (v.at || 0) > IMG_DRAFT_MS || v.dk !== currentDateKey){ imgDraftClear(); return false; }
+      const p = v.parsed, M = p.imgMeta || {};
+      p.imgMeta = Object.assign({ count: 0, warns: [], errs: [], multi: false }, M, { none: new Set(M.none || []), hashes: new Set(M.hashes || []) });
+      renderParsed(p);
+      toast(`🖼 앞서 읽어 둔 이미지 ${p.imgMeta.count}장 결과에 이어서 합칩니다 (확정 전)`);
+      return true;
+    }catch(e){ imgDraftClear(); return false; }
+  }
+  window.imgDraftRestore = imgDraftRestore;
   async function imgOrderRun(input){
     const files = (Array.isArray(input) ? input : [input]).filter(f => f && /^image\//.test(f.type || ''));
     if(!files.length && !IMG_OCR.queue.length){ toast('이미지 파일을 골라 주세요'); return; }
@@ -13345,6 +13389,7 @@ function mnShow(id, keepScroll) {
   });
 
   document.getElementById('cancel-preview-btn').addEventListener('click', ()=>{
+    imgDraftClear();
     if(parsedQueue && parsedQueue.added.length) toast(`여러 업체 발주 중 ${parsedQueue.added.length}곳은 이미 추가됐습니다 (${parsedQueue.added.join(', ')}) — 나머지만 취소합니다`);
     parsedQueue = null;
     document.getElementById('preview-card').style.display = 'none';
@@ -13537,6 +13582,7 @@ function mnShow(id, keepScroll) {
     document.getElementById('preview-card').style.display = 'none';
     document.getElementById('msg-input').value = '';
     document.getElementById('parse-status').textContent = '대기중';
+    if(currentParsed && currentParsed.imgMeta) imgDraftClear();   // 이미지로 읽은 발주를 확정함
     currentParsed = null;
     renderUnmatchedAlert();
     toast(company + (isDisp && dispSeq > 1 ? ` ${dispSeq}차 출고로 집계표에 추가되었습니다` : mode === 'part' ? ' 추가 발주가 집계표에 추가되었습니다 (발주 구분)' : ' 발주가 집계표에 추가되었습니다') + (osLines.length ? ` · 샘플 ${osLines.length}품목 동봉` : ''));
