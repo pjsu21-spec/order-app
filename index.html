@@ -27728,6 +27728,17 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(!can) el.querySelectorAll('[data-act="wph"]').forEach(x => { if(Number(x.dataset.np) > 0) x.disabled = false; });   // 권한이 없어도 붙은 사진은 볼 수 있게
   }
   function prInstView(dk, doc){
+    const v = prInstView0(dk, doc), first = {};
+    v.forEach((x, i) => {
+      const id = x.r.item; x.baseSpan = 1;
+      if(!id) return;
+      if(first[id] == null) first[id] = i; else x.baseOf = first[id];   // 같은 품목이 앞에 있음 → 필요kg은 처음 줄에서 한 번만
+      const p = v[i - 1];
+      if(p && p.r.item === id){ const h = p.baseHead == null ? i - 1 : p.baseHead; x.baseHead = h; x.baseMerged = true; x.baseSpan = 0; v[h].baseSpan++; }   // 바로 위와 같은 품목 → 칸 합치기
+    });
+    return v;
+  }
+  function prInstView0(dk, doc){
     return doc.inst.map((r, i) => {
       const extra = prVal(r.extra, prRates.extra), loss = prVal(r.loss, prRates.loss);
       const a = prAuto(dk, r.item, doc.ctKg, extra, loss), item = dict.find(d => d.id === r.item);
@@ -27741,7 +27752,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const m = new Map();
     prInstView(dk, doc).forEach(x => {
       const k = String(x.raw || '').trim(), g = m.get(k) || (m.set(k, { raw: k, kg: 0, ct: 0, base: 0 }).get(k));
-      g.kg += Number(x.kg) || 0; g.ct += Number(x.ct) || 0; g.base += Number(x.base) || 0;
+      g.kg += Number(x.kg) || 0; g.ct += Number(x.ct) || 0; if(x.baseOf == null) g.base += Number(x.base) || 0;
     });
     return [...m.values()].map(g => ({ raw: g.raw, kg: prR(g.kg), ct: prR(g.ct), base: prR(g.base) })).filter(g => g.kg || g.ct || g.base);
   }
@@ -27817,7 +27828,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       h += `<tr data-id="${x.r.id}"><td><input data-f="lbl" value="${escapeHtml(x.r.lbl || '')}" placeholder="${x.i + 1}차" style="width:56px;"></td>
         <td><input data-f="raw" value="${escapeHtml(x.r.raw || '')}" placeholder="${escapeHtml(x.a.raw || '원물')}" style="width:90px;"></td>
         <td><select data-f="item" style="max-width:170px;"><option value="">품목 선택</option>${opts}</select></td>
-        <td class="pr-base" style="color:var(--muted);text-align:right;">${x.base === '' ? '' : Number(x.base).toLocaleString()}</td>
+        ${x.baseMerged ? '' : x.baseOf != null ? `<td${x.baseSpan > 1 ? ` rowspan="${x.baseSpan}"` : ''} style="color:var(--muted);text-align:center;font-size:11px;vertical-align:middle;" title="같은 품목의 필요kg은 ${escapeHtml(view[x.baseOf].lbl)} 줄에 한 번만 셉니다">↑ ${escapeHtml(view[x.baseOf].lbl)}</td>` : `<td class="pr-base"${x.baseSpan > 1 ? ` rowspan="${x.baseSpan}" title="같은 품목 ${x.baseSpan}줄의 필요kg (품목 전체 기준 — 줄마다 따로 더하지 않음)"` : ''} style="color:var(--muted);text-align:right;${x.baseSpan > 1 ? 'vertical-align:middle;background:#faf8f5;' : ''}">${x.base === '' ? '' : Number(x.base).toLocaleString()}</td>`}
         <td><input data-f="extra" type="text" inputmode="decimal" autocomplete="off" value="${x.r.extra == null ? '' : escapeHtml(String(x.r.extra))}" placeholder="${prRates.extra ? prRates.extra : 0}" style="width:52px;"></td>
         <td><input data-f="loss" type="text" inputmode="decimal" autocomplete="off" value="${x.r.loss == null ? '' : escapeHtml(String(x.r.loss))}" placeholder="${prRates.loss ? prRates.loss : 0}" style="width:48px;"></td>
         <td><input data-f="kg" type="text" inputmode="decimal" autocomplete="off" value="${x.r.kg == null ? '' : escapeHtml(String(x.r.kg))}" placeholder="${x.a.kg === '' ? '' : x.a.kg}" title="파란 숫자 = 자동 계산 ((생산 필요 박스 + 여유분) × kg/박스 ÷ (1−로스)). 직접 적으면 그 값이 우선, 지우면 다시 자동" style="width:80px;"></td>
