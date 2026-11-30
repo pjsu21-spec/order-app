@@ -2465,6 +2465,13 @@
   <h1 style="margin-bottom:4px;">기준정보</h1>
   <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-bottom:12px;">품목(SKU) · 매출처 · 구매처 · 단가 같은 기준정보를 여기서 등록·수정합니다. 발주취합 · 원물선별 · 자재·재고 · 구매관리 · 송장/명세서는 여기 등록된 것을 골라 씁니다. 품목·매출처·단가 수정은 관리자만, 구매처는 발주자동화 전체 권한이면 고칠 수 있습니다. 이카운트에 올릴 엑셀과 이카운트 설정은 <b>🧾 이카운트</b> 탭에 있습니다.</div></details>
 
+  <div class="card" id="codes-export-card" style="padding-top:10px;padding-bottom:10px;">
+    <div class="row" style="margin:0;align-items:center;flex-wrap:wrap;gap:8px;">
+      <b style="font-size:14px;">품목 · 거래처 코드표</b>
+      <span class="sub" style="margin:0;">기준정보에 등록된 품목코드 · 거래처코드를 엑셀로 받습니다 (이카운트 등록용)</span>
+      <button class="btn-primary small-btn" id="export-codes-btn" style="margin-left:auto;">품목·거래처 코드표 다운로드</button>
+    </div>
+  </div>
   <div class="card master-banner" id="master-readonly-banner" style="display:none;">
     <span class="sub" style="margin:0;">👁 품목(SKU)·매출처 정보는 <b>관리자만 수정</b>할 수 있습니다. (조회와 코드표 다운로드는 가능합니다)</span>
   </div>
@@ -2674,7 +2681,7 @@
   <div id="panel-ecount" class="main-tab-panel">
 
   <h1 style="margin-bottom:4px;">실적 / 매출</h1>
-  <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-bottom:12px;">이카운트에 올릴 엑셀(매출입력 · 자가사용)과 품목·거래처 코드표를 받고, 이카운트 설정(창고 · 거래유형 · 담당자)을 한 곳에서 정합니다. 구매입력 엑셀은 <b>🧺 구매관리</b> 탭에서 받고 설정은 여기서 합니다. 품목·거래처·단가는 <b>🗂 기준정보</b> 탭에서 고칩니다.</div></details>
+  <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-bottom:12px;">위쪽 <b>📊 실적 집계</b>에서 월간 실적·택배 건수를 보고, <b>🧾 이카운트</b>에서 이카운트에 올릴 엑셀(매출입력 · 자가사용)을 받고 이카운트 설정(창고 · 거래유형 · 담당자)을 한 곳에서 정합니다. 구매입력 엑셀은 <b>🧺 구매관리</b> 탭에서 받고 설정은 여기서 합니다. 품목·거래처·단가는 <b>🗂 기준정보</b> 탭에서 고칩니다.</div></details>
 
   <nav class="order-sub-nav" id="ec-sub-nav">
     <button type="button" class="ec-sub-btn active" data-ec-sub="sales">📊 실적 집계</button>
@@ -2771,14 +2778,6 @@
 
       </div>
     </details>
-  </div>
-
-  <div class="card">
-    <h3 style="margin-top:0;">품목 · 거래처 코드표</h3>
-    <div class="sub" style="margin:0 0 6px;">기준정보에 등록된 품목코드 · 거래처코드를 엑셀로 받습니다.</div>
-    <div class="row" style="margin-top:0;">
-        <button class="btn-primary small-btn" id="export-codes-btn">품목·거래처 코드표 다운로드</button>
-    </div>
   </div>
 
   </div><!-- /panel-ecount -->
@@ -3241,7 +3240,7 @@
 <tr><td>자재·재고</td><td>생산에서 쓴 원물·부자재·소모품 사용·로스, 재고 실사, 정전개 (생산/물류 권한)</td></tr>
 <tr><td>구매관리</td><td>구매 입고, 입고 내역, 이카운트 구매입력 엑셀 (발주자동화 권한)</td></tr>
 <tr><td>기준정보</td><td>품목(SKU) · 매출처 · 구매처 정보, 단가 설정, 3PL 택배비 — 등록·수정은 여기서만</td></tr>
-<tr><td>이카운트</td><td>매출입력 · 자가사용 엑셀, 품목·거래처 코드표, 이카운트 설정(창고 · 거래유형 · 담당자)</td></tr>
+<tr><td>실적/매출</td><td>실적 집계(월간 누적 · 거래처별 일자별 택배 건수 · 매출 집계) / 이카운트(매출입력 · 자가사용 엑셀, 이카운트 설정). 품목·거래처 코드표는 기준정보 탭</td></tr>
 <tr><td>단가 확인</td><td>원가·이익률 확인 (권한자만)</td></tr>
 <tr><td>상세페이지</td><td>스마트스토어·쿠팡 등 마켓에 붙여넣을 상세페이지 HTML 만들기 (공유폴더 권한자)</td></tr>
 <tr><td>공유폴더</td><td>부서 간 파일 올리기·내려받기·폴더 정리 (공유폴더 권한자)</td></tr>
