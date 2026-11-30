@@ -804,9 +804,21 @@
   table.pr-items tr.pr-add td{ color:var(--accent); background:var(--bg,#fff); cursor:pointer; font-weight:700; }
   table.pr-items tr.pr-add:hover td{ background:#fdf0ee; }
   table.pr-items tr.pr-sum td{ background:var(--paper,#f6f1e7); font-weight:700; }
+  table.pr-items .pr-iname{ display:none; }   /* 모바일에서만: 선택한 품목 전체 이름 (선택칸이 좁아 잘리므로) */
   table.pr-items .conv{ display:block; font-size:11px; color:var(--muted); line-height:1.2; }
   table.pr-items .conv.bad{ color:var(--danger,#c0392b); font-weight:700; }
-  @media (max-width:640px){ table.pr-items col.c-raw{ width:0 !important; } table.pr-items td.raw, table.pr-items th.raw{ display:none; } }
+  /* 모바일: 원문·상태 칸은 너비 0으로 접음 (display:none 으로 빼면 칸이 밀려 품목이 안 보임) — 미매칭 줄은 노란 배경으로 구분 */
+  @media (max-width:640px){
+    table.pr-items col.c-raw, table.pr-items col.c-st{ width:0 !important; }
+    table.pr-items td.raw, table.pr-items th.raw, table.pr-items td.st, table.pr-items th.st{ padding:0 !important; border-left:0 !important; border-right:0 !important; font-size:0; overflow:hidden; }
+    table.pr-items td.st > *{ display:none; }
+    table.pr-items .pr-iname{ display:block; font-size:11px; line-height:1.25; color:var(--muted); margin-top:2px; word-break:keep-all; overflow-wrap:anywhere; }
+    table.pr-items col.c-n{ width:20px !important; } table.pr-items col.c-qty{ width:58px !important; } table.pr-items col.c-unit{ width:58px !important; } table.pr-items col.c-del{ width:30px !important; }
+    table.pr-items th{ padding:6px 4px; } table.pr-items td{ padding:3px 2px; }
+    table.pr-items td select, table.pr-items td input{ font-size:12.5px; padding:4px 3px; }
+    table.pr-items input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+    table.pr-items input[type=number]::-webkit-inner-spin-button, table.pr-items input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+  }
   #pb-fit .pb-table tbody tr, #pb-fit .pb-ship tbody tr{ height:var(--pb-rh, auto); }
   /* 현황판 화면: 품목 머리글을 두 줄로 접고 칸 여백을 줄여 표 폭을 좁힘 → 화면에 맞출 때 글자가 더 크게 나옴 */
   #pb-fit .pb-table th, #pb-fit .pb-table td{ padding:2px 7px; }
@@ -9251,8 +9263,8 @@ function mnShow(id, keepScroll) {
     // 엑셀 표처럼: # · 원문 · 품목 · 수량 · 단위 · 상태 · 삭제 / 맨 아래 [+ 품목 추가] 줄 · 합계 줄
     const tbl = document.createElement('table');
     tbl.className = 'pr-items';
-    tbl.innerHTML = '<colgroup><col style="width:34px"><col class="c-raw" style="width:28%"><col><col style="width:84px"><col style="width:76px"><col style="width:86px"><col style="width:36px"></colgroup>'
-      + '<thead><tr><th>#</th><th class="raw">원문</th><th>품목</th><th style="text-align:right">수량</th><th>단위</th><th>상태</th><th></th></tr></thead>';
+    tbl.innerHTML = '<colgroup><col class="c-n" style="width:34px"><col class="c-raw" style="width:28%"><col class="c-item"><col class="c-qty" style="width:84px"><col class="c-unit" style="width:76px"><col class="c-st" style="width:86px"><col class="c-del" style="width:36px"></colgroup>'
+      + '<thead><tr><th>#</th><th class="raw">원문</th><th>품목</th><th style="text-align:right">수량</th><th>단위</th><th class="st">상태</th><th></th></tr></thead>';
     const tb = document.createElement('tbody'); tbl.appendChild(tb);
     const sumTd = { box: null, pack: null };
     const paintSum = () => {
@@ -9292,7 +9304,7 @@ function mnShow(id, keepScroll) {
         currentParsed.items[idx].prefWeight = false;
         renderParsed(currentParsed);
       });
-      td().appendChild(select);
+      { const c = td(); c.appendChild(select); const nm = dict.find(d => d.id === it.matchedId); if(nm){ const sp = document.createElement('span'); sp.className = 'pr-iname'; sp.textContent = nm.name; c.appendChild(sp); } }
 
       const qtyInput = document.createElement('input');
       qtyInput.type = 'number';
@@ -9332,7 +9344,7 @@ function mnShow(id, keepScroll) {
       qtyInput.addEventListener('input', paintConv);
       paintConv();
 
-      { const c = td(); c.style.textAlign = 'center'; const tag = document.createElement('span'); tag.className = 'tag ' + (it.matchedId ? 'ok' : 'warn'); tag.textContent = label; c.appendChild(tag); }
+      { const c = td('st'); c.style.textAlign = 'center'; const tag = document.createElement('span'); tag.className = 'tag ' + (it.matchedId ? 'ok' : 'warn'); tag.textContent = label; c.appendChild(tag); }
       { const c = td(); c.style.textAlign = 'center';
         const delBtn = document.createElement('button');
         delBtn.className = 'btn-ghost small-btn';
@@ -9351,8 +9363,8 @@ function mnShow(id, keepScroll) {
     // 합계 줄
     { const tr = document.createElement('tr'); tr.className = 'pr-sum';
       const c0 = document.createElement('td'); c0.className = 'n';
-      sumTd.box = document.createElement('td'); sumTd.box.colSpan = 3;
-      sumTd.pack = document.createElement('td'); sumTd.pack.colSpan = 3; sumTd.pack.style.textAlign = 'right';
+      sumTd.box = document.createElement('td'); sumTd.box.colSpan = 2;
+      sumTd.pack = document.createElement('td'); sumTd.pack.colSpan = 4; sumTd.pack.style.textAlign = 'right';
       tr.append(c0, sumTd.box, sumTd.pack); tb.appendChild(tr); }
     wrap.appendChild(tbl);
     paintSum();
