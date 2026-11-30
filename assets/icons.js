@@ -6,7 +6,7 @@
   if (window.__ddIcons) return; window.__ddIcons = true;
   var me = document.currentScript && document.currentScript.src;
   var BASE = me ? me.replace(/[^\/]*$/, '') : 'assets/';
-  var PNG = { '🗃': 'mat', '🧺': 'buy', '🗂': 'master', '📋': 'order', '🍅': 'sorting', '🧾': 'ecount', '💰': 'cost', '🧪': 'sample', '🖼': 'detail', '📁': 'files', '📂': 'files', '🛠': 'admin', '📖': 'manual', '🍱': 'lunch', '🔬': 'lab' };
+  var PNG = { '🗃': 'mat', '🧺': 'buy', '🗂': 'master', '📋': 'order', '🍅': 'sorting', '🧾': 'ecount', '💰': 'cost', '🧪': 'sample', '🖼': 'detail', '📁': 'files', '📂': 'files', '🛠': 'admin', '📖': 'manual', '🍱': 'lunch', '🔬': 'lab', '🔐': 'vault', '🛒': 'shop', '🛍': 'shop-admin' };
   var RS = '#D7192B';   // 선 색 (빨강)
   var DEFS = "<defs>" +
     "<linearGradient id='r' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#F4525A'/><stop offset='1' stop-color='#C8102E'/></linearGradient>" +
@@ -85,7 +85,7 @@
     var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>" + DEFS + SVG[k] + "</svg>";
     css += '.dd-ico[data-k="' + k + '"]{background-image:url("data:image/svg+xml,' + encodeURIComponent(svg).replace(/'/g, '%27') + '")}';
   });
-  Object.keys(PNG).forEach(function (e) { css += '.dd-ico[data-k="p-' + PNG[e] + '"]{background-image:url("' + BASE + 'ic-' + PNG[e] + '.png")}'; });
+  Object.keys(PNG).forEach(function (e) { css += '.dd-ico[data-k="p-' + PNG[e] + '"]{background-image:url("' + BASE + 'ic-' + PNG[e] + '.png?v=20261130")}'; });
   var st = document.createElement('style'); st.id = 'dd-icons-css'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
   // 이모지 찾기
