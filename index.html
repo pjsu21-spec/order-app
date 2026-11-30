@@ -11561,13 +11561,7 @@ function mnShow(id, keepScroll) {
           sb.addEventListener('click', ev => { ev.stopPropagation(); if(prodCloseBlocked(dk)) return; aggBoardOpen = aggBoardOpen.kind === 'smp' && aggBoardOpen.company === mt.company ? { kind: '', company: '' } : { kind: 'smp', company: mt.company }; aggBoardRender(true); });
           nameTd.appendChild(sb);
         }
-        const np = ((splitByDate[dk] || {})[mt.company] || []).length;
-        if(np){
-          const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'pbe-chip' + (aggBoardOpen.kind === 'split' && aggBoardOpen.company === mt.company ? ' on' : '');
-          pb.textContent = `➕ 추가 발주 ${np}`; pb.title = '같은 날 두 번 이상 들어온 발주 — 수량을 나누거나 첫 발주로 합치기';
-          pb.addEventListener('click', ev => { ev.stopPropagation(); aggBoardOpen = aggBoardOpen.kind === 'split' && aggBoardOpen.company === mt.company ? { kind: '', company: '' } : { kind: 'split', company: mt.company }; aggBoardRender(true); });
-          nameTd.appendChild(pb);
-        }
+        // 추가 발주 딱지는 붙이지 않음(12/1) — 수량 나누기·첫 발주로 합치기는 예전 표의 업체 줄에서
       }
       if(nameTd && mt.type === 'co' && !mt.part && canOrder){
         const x = document.createElement('button'); x.type = 'button'; x.className = 'pbe-del'; x.textContent = '✕'; x.title = `${mt.company} 발주를 이 날짜에서 지우기`;
