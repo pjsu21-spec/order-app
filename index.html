@@ -8647,6 +8647,12 @@ function mnShow(id, keepScroll) {
     if(fromStock && r.ship_at){ const t = new Date(r.ship_at); if(!isNaN(t)){ const hm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); when = Date.now() >= t.getTime() ? ' · 출고 완료' : (hm === '00:00' ? '' : ` · ${hm} 출고`); } }
     return { key, planKey: '#smp:' + key, base: head + (fromStock ? ' (재고 사용)' : ''), name: head + (fromStock ? ` (재고 사용${when})` : ''), region: /영업/.test(dept) ? '영업용' : '본사' };
   }
+  // 이 날 줄로 나오는 '오늘 생산' 샘플 품목이 있는 묶음 키 모음 → 그 묶음의 재고 사용 품목은 따로 줄을 만들지 않고 같은 줄에(재고사용 칸에만 표시) (12/1)
+  function sampleProdGroupKeys(rows){
+    const out = new Set();
+    (rows || []).forEach(r => { if(/택배/.test(r.ship_method || '')) return; if((r.items || []).some(i => !i.fromStock && (Number(i.packs) || 0) > 0)) out.add(sampleGroupOf(r, false).key); });
+    return out;
+  }
   // ── 업체별 비고 · 샘플 동봉 ──
   //  - 비고: 그날 출고하는 업체별 특이 사항 (집계표에서 입력, 배차·적재 화면에 표시)
   //  - 샘플 동봉: 발주와 함께 보내는 샘플 수량. 발주 수량(ordersByDate)과 따로 저장하므로 매출·거래명세서·이카운트에는 잡히지 않고,
@@ -22949,7 +22955,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         const ppTxt = list.filter(e => e.pp && e.planKey && input.plan[e.planKey] && input.plan[e.planKey].stockText).map(e => input.plan[e.planKey].stockText);
         if(ppTxt.length){ pe = Object.assign({}, pe || {}); pe.stockText = [pe.stockText, ...ppTxt].filter(Boolean).join('\n'); }
       }
-      if(list.some(e => e.stockAll)){ pe = Object.assign({}, pe || {}); if(!pe.stockText) pe.stockText = stockAllText(list.filter(e => e.stockAll)) || '전량재고'; }   // 오늘 출고하면서 전일 생산분을 쓰는 샘플
+      if(list.some(e => e.stockAll)){ pe = Object.assign({}, pe || {}); const at = stockAllText(list.filter(e => e.stockAll)); if(!pe.stockText) pe.stockText = at || '전량재고'; else if(at && list.some(e => e.stockQty) && !pe.stockText.includes(at)) pe.stockText = pe.stockText + '\n' + at; }   // 오늘 출고하면서 전일 생산분을 쓰는 샘플
       { const sn = [...new Set(list.flatMap(e => e.notes || []))]; if(sn.length){ pe = Object.assign({}, pe || {}); pe.note = [pe.note, ...sn].filter(Boolean).join(' / '); } }   // 집계표에서 적은 샘플 비고
       if(list.some(e => e.changed)) rep.changedRows.add(row);
       if(pe && (pe.driver || pe.load || pe.stockText || pe.note)){
@@ -23769,6 +23775,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     // 샘플 신청(생산본부 생산으로 지정된 품목만): 신청자(부서)별로 묶어 서식의 샘플 행에 넣음. 영업 부서는 '영업용', 그 외는 '본사' 칸
     const sampleMap = new Map();
     const smpUseByCol = {};   // 출고일 발주서에는 줄로 안 나오는 '전날 생산 샘플'의 열별 박스 (출고 후 재고에서만 뺌)
+    const smpProdKeys = sampleProdGroupKeys(samples);
     (samples || []).forEach(r => {
       const who = (r.requester_name || '').trim() || '(신청자 미상)';
       const dept = (r.requester_dept || '').trim();
@@ -23785,6 +23792,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
           const c1 = colMap[d1.id];
           if(!c1){ unmapped.add(label(d1)); extras.push({ company: SMP_PARCEL_CO, item: label(d1), qty: Math.round(toBox(d1, q1) * 100) / 100, unit: unitOf(d1) > 0 ? '박스' : '팩' }); return; }
           te.colQty[c1] = (te.colQty[c1] || 0) + toBox(d1, q1);
+          if(i.fromStock){ if(!te.stockQty) te.stockQty = {}; te.stockQty[c1] = (te.stockQty[c1] || 0) + toBox(d1, q1); }   // 재고사용 칸에는 재고 품목만
           return;
         }
         if(i.fromStock && !i.shown){   // 발주서 반영일(생산일)에만 줄로 나옴 — 출고일에는 재고 차감만
@@ -23792,10 +23800,10 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
           if(c0 && q0 > 0) smpUseByCol[c0] = Math.round(((smpUseByCol[c0] || 0) + toBox(d0, q0)) * 100) / 100;
           return;
         }
-        const fs = !!i.fromStock;
-        const sg = sampleGroupOf(r, fs), key = sg.key;
+        const fs = !!i.fromStock, merged = fs && smpProdKeys.has(sampleGroupOf(r, false).key);   // 오늘 생산 품목이 있는 신청의 재고 품목은 같은 줄로
+        const sg = sampleGroupOf(r, fs && !merged), key = sg.key;
         let e = sampleMap.get(key);
-        if(!e){ const nm = sg.name; e = { name: nm, category: '샘플', region: sg.region, corp: '', isThirdParty: false, colQty: {}, stockAll: fs, src: {}, srcKey: sg.base, planKey: sg.planKey }; sampleMap.set(key, e); }   // srcKey: 초안 비교용(출고 시각 표시와 무관)
+        if(!e){ const nm = sg.name; e = { name: nm, category: '샘플', region: sg.region, corp: '', isThirdParty: false, colQty: {}, stockAll: fs && !merged, src: {}, srcKey: sg.base, planKey: sg.planKey }; sampleMap.set(key, e); }   // srcKey: 초안 비교용(출고 시각 표시와 무관)
         const sn = ((r.aggNote || {})[fs ? 1 : 0] || '').trim();
         if(sn){ if(!e.notes) e.notes = []; if(!e.notes.includes(sn)) e.notes.push(sn); }   // 집계표에서 적은 샘플 비고
         const d = dict.find(x => x.id === i.skuId);
@@ -23806,6 +23814,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         if(!col){ unmapped.add(label(d)); extras.push({ company: e.name, item: label(d), qty: Math.round(toBox(d, q) * 100) / 100, unit: unitOf(d) > 0 ? '박스' : '팩' }); return; }
         if(unitOf(d) <= 0) noUnit.add(label(d));
         e.colQty[col] = (e.colQty[col] || 0) + toBox(d, q);
+        if(merged){ e.stockAll = true; if(!e.stockQty) e.stockQty = {}; e.stockQty[col] = (e.stockQty[col] || 0) + toBox(d, q); }   // 재고사용 칸에는 재고 품목만
       });
     });
     const sampleNames = [];
@@ -23933,7 +23942,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const boxes = R2(PS.BOX_COLS.reduce((a, c) => a + (qty[c] || 0), 0)), packs = R2(boxes * 4 + PS.PACK_COLS.reduce((a, c) => a + (qty[c] || 0), 0));
       const p = plan[e.planKey || e.name] || {};
       const note = [p.note || '', ...(e.notes || [])].filter(Boolean).join(' / ');
-      return Object.assign({ name: e.name, _key: e.planKey || e.name, _part: !!e.partOf, qty, boxes, packs, changed: !!e.changed, plan: { driver: p.driver || '', load: p.load || '', stock: p.stockText || (e.stockAll ? (stockAllText([e]) || '전량재고') : ''), note, next: !!p.next } }, extra || {});
+      return Object.assign({ name: e.name, _key: e.planKey || e.name, _part: !!e.partOf, qty, boxes, packs, changed: !!e.changed, plan: { driver: p.driver || '', load: p.load || '', stock: (e.stockQty && p.stockText && stockAllText([e]) && !p.stockText.includes(stockAllText([e])) ? p.stockText + '\n' + stockAllText([e]) : '') || p.stockText || (e.stockAll ? (stockAllText([e]) || '전량재고') : ''), note, next: !!p.next } }, extra || {});
     };
     const idx = new Map(companies.map((c, i) => [c.name, i])), ix = n => idx.has(n) ? idx.get(n) : 1e6;
     const subs = { doma: [], jik: [], sp: [], gaein: [], smp: [], cvs: [], other: new Map() };
@@ -25824,7 +25833,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   // 재고로 전량 출고하는 줄(재고에서 출고 샘플 등)의 재고사용 칸: '전량재고' 대신 품목별 '스테비아 1' (박스, 줄바꿈으로)
   function stockAllText(list){
     const sum = {};
-    (list || []).forEach(e => Object.entries((e && e.colQty) || {}).forEach(([c, q]) => { sum[c] = (sum[c] || 0) + (Number(q) || 0); }));
+    (list || []).forEach(e => Object.entries((e && (e.stockQty || e.colQty)) || {}).forEach(([c, q]) => { sum[c] = (sum[c] || 0) + (Number(q) || 0); }));   // stockQty: 한 줄 안에서 재고로 나가는 품목만
     const byCol = {}; dict.forEach(d => { const c = skuColumnMap[d.id]; if(c && !byCol[c]) byCol[c] = d; });
     return Object.entries(sum).filter(([c, q]) => q > 0.001 && byCol[c]).sort((a, b) => dict.indexOf(byCol[a[0]]) - dict.indexOf(byCol[b[0]]))
       .map(([c, q]) => `${spStockLabel(byCol[c])} ${Math.round(q * 100) / 100}`).join('\n');
@@ -26237,10 +26246,10 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   const SP_SMP_DRIVER = { '직접 픽업': '직접픽업', '택배 발송 요청': '택배', '퀵서비스': '퀵' };
   function spSampleUnits(dk, rows){
     if(!rows) rows = aggSample.date === dk ? aggSample.rows : [];
-    const map = new Map();
+    const map = new Map(), prodKeys = sampleProdGroupKeys(rows);
     (rows || []).forEach(r => (r.items || []).forEach(i => {
       const q = Number(i.packs) || 0; if(!i.skuId || q <= 0 || (i.fromStock && !i.shown) || /택배/.test(r.ship_method || '')) return;   // 전날 생산 샘플은 반영일 줄에서, 택배 샘플은 3PL 줄로 배차
-      const fsk = !!i.fromStock, g = sampleGroupOf(r, fsk);
+      const fsk = !!i.fromStock && !prodKeys.has(sampleGroupOf(r, false).key), g = sampleGroupOf(r, fsk);   // 오늘 생산 품목이 있는 신청은 재고 품목도 같은 줄
       let u = map.get(g.planKey);
       if(!u){ u = { name: g.planKey, display: g.name, region: g.region, fromStock: fsk, items: {}, reqs: [] }; map.set(g.planKey, u); }
       u.items[i.skuId] = spRound((u.items[i.skuId] || 0) + q);
