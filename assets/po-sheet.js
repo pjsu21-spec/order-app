@@ -123,6 +123,7 @@
         let val = v[col]; if(val === undefined) val = '';
         let s = pick(spec, val);
         if(CF[col] && spec && spec[1] != null && !spec[2] && Number(val) > 0) s = withFill(s, CF[col]);   // 서식의 품목 열 색
+        if(typeof val === 'number' && val && PACK_COLS.includes(col) && !ONE.includes(col)) s = Object.assign({}, s, { nf: ['Y', 'Z', 'AA'].includes(col) ? 'General"병"' : 'General"팩"' });   // 팩·병으로 세는 칸: 숫자 옆에 단위
         if(pos && pos.lines){   // 업체 줄: 묶음 경계는 굵은 선, 안쪽은 얇은 선
           if(col === 'B' && !pos.noB) s = withBd(s, pos.blockStart ? 'medium' : '', pos.blockEnd ? 'medium' : '');
           else if(col === 'C' && pos.cGroup) s = withBd(s, pos.cStart ? 'medium' : '', pos.cEnd ? 'medium' : '');
@@ -363,6 +364,8 @@
       case '0"kg"': return Math.round(v) + 'kg';
       case '0"병"': return Math.round(v) + '병';
       case '0.00"팩"': return v.toFixed(2) + '팩';
+      case 'General"팩"': return R2(v) + '팩';
+      case 'General"병"': return R2(v) + '병';
       default: return String(R2(v));
     }
   }
@@ -370,7 +373,7 @@
   // ── 엑셀 파일 ──
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const NF_ID = { '': 0, date: 14, acc0: 41 };
-  const NF_CUSTOM = { acc2: '_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"_-;_-@_-', '0.000': '0.000', md: 'm"월" d"일";@', 'm/d': 'm"/"d;@', '0"팩"': '0"팩"', '0"박스"': '0"박스"', '0"kg"': '0"kg"', '0"병"': '0"병"', '0.00"팩"': '0.00"팩"' };
+  const NF_CUSTOM = { acc2: '_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"_-;_-@_-', '0.000': '0.000', md: 'm"월" d"일";@', 'm/d': 'm"/"d;@', '0"팩"': '0"팩"', '0"박스"': '0"박스"', '0"kg"': '0"kg"', '0"병"': '0"병"', '0.00"팩"': '0.00"팩"', 'General"팩"': 'General"팩"', 'General"병"': 'General"병"' };
   // g: 표 하나 또는 여러 시트 [{ grid, name }] (시트마다 탭 하나, 서식은 함께 씀). 표에 zoom을 주면 그 배율로 열림(기본 70%)
   async function toXlsx(g, sheetName){
     const list = Array.isArray(g) ? g : [{ grid: g, name: sheetName }];
