@@ -2742,6 +2742,9 @@
       <input type="text" id="ecount-department" placeholder="부서명 (개인 저장)" style="width:110px;">
       <span style="font-size:11px;color:var(--muted);">※ 내 브라우저에만 저장</span>
     </div>
+    <h3 style="margin:14px 0 2px;">⚡ 이카운트로 바로 보내기 · 직원별 담당자 코드</h3>
+    <div class="sub" style="margin:2px 0 0;">바로 보내기를 누른 직원의 코드가 전표 <b>담당자</b>에 들어갑니다 (이카운트 → 기초등록 → 담당자 코드). 코드가 없는 직원은 위 담당자 칸 값을 씁니다. 관리자만 바꿀 수 있습니다.</div>
+    <div id="ec-emp-box" style="margin-top:6px;"></div>
     <h3 style="margin:14px 0 2px;">구매입력 엑셀 <span class="sub" style="font-weight:400;margin:0;">(🧺 구매관리 → 입고 내역 · 구매입력 엑셀)</span></h3>
     <div class="row" style="margin-top:6px;">
       <label style="font-size:13px;">입고창고 :</label>
@@ -2775,6 +2778,14 @@
       <span id="ecount-date-warn" style="font-size:12px;color:var(--warn);"></span>
     </div>
     <div class="sub" id="ecount-group-note" style="margin:4px 0 0;"></div>
+    <div id="ec-send-box" style="margin-top:12px;border-top:1px dashed var(--line,#e5e7eb);padding-top:10px;">
+      <div class="row" style="margin-top:0;align-items:center;">
+        <button class="btn-primary small-btn" id="ec-send-btn" style="background:#0f766e;border-color:#0f766e;">⚡ 이카운트로 바로 보내기</button>
+        <span id="ec-agent-st" style="font-size:12px;"></span>
+      </div>
+      <div class="sub" style="margin:4px 0 0;">위 매출 엑셀과 같은 내용을 엑셀 업로드 없이 이카운트 판매입력에 바로 넣습니다. 전표의 <b>담당자</b>는 누른 직원의 이카운트 담당자 코드(위 이카운트 설정 → 직원별 담당자 코드)입니다. 실제 입력은 사무실 PC의 <b>이카운트 연동 프로그램</b>이 켜져 있어야 진행됩니다.</div>
+      <div id="ec-jobs" style="margin-top:8px;"></div>
+    </div>
 
       </div>
     </details>
@@ -14813,6 +14824,7 @@ function mnShow(id, keepScroll) {
     const n = ecountCompanyCount(key);
     document.getElementById('export-ecount-btn').textContent = `${ecountDateText(key)} 매출 엑셀 다운로드`;
     { const b = document.getElementById('export-selfuse-btn'); if(b) b.textContent = `${ecountDateText(key)} 이카운트 자가사용 엑셀 다운로드`; }
+    try{ window.__ecJobs && window.__ecJobs(); }catch(e){}
     document.getElementById('ecount-date-warn').textContent = n === 0 ? '※ 이 일자에는 집계된 발주가 없습니다' : (key !== currentDateKey ? '※ 과거 일자 — 현재 설정된 단가·택배비로 계산됩니다' : '');
   }
   document.getElementById('ecount-date-select').addEventListener('mousedown', renderEcountDateSelect);
@@ -14925,7 +14937,8 @@ function mnShow(id, keepScroll) {
     }catch(e){ toast('자가사용 엑셀을 만들지 못했습니다: ' + e.message); }
     finally{ btn.disabled = false; }
   });
-  document.getElementById('export-ecount-btn').addEventListener('click', async ()=>{
+  // 매출입력 자료 만들기 → { header, dataRows, salesKeyOf, dateKey, dateLabel, noCodeWarn, groupWarn } (없으면 null — 안내는 여기서 띄움)
+  async function ecSalesBuild(){
     renderEcountDateSelect();
     const dateKey = ecountDateKey();
     try{ await spLoad(dateKey); }catch(e){ /* 배차 입력(명일 출고)을 못 읽으면 발주 일자 그대로 */ }
@@ -14936,8 +14949,8 @@ function mnShow(id, keepScroll) {
     const department = document.getElementById('ecount-department').value.trim();
     const manager = document.getElementById('ecount-manager').value.trim();
 
-    if(!warehouse){ toast('출하창고를 입력해주세요'); return; }
-    if(!tradeType){ toast('거래유형을 입력해주세요'); return; }
+    if(!warehouse){ toast('출하창고를 입력해주세요'); return null; }
+    if(!tradeType){ toast('거래유형을 입력해주세요'); return null; }
 
     // Pre-compute fee counts by company using TOTAL qty per tracking number
     const lineItems = thirdPartyLineItems[dateKey] || [];
@@ -15100,7 +15113,12 @@ function mnShow(id, keepScroll) {
     });
 
     { const ord = new Map(dataRows.map((r, i) => [r, i])); dataRows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || a[1] - b[1] || ord.get(a) - ord.get(b)); }
-    if(dataRows.length === 0){ toast(`${ecountDateText(dateKey)}에 집계된 발주가 없습니다`); return; }
+    if(dataRows.length === 0){ toast(`${ecountDateText(dateKey)}에 집계된 발주가 없습니다`); return null; }
+    return { header, dataRows, salesKeyOf, dateKey, dateLabel, noCodeWarn, groupWarn };
+  }
+  document.getElementById('export-ecount-btn').addEventListener('click', async ()=>{
+    const b = await ecSalesBuild(); if(!b) return;
+    const { header, dataRows, salesKeyOf, dateLabel, noCodeWarn, groupWarn } = b;
     if(noCodeWarn.length) setTimeout(() => toast(`거래처 코드가 없는 거래처는 거래처명으로 넣었습니다: ${noCodeWarn.slice(0, 3).join(', ')}${noCodeWarn.length > 3 ? ' 외 ' + (noCodeWarn.length - 3) + '곳' : ''} — 매출처 정보에서 코드를 넣어 주세요`), groupWarn.length ? 3500 : 0);
     if(groupWarn.length) toast(`매출처 코드가 없는 묶음 거래처가 있습니다: ${groupWarn.slice(0, 3).join(', ')}${groupWarn.length > 3 ? ' 외' : ''} — 거래처 분류표에서 매출처 코드를 넣어 주세요`);
 
@@ -15118,6 +15136,15 @@ function mnShow(id, keepScroll) {
     // ── 매출 집계 자동 저장 ──
     // 이카운트 다운로드 시점의 단가/수량으로 일자별 매출을 기록
     try{
+      await ecSalesRecord(dataRows, salesKeyOf, dateLabel);
+      toast(`매출 엑셀 다운로드 완료 — ${dateLabel} 매출 집계에 자동 저장됐습니다`);
+    }catch(e){
+      toast('이카운트 매출입력 엑셀이 다운로드되었습니다');
+      console.error('매출 저장 오류:', e);
+    }
+  });
+  async function ecSalesRecord(dataRows, salesKeyOf, dateLabel){
+    {
       if(!salesByDate) window.salesByDate = {};
       if(!salesByDate[dateLabel]) salesByDate[dateLabel] = {};
 
@@ -15148,12 +15175,245 @@ function mnShow(id, keepScroll) {
         });
       });
       await window.storage.set('sales-by-date', JSON.stringify(salesByDate), true);
-      toast(`매출 엑셀 다운로드 완료 — ${dateLabel} 매출 집계에 자동 저장됐습니다`);
-    }catch(e){
-      toast('이카운트 매출입력 엑셀이 다운로드되었습니다');
-      console.error('매출 저장 오류:', e);
     }
-  });
+  }
+
+  // ══════════ ⚡ 이카운트로 바로 보내기 (매출 판매입력) ══════════
+  //  [보내기] → 서버 표 ecount_jobs 에 '대기' 작업 → 사무실 PC 연동 프로그램(ecount-agent/agent.js)이 가져가 이카운트 SaveSale → 결과(판매번호·오류)를 적음
+  //  이카운트 인증키는 사무실 PC에만 있음. 전표 담당자(EMP_CD) = 누른 직원의 코드(kv ecount-emp-codes) → 없으면 이카운트 설정의 담당자 칸
+  const EC_API_COLS = { '일자':'IO_DATE','순번':'UPLOAD_SER_NO','거래처코드':'CUST','거래처명':'CUST_DES','담당자':'EMP_CD','출하창고':'WH_CD','거래유형':'IO_TYPE','프로젝트':'PJT_CD','통화':'EXCHANGE_TYPE','환율':'EXCHANGE_RATE','부서':'SITE','품목코드':'PROD_CD','품목명':'PROD_DES','규격':'SIZE_DES','수량':'QTY','단가':'PRICE','외화금액':'SUPPLY_AMT_F','공급가액':'SUPPLY_AMT','부가세':'VAT_AMT','적요':'REMARKS','생산전표생성':'MAKE_FLAG' };
+  const EC_ST = { wait: ['⏳ 대기', '#92400e', '#fef3c7'], sending: ['📤 보내는 중', '#1e40af', '#dbeafe'], done: ['✅ 완료', '#166534', '#dcfce7'], partial: ['⚠ 일부 실패', '#9a3412', '#ffedd5'], fail: ['❌ 실패', '#991b1b', '#fee2e2'], cancel: ['취소됨', '#475569', '#f1f5f9'] };
+  const ecNoTable = e => /\(404\)|PGRST205|PGRST202|ecount_jobs|ecount_agent_beat/.test(String(e && e.message || ''));
+  const EC_NO_SQL = '⚙ 서버 준비가 아직 안 됐습니다 — 관리자가 「이카운트_보내기_SQL」을 Supabase에서 실행해야 합니다.';
+  let ecEmpCodes = null;
+  async function ecEmpLoad(){
+    const r = await window.storage.get('ecount-emp-codes', true);
+    ecEmpCodes = r ? (JSON.parse(r.value) || {}) : {};
+    return ecEmpCodes;
+  }
+  // 누른 직원의 담당자 코드 → { code, from: 'emp'|'manager'|'' }
+  async function ecMyEmp(){
+    const u = window.currentUser || {};
+    let map;
+    try{ map = await ecEmpLoad(); }catch(e){ throw new Error('직원별 담당자 코드를 불러오지 못했습니다 — 새로고침 후 다시 해 주세요'); }
+    const e = map[String(u.id)];
+    if(e && String(e.code || '').trim()) return { code: String(e.code).trim(), from: 'emp' };
+    const m = (document.getElementById('ecount-manager').value || '').trim();
+    return { code: m, from: m ? 'manager' : '' };
+  }
+  // 엑셀 줄 → 이카운트 API 줄 (담당자는 보낸 직원 코드로)
+  function ecLines(b, empCd){
+    return b.dataRows.map(r => {
+      const o = {};
+      b.header.forEach((h, j) => {
+        const k = EC_API_COLS[h]; if(!k) return;
+        let v = k === 'EMP_CD' ? empCd : r[j];
+        v = v == null ? '' : String(v).trim();
+        if(k === 'IO_DATE') v = v.replace(/-/g, '');
+        if(v !== '') o[k] = v;
+      });
+      return o;
+    }).filter(o => o.PROD_CD || o.PROD_DES);
+  }
+  const ecSlipKey = l => `${l.IO_DATE}|${l.CUST || l.CUST_DES || ''}`;
+  function ecModal(title, bodyEl, buttons){
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:var(--card,#fff);border-radius:14px;max-width:min(860px,96vw);width:100%;max-height:92vh;overflow:auto;padding:16px 18px;box-shadow:0 20px 50px rgba(0,0,0,.25);';
+    box.innerHTML = `<div style="font-weight:800;font-size:16px;margin-bottom:10px;">${escapeHtml(title)}</div>`;
+    box.appendChild(bodyEl);
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;';
+    const close = () => ov.remove();
+    const els = buttons.map(b => { const el = document.createElement('button'); el.type = 'button'; el.className = b.primary ? 'btn-primary small-btn' : 'btn-ghost small-btn'; el.textContent = b.text; if(b.id) el.id = b.id; el.addEventListener('click', () => b.fn(close, el)); row.appendChild(el); return el; });
+    box.appendChild(row); ov.appendChild(box);
+    ov.addEventListener('click', e => { if(e.target === ov) close(); });
+    document.body.appendChild(ov);
+    return { close, els };
+  }
+  function ecAgentText(beat){
+    if(!beat || !beat.at) return { on: false, html: '<span style="color:#991b1b;">🔴 연동 프로그램 기록 없음 — 사무실 PC에서 <b>이카운트연동.cmd</b>를 켜 주세요</span>' };
+    const sec = Math.round((Date.now() - new Date(beat.at).getTime()) / 1000);
+    const srv = /^real/.test(String(beat.info || '')) ? '실제 서버' : '테스트 서버';
+    const ago = sec < 90 ? '방금' : sec < 3600 ? Math.round(sec / 60) + '분 전' : Math.round(sec / 3600) + '시간 전';
+    if(sec <= 180) return { on: true, srv, html: `<span style="color:#166534;">🟢 연동 프로그램 켜짐 (${srv}) · 마지막 확인 ${ago}</span>` };
+    return { on: false, srv, html: `<span style="color:#991b1b;">🔴 연동 프로그램 꺼짐 (마지막 확인 ${ago}) — 사무실 PC에서 <b>이카운트연동.cmd</b>를 켜 주세요. 보낸 작업은 켜지면 이어서 들어갑니다</span>` };
+  }
+  async function ecBeat(){ try{ const r = await sbQuery('ecount_agent_beat', '?id=eq.1'); return r[0] || null; }catch(e){ return null; } }
+
+  async function ecSendOpen(){
+    if(window.TEST_MODE){ toast('테스트 모드에서는 이카운트로 보내지 않습니다'); return; }
+    if(window.accessLevel('order') !== 'full'){ toast('발주자동화 전체 권한이 있어야 이카운트로 보낼 수 있습니다'); return; }
+    const btn = document.getElementById('ec-send-btn'); btn.disabled = true;
+    try{
+      const b = await ecSalesBuild(); if(!b) return;
+      const emp = await ecMyEmp();
+      if(!emp.code){ toast('이카운트 담당자 코드가 없습니다 — 관리자에게 직원별 담당자 코드를 넣어 달라고 해 주세요'); return; }
+      let jobs;
+      try{ jobs = await sbQuery('ecount_jobs', `?date_key=eq.${b.dateKey}&kind=eq.sale&order=created_at.desc&limit=50`); }
+      catch(e){ toast(ecNoTable(e) ? EC_NO_SQL : '보낸 기록을 확인하지 못했습니다: ' + e.message); return; }
+      const beat = await ecBeat(), ag = ecAgentText(beat);
+      // 이미 보낸(또는 보내는 중인) 전표: 일자 + 거래처 기준
+      const sent = new Map();
+      jobs.forEach(j => {
+        const ls = (j.payload && j.payload.lines) || [];
+        if(j.status === 'wait' || j.status === 'sending') ls.forEach(l => sent.set(ecSlipKey(l), j.status === 'wait' ? '대기 중' : '보내는 중'));
+        else if(j.status === 'done' || j.status === 'partial') ((j.result || {}).slips || []).filter(x => x.ok).forEach(x => {
+          const l = ls.find(y => String(y.UPLOAD_SER_NO) === String(x.ser)); if(!l) return;
+          const k = ecSlipKey(l); if(!sent.has(k)) sent.set(k, '보냄 ' + (x.slipNos || []).join(','));
+        });
+      });
+      const lines = ecLines(b, emp.code);
+      const slips = new Map();
+      b.dataRows.forEach(r => {
+        const ser = String(r[1]);
+        let sl = slips.get(ser);
+        if(!sl){ sl = { ser, date: String(r[0]), key: `${String(r[0]).replace(/-/g, '')}|${String(r[2] || r[3] || '').trim()}`, code: String(r[2] || ''), name: b.salesKeyOf.get(r) || r[3] || '', n: 0, amt: 0, noProd: 0 }; slips.set(ser, sl); }
+        sl.n++; sl.amt += (Number(r[17]) || 0) + (Number(r[18]) || 0);
+        if(!String(r[11] || '').trim()) sl.noProd++;
+      });
+      const list = [...slips.values()];
+      const won = n => Math.round(n).toLocaleString('ko-KR');
+      const u = window.currentUser || {};
+      const wrap = document.createElement('div');
+      const warns = [];
+      if(!ag.on) warns.push(ag.html);
+      if(b.noCodeWarn.length) warns.push(`거래처 코드가 없는 거래처(이름으로 보냄 — 이카운트에서 못 찾으면 실패): ${b.noCodeWarn.slice(0, 5).map(escapeHtml).join(', ')}${b.noCodeWarn.length > 5 ? ' 외 ' + (b.noCodeWarn.length - 5) + '곳' : ''}`);
+      if(b.groupWarn.length) warns.push(`매출처 코드가 없는 묶음 거래처: ${b.groupWarn.slice(0, 5).map(escapeHtml).join(', ')}`);
+      if(list.some(x => x.noProd)) warns.push('품목코드가 없는 줄이 있는 전표는 이카운트에서 실패합니다 (기준정보에서 품목코드를 넣어 주세요)');
+      if(list.some(x => sent.has(x.key))) warns.push('<b>이미 보낸 전표는 체크를 꺼 두었습니다.</b> 다시 보내면 이카운트에 같은 전표가 하나 더 생깁니다');
+      wrap.innerHTML = `
+        <div style="font-size:13px;line-height:1.7;">
+          <div>일자 <b>${escapeHtml(ecountDateText(b.dateKey))}</b> · 보내는 사람 <b>${escapeHtml(u.display_name || u.username || '')}</b> · 전표 담당자 코드 <b>${escapeHtml(emp.code)}</b>${emp.from === 'manager' ? ' <span style="color:#9a3412;">(직원별 코드가 없어 이카운트 설정의 담당자 칸 값)</span>' : ''}</div>
+          <div>${ag.html}</div>
+          ${warns.filter(w => w !== ag.html).map(w => `<div style="color:#9a3412;">⚠ ${w}</div>`).join('')}
+        </div>
+        <div style="overflow:auto;max-height:52vh;margin-top:8px;">
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+          <thead><tr style="background:var(--soft,#f8fafc);"><th style="padding:4px;"><input type="checkbox" id="ec-all"></th><th>순번</th><th>일자</th><th style="text-align:left;">거래처</th><th>줄</th><th style="text-align:right;">공급가액+부가세</th><th style="text-align:left;">상태</th></tr></thead>
+          <tbody>${list.map(x => { const st = sent.get(x.key); return `<tr style="border-top:1px solid var(--line,#e5e7eb);${st ? 'color:#94a3b8;' : ''}">
+            <td style="text-align:center;padding:3px;"><input type="checkbox" class="ec-pick" value="${escapeHtml(x.ser)}" ${st ? '' : 'checked'}></td>
+            <td style="text-align:center;">${escapeHtml(x.ser)}</td><td style="text-align:center;">${escapeHtml(x.date.slice(5))}</td>
+            <td>${escapeHtml(x.name)}${x.code ? ` <span style="color:#94a3b8;">${escapeHtml(x.code)}</span>` : ' <span style="color:#9a3412;">(코드 없음)</span>'}</td>
+            <td style="text-align:center;">${x.n}${x.noProd ? ` <span style="color:#991b1b;" title="품목코드 없는 줄">⚠${x.noProd}</span>` : ''}</td>
+            <td style="text-align:right;">${won(x.amt)}</td>
+            <td>${st ? `<span style="color:#9a3412;">${escapeHtml(st)}</span>` : ''}</td></tr>`; }).join('')}</tbody>
+        </table></div>
+        <div id="ec-sum" style="margin-top:8px;font-size:13px;font-weight:700;"></div>`;
+      const picks = () => [...wrap.querySelectorAll('.ec-pick')].filter(c => c.checked).map(c => c.value);
+      let goBtn = null;
+      const upd = () => {
+        const p = new Set(picks()), sel = list.filter(x => p.has(x.ser));
+        wrap.querySelector('#ec-sum').textContent = `선택 ${sel.length}장 · ${sel.reduce((a, x) => a + x.n, 0)}줄 · ${won(sel.reduce((a, x) => a + x.amt, 0))}원`;
+        if(goBtn){ goBtn.textContent = `선택한 ${sel.length}장 이카운트로 보내기`; goBtn.disabled = !sel.length; }
+        wrap.querySelector('#ec-all').checked = sel.length === list.length;
+      };
+      wrap.addEventListener('change', e => {
+        if(e.target.id === 'ec-all') wrap.querySelectorAll('.ec-pick').forEach(c => { c.checked = e.target.checked; });
+        upd();
+      });
+      const m = ecModal('⚡ 이카운트로 바로 보내기 — 매출(판매입력)', wrap, [
+        { text: '닫기', fn: c => c() },
+        { text: '보내기', primary: true, fn: async (close, el) => {
+          const p = new Set(picks()); if(!p.size) return;
+          const dup = list.filter(x => p.has(x.ser) && sent.has(x.key));
+          if(dup.length && !confirm(`이미 보낸(또는 보내는 중인) 전표 ${dup.length}장이 들어 있습니다:\n${dup.slice(0, 5).map(x => '· ' + x.name + ' (' + sent.get(x.key) + ')').join('\n')}\n\n다시 보내면 이카운트에 같은 전표가 하나 더 생깁니다. 그래도 보낼까요?`)) return;
+          const payloadLines = lines.filter(l => p.has(String(l.UPLOAD_SER_NO)));
+          const title = `${ecountDateText(b.dateKey)} 매출 ${p.size}장 · ${payloadLines.length}줄`;
+          el.disabled = true; el.textContent = '보내는 중…';
+          try{
+            await sbInsert('ecount_jobs', { created_by: String(u.id), created_by_name: u.display_name || u.username || '', kind: 'sale', date_key: b.dateKey, title, payload: { lines: payloadLines, emp: emp.code } });
+          }catch(e){ el.disabled = false; upd(); toast(ecNoTable(e) ? EC_NO_SQL : '보내기 요청을 저장하지 못했습니다: ' + e.message); return; }
+          close();
+          try{ await ecSalesRecord(b.dataRows, b.salesKeyOf, b.dateLabel); }catch(e){ console.error('매출 저장 오류:', e); }
+          try{ writeLog('ecount_send', `${title} · 담당자 ${emp.code}`); }catch(e){}
+          toast(ag.on ? `이카운트 보내기 요청 완료 — 잠시 뒤 아래 '보낸 기록'에 결과(판매번호)가 표시됩니다` : `보내기 요청은 저장했습니다 — 사무실 PC의 이카운트 연동 프로그램이 꺼져 있어, 켜지면 들어갑니다`);
+          ecJobsRender(true);
+        } }
+      ]);
+      goBtn = m.els[1];
+      upd();
+    }catch(e){ toast(e.message || String(e)); }
+    finally{ btn.disabled = false; }
+  }
+  document.getElementById('ec-send-btn').addEventListener('click', ecSendOpen);
+
+  // 보낸 기록 (선택한 일자) + 연동 프로그램 상태. 대기·보내는 중인 작업이 있으면 5초마다 새로 봄
+  let ecJobsTimer = null, ecJobsKey = '', ecJobsAt = 0;
+  async function ecJobsRender(force){
+    const box = document.getElementById('ec-jobs'); if(!box) return;
+    const sendBtn = document.getElementById('ec-send-btn');
+    if(sendBtn) sendBtn.style.display = (window.accessLevel('order') === 'full' && !window.TEST_MODE) ? '' : 'none';
+    if(window.accessLevel('order') === 'none'){ box.innerHTML = ''; return; }
+    const dk = ecountDateKey();
+    if(!force && dk === ecJobsKey && Date.now() - ecJobsAt < 8000) return;
+    ecJobsKey = dk; ecJobsAt = Date.now();
+    clearTimeout(ecJobsTimer);
+    let jobs;
+    try{ jobs = await sbQuery('ecount_jobs', `?date_key=eq.${dk}&order=created_at.desc&limit=20`); }
+    catch(e){ box.innerHTML = `<div class="sub" style="margin:0;">${ecNoTable(e) ? EC_NO_SQL : '보낸 기록을 불러오지 못했습니다 (' + escapeHtml(String(e.message).slice(0, 80)) + ')'}</div>`; document.getElementById('ec-agent-st').innerHTML = ''; return; }
+    document.getElementById('ec-agent-st').innerHTML = ecAgentText(await ecBeat()).html;
+    const hm = t => { const d = new Date(t); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    if(!jobs.length){ box.innerHTML = `<div class="sub" style="margin:0;">${escapeHtml(ecountDateText(dk))} — 이카운트로 바로 보낸 기록이 없습니다.</div>`; return; }
+    box.innerHTML = `<div style="font-size:12px;font-weight:700;margin-bottom:2px;">${escapeHtml(ecountDateText(dk))} 보낸 기록</div>` + jobs.map(j => {
+      const st = EC_ST[j.status] || [j.status, '#334155', '#f1f5f9'], r = j.result || {};
+      const stuck = j.status === 'sending' && j.picked_at && Date.now() - new Date(j.picked_at).getTime() > 10 * 60000;
+      const bad = (r.slips || []).filter(x => !x.ok);
+      return `<div style="border:1px solid var(--line,#e5e7eb);border-radius:8px;padding:6px 8px;margin-top:5px;font-size:12px;">
+        <span style="background:${st[2]};color:${st[1]};border-radius:6px;padding:1px 6px;font-weight:700;">${st[0]}</span>
+        <b>${escapeHtml(j.title || '')}</b> · ${escapeHtml(j.created_by_name || '')} · ${hm(j.created_at)}
+        ${j.status === 'wait' && window.accessLevel('order') === 'full' ? `<button class="small-btn btn-ghost" data-ec-cancel="${escapeHtml(j.id)}" style="padding:1px 8px;margin-left:4px;">취소</button>` : ''}
+        ${r.slips ? `<div style="margin-top:3px;">성공 <b>${r.okSlips || 0}</b>장 · 실패 <b style="color:${r.failSlips ? '#991b1b' : 'inherit'};">${r.failSlips || 0}</b>장${(r.slipNos || []).length ? ' · 판매번호 ' + escapeHtml(r.slipNos.join(', ')) : ''}${r.server === 'test' ? ' <span style="color:#64748b;">(테스트 서버)</span>' : ''}</div>` : ''}
+        ${r.message ? `<div style="color:#991b1b;margin-top:3px;">${escapeHtml(r.message)}</div>` : ''}
+        ${bad.length ? `<details style="margin-top:3px;"><summary style="cursor:pointer;color:#991b1b;">실패한 전표 ${bad.length}장 보기</summary>${bad.map(x => `<div style="margin:2px 0 0 10px;">순번 ${escapeHtml(x.ser)} · ${escapeHtml(x.cust || '')} — ${escapeHtml((x.errors || []).join(' / ')).slice(0, 400)}</div>`).join('')}<div class="sub" style="margin:4px 0 0 10px;">고친 뒤 [⚡ 이카운트로 바로 보내기]를 다시 누르면 성공한 전표는 체크가 꺼져 있어 실패한 전표만 보낼 수 있습니다.</div></details>` : ''}
+        ${stuck ? '<div style="color:#9a3412;margin-top:3px;">⚠ 10분 넘게 결과가 없습니다 — 사무실 PC의 연동 프로그램 창(전송기록.txt)과 이카운트 판매조회에서 들어갔는지 확인해 주세요. 확인 전에 다시 보내면 중복될 수 있습니다.</div>' : ''}
+      </div>`;
+    }).join('');
+    box.querySelectorAll('[data-ec-cancel]').forEach(bt => bt.addEventListener('click', async () => {
+      if(!confirm('이 보내기 요청을 취소할까요? (아직 이카운트에 들어가기 전인 대기 작업만 취소됩니다)')) return;
+      try{
+        const res = await fetch(`${SB_URL}/rest/v1/ecount_jobs?id=eq.${encodeURIComponent(bt.dataset.ecCancel)}&status=eq.wait`, { method: 'PATCH', headers: { ...sbHeaders, 'Prefer': 'return=representation' }, body: JSON.stringify({ status: 'cancel' }) });
+        const rows = res.ok ? await res.json() : null;
+        toast(rows && rows.length ? '취소했습니다' : '이미 연동 프로그램이 가져가서 취소하지 못했습니다');
+      }catch(e){ toast('취소하지 못했습니다: ' + e.message); }
+      ecJobsRender(true);
+    }));
+    if(jobs.some(j => j.status === 'wait' || j.status === 'sending')) ecJobsTimer = setTimeout(() => { const p = document.getElementById('panel-ecount'); if(p && p.offsetParent !== null) ecJobsRender(true); }, 5000);
+  }
+  window.__ecJobs = ecJobsRender;
+
+  // 직원별 담당자 코드 (관리자만 편집)
+  async function ecEmpRender(){
+    const box = document.getElementById('ec-emp-box'); if(!box) return;
+    const u = window.currentUser || {}, admin = u.role === 'admin';
+    let map;
+    try{ map = await ecEmpLoad(); }catch(e){ box.innerHTML = '<div class="sub" style="margin:0;">담당자 코드를 불러오지 못했습니다</div>'; return; }
+    const mine = map[String(u.id)];
+    const mineHtml = `<div style="font-size:13px;">내 담당자 코드: <b>${mine && mine.code ? escapeHtml(mine.code) : '없음'}</b>${mine && mine.code ? '' : ' <span style="font-size:11px;color:var(--muted);">— 없으면 위 담당자 칸 값을 씁니다</span>'}</div>`;
+    if(!admin){ box.innerHTML = mineHtml; return; }
+    let users = [];
+    try{ users = (await apiUsersBasic()).filter(x => x.is_active !== false); }catch(e){ box.innerHTML = mineHtml + '<div class="sub" style="margin:0;">직원 목록을 불러오지 못했습니다</div>'; return; }
+    const ids = new Set(users.map(x => String(x.id)));
+    const gone = Object.keys(map).filter(id => !ids.has(id) && map[id] && map[id].code);
+    const n = users.filter(x => map[String(x.id)] && map[String(x.id)].code).length;
+    box.innerHTML = mineHtml + `<details style="margin-top:4px;"><summary style="cursor:pointer;font-size:13px;">직원 ${users.length}명 중 ${n}명 코드 있음 — 펼쳐서 편집</summary>
+      <div style="max-height:320px;overflow:auto;margin-top:6px;"><table style="border-collapse:collapse;font-size:12.5px;">
+      <thead><tr><th style="text-align:left;padding:2px 8px;">이름</th><th style="text-align:left;padding:2px 8px;">아이디</th><th style="text-align:left;padding:2px 8px;">부서</th><th style="text-align:left;padding:2px 8px;">이카운트 담당자 코드</th></tr></thead><tbody>
+      ${users.map(x => `<tr><td style="padding:2px 8px;">${escapeHtml(x.display_name || '')}</td><td style="padding:2px 8px;color:#64748b;">${escapeHtml(x.username || '')}</td><td style="padding:2px 8px;color:#64748b;">${escapeHtml(x.department || '')}</td><td style="padding:2px 8px;"><input type="text" class="ec-emp-in" data-id="${escapeHtml(String(x.id))}" data-name="${escapeHtml(x.display_name || x.username || '')}" value="${escapeHtml((map[String(x.id)] || {}).code || '')}" style="width:110px;"></td></tr>`).join('')}
+      </tbody></table></div>
+      ${gone.length ? `<div class="sub" style="margin:4px 0 0;">목록에 없는(삭제·비활성) 직원 코드 ${gone.length}개는 그대로 둡니다.</div>` : ''}
+      <button class="btn-primary small-btn" id="ec-emp-save" style="margin-top:6px;">담당자 코드 저장</button></details>`;
+    box.querySelector('#ec-emp-save').addEventListener('click', async () => {
+      let cur;
+      try{ cur = await ecEmpLoad(); }catch(e){ toast('저장 전 확인에 실패했습니다 — 새로고침 후 다시 해 주세요'); return; }
+      const next = {};
+      Object.keys(cur).forEach(id => { if(!ids.has(id)) next[id] = cur[id]; });
+      box.querySelectorAll('.ec-emp-in').forEach(i => { const v = i.value.trim(); if(v) next[i.dataset.id] = { code: v, name: i.dataset.name }; });
+      try{ await window.storage.set('ecount-emp-codes', JSON.stringify(next), true); ecEmpCodes = next; toast('직원별 담당자 코드를 저장했습니다'); ecEmpRender(); }
+      catch(e){ toast('저장하지 못했습니다: ' + e.message); }
+    });
+  }
+  window.__ecEmp = ecEmpRender;
 
 
 
@@ -17621,6 +17881,7 @@ function mnShow(id, keepScroll) {
       if(panelId === 'panel-mkt' && window.mktOpen) window.mktOpen();   // Daily Report (도매시장 시세)
       if(panelId === 'panel-ecount' && window.__ecBuyInit) window.__ecBuyInit();   // 구매입력 설정 (자재·구매 쪽 저장값)
       if(panelId === 'panel-ecount' && window.ecSubShow) window.ecSubShow();   // 하위 탭(실적 집계 / 이카운트) 다시 맞춤
+      if(panelId === 'panel-ecount'){ try{ window.__ecJobs && window.__ecJobs(true); window.__ecEmp && window.__ecEmp(); }catch(e){} }
       if(panelId === 'panel-ecount'){   // 월간 실적: 날짜 기본값 = 이번 달
         const now = new Date(), my = document.getElementById('monthly-year');
         if(my && !my.value){ my.value = now.getFullYear(); document.getElementById('monthly-month').value = now.getMonth() + 1; }
