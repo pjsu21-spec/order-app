@@ -7204,7 +7204,7 @@ function mnShow(id, keepScroll) {
   const LOAD_STATE_KEYS = ['dictionary', 'companies', 'delivery-date', 'orders-by-date', 'thirdparty-lineitems', 'raw-materials', 'previous-stock',
     'raw-material-usage', 'company-categories', 'retention-months', 'internal-order-counters', 'uploaded-original-files', 'sender-info',
     'production-template-b64', 'sku-group-map', 'sku-column-map', 'tracking-col-mappings', 'ecount-settings', 'sales-by-date', 'delivery-fee-items',
-    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close'];
+    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close'];
   // soft=true (화면에서 '새로고침'을 누른 경우): 서버 연결에 실패하면 예외를 던지고 화면의 현재 내용을 그대로 둠
   async function loadState(soft){
     if(window.storage.prefetch){
@@ -7378,6 +7378,7 @@ function mnShow(id, keepScroll) {
       const qs = await window.storage.get('qc-sample-settings', true);
       if(qs){ const v = JSON.parse(qs.value) || {}; qcSettings = { enabled: v.enabled !== false, boxes: v.boxes != null ? Math.max(0, Number(v.boxes) || 0) : 0.5 }; }
     }catch(e){ /* 기본값(켜짐, 0.5박스) 사용 */ }
+    try{ const qa = await window.storage.get('qc-sample-adjust', true); const v = qa && qa.value ? JSON.parse(qa.value) : {}; qcAdjust = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; }catch(e){ /* 날짜별 수정 없음으로 */ }
     try{
       const spl = await window.storage.get('split-by-date', true);
       const v = spl ? JSON.parse(spl.value) : {};
@@ -11491,6 +11492,22 @@ function mnShow(id, keepScroll) {
       const mt = metas[i]; if(!mt) return;
       // 품목 수량
       tr.querySelectorAll('td.pb-n[data-k]').forEach(td => {
+        if(mt.type === 'qc'){
+          if(!canOrder) return lock(td, WHY.ro);
+          const L = td.dataset.k.split('|')[1], ids = dict.filter(d => skuColumnMap[d.id] === L);
+          if(ids.length !== 1) return lock(td, '이 열에 품목이 여러 개라 고칠 수 없습니다');
+          const d = ids[0], adj = qcAdjOf(dk, d.id);
+          td.classList.add('pbe-ed');
+          td.title = `눌러서 ${d.shortName || d.name} 품질 확인용 샘플 고치기 (박스) — 이 날짜에만 적용 · 0이면 빼기 · 비우고 Enter 하면 자동값(${qcBoxesOf(d)}박스, 생산하는 품목만)으로` + (adj != null ? ` · 지금 고친 값 ${adj}박스` : ' · 지금 자동값');
+          if(adj != null) td.insertAdjacentHTML('beforeend', '<span class="pbe-smpq">수정</span>');
+          td.addEventListener('click', () => aggBoardEdit(td, adj != null ? adj : (Number(td.dataset.v) || ''), {}, v => {
+            if(prodCloseBlocked(dk)){ renderAggTable(); return; }
+            v = String(v).trim().replace(/,/g, '');
+            if(v !== '' && !(isFinite(Number(v)) && Number(v) >= 0)){ toast('0 이상 숫자만 입력해주세요'); renderAggTable(); return; }
+            return qcAdjustSet(dk, d.id, v === '' ? null : Number(v)).then(ok => { if(!ok) return; renderAggTable(); toast(v === '' ? `생산본부 · ${d.shortName || d.name}: 자동값으로 되돌렸습니다` : `생산본부 · ${d.shortName || d.name} ${Number(v)}박스로 고쳤습니다 (${shortDate(dk)}만)`); });
+          }));
+          return;
+        }
         if(mt.type !== 'co') return lock(td, WHY[mt.type] || WHY.other);
         if(mt.part || mt.split) return lock(td, WHY.split);
         if(!canOrder) return lock(td, WHY.ro);
@@ -11615,7 +11632,7 @@ function mnShow(id, keepScroll) {
     const body = document.getElementById('agg-board-body'), meta = document.getElementById('agg-board-meta');
     if(!body) return;
     const dk = currentDateKey;
-    const sig = JSON.stringify([dk, ordersByDate[dk], orderExtras[dk], dispatchByDate[dk], splitByDate[dk], previousStock[dk], aggSampleNow(), (shipPlanCache[dk] || {}).rows, pgHeadCache]);
+    const sig = JSON.stringify([dk, ordersByDate[dk], orderExtras[dk], dispatchByDate[dk], splitByDate[dk], previousStock[dk], aggSampleNow(), (shipPlanCache[dk] || {}).rows, pgHeadCache, qcAdjust[dk]]);
     if(!force && sig === aggBoardSig) return;
     if(aggBoardBusy){ aggBoardAgain = true; return; }
     { const ae = document.activeElement; if(ae && ae.tagName === 'INPUT' && body.contains(ae)){ aggBoardSchedule(); return; } }   // 칸을 고치는 중이면 나중에
@@ -23578,6 +23595,19 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   //  - 박스입수가 있는 품목에만 기본 적용(왓더프레시 등 제조하지 않는 품목 제외). SKU 관리의 '품질샘플(박스)'에 숫자를 적으면 그 품목만 그 값(0이면 제외)으로 바꿈.
   let qcSettings = { enabled: true, boxes: 0.5 };
   const QC_ENTRY_NAME = '생산본부';
+  // 날짜별 수정 (발주 집계표에서 생산본부 줄 칸을 눌러 고침): kv 'qc-sample-adjust' = { 'YYYY-MM-DD': { 품목 id: 박스 } } — 0이면 그 품목 뺌, 칸을 비우면 자동값으로
+  let qcAdjust = {};
+  const qcAdjOf = (dk, id) => { const v = ((dk && qcAdjust[dk]) || {})[id]; return v === undefined || v === null || v === '' ? null : Math.max(0, Number(v) || 0); };
+  async function qcAdjustSet(dk, id, v){
+    const k = 'qc-sample-adjust';
+    let cur = {};
+    try{ const r = await window.storage.get(k, true); const x = r && r.value ? JSON.parse(r.value) : {}; if(x && typeof x === 'object' && !Array.isArray(x)) cur = x; }catch(e){ toast('저장하지 못했습니다. 인터넷 연결을 확인해주세요'); return false; }
+    const day = Object.assign({}, cur[dk] || {});
+    if(v === null) delete day[id]; else day[id] = Math.round(Math.max(0, Number(v) || 0) * 100) / 100;
+    if(Object.keys(day).length) cur[dk] = day; else delete cur[dk];
+    try{ await window.storage.set(k, JSON.stringify(cur), true); qcAdjust = cur; return true; }
+    catch(e){ console.error(e); toast('저장하지 못했습니다. 인터넷 연결을 확인해주세요'); return false; }
+  }
   // 제조하지 않고 사서 파는 품목(왓더프레시 등)은 기본으로 품질 확인용 샘플을 넣지 않음 (SKU 관리에서 숫자를 적으면 그 값이 우선)
   function qcNotMade(d){ return /왓더\s*프레시/i.test(String((d && d.name) || '') + ' ' + String((d && d.shortName) || '') + ' ' + String((d && d.priceGroup) || '')); }
   function qcBoxesOf(d){
@@ -23596,6 +23626,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     dict.forEach(d => {
       const col = colMap[d.id];
       if(!col) return;
+      const adj = qcAdjOf(built.dateKey, d.id);   // 그 날짜에 집계표에서 고친 값이 있으면 그 값 (생산 여부와 상관없이)
+      if(adj != null){ if(adj > 0){ colQty[col] = Math.round(((colQty[col] || 0) + adj) * 100) / 100; items.push(d.shortName || d.name); } return; }
       const need = (tot[col] || 0) - ((built.stockByCol || {})[col] || 0);   // 생산 필요수량(박스): 출고 합계 − 전일 재고
       if(!(need > 0.0001)) return;
       const q = qcBoxesOf(d);
@@ -23778,7 +23810,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const s = Number((stockPacks || {})[d.id]) || 0;
       if(col && s > 0) stockByCol[col] = (stockByCol[col] || 0) + toBox(d, s);
     });
-    return { entries, dispatchRows, sampleNames, stockByCol, smpUseByCol, extras, unmapped: [...unmapped], noUnit: [...noUnit] };
+    return { entries, dispatchRows, sampleNames, stockByCol, smpUseByCol, extras, unmapped: [...unmapped], noUnit: [...noUnit], dateKey };
   }
 
   const PO_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
