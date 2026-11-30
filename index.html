@@ -793,7 +793,8 @@
   .pb-table{ border-collapse:collapse; font-size:16px; white-space:nowrap; color:#111; background:#fff; }
   .pb-table th, .pb-table td{ border:1px solid #b8c2d6; padding:4px 10px; }
   /* 발주 인식 결과: 엑셀 표처럼 */
-  table.pr-items{ border-collapse:collapse; width:100%; table-layout:fixed; font-size:13px; }
+  table.pr-items{ border-collapse:collapse; width:100%; max-width:860px; table-layout:fixed; font-size:13px; }   /* 화면이 넓어도 표는 860px까지만 (품목 칸이 너무 길어지지 않게) */
+  table.pr-items .tag{ white-space:nowrap; }
   table.pr-items th{ background:var(--paper,#f6f1e7); color:var(--muted); font-weight:700; font-size:12px; padding:6px 8px; border:1px solid var(--line); text-align:left; white-space:nowrap; }
   table.pr-items td{ border:1px solid var(--line); padding:3px 5px; vertical-align:middle; text-align:left; }
   table.pr-items td select, table.pr-items td input{ width:100%; box-sizing:border-box; font-size:13px; padding:4px 6px; }
@@ -9201,7 +9202,7 @@ function mnShow(id, keepScroll) {
     // 엑셀 표처럼: # · 원문 · 품목 · 수량 · 단위 · 상태 · 삭제 / 맨 아래 [+ 품목 추가] 줄 · 합계 줄
     const tbl = document.createElement('table');
     tbl.className = 'pr-items';
-    tbl.innerHTML = '<colgroup><col style="width:34px"><col class="c-raw" style="width:24%"><col><col style="width:84px"><col style="width:76px"><col style="width:70px"><col style="width:36px"></colgroup>'
+    tbl.innerHTML = '<colgroup><col style="width:34px"><col class="c-raw" style="width:28%"><col><col style="width:84px"><col style="width:76px"><col style="width:86px"><col style="width:36px"></colgroup>'
       + '<thead><tr><th>#</th><th class="raw">원문</th><th>품목</th><th style="text-align:right">수량</th><th>단위</th><th>상태</th><th></th></tr></thead>';
     const tb = document.createElement('tbody'); tbl.appendChild(tb);
     const sumTd = { box: null, pack: null };
