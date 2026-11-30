@@ -11478,6 +11478,14 @@ function mnShow(id, keepScroll) {
         x.addEventListener('click', ev => { ev.stopPropagation(); if(confirm(`${mt.company} 의 ${dk} 발주를 지울까요?\n(샘플 동봉·출고 건 나누기 설정도 같이 지워집니다)`)) aggDeleteCompany(dk, mt.company); });
         nameTd.appendChild(x);
       }
+      // 샘플 신청 줄(오늘 생산분): 오늘 생산을 안 하게 되면 내일 생산으로 옮김 (출고일이 내일 이후인 신청만)
+      if(nameTd && mt.type === 'smp' && /\|0$/.test(mt.key || '') && typeof sampleCan === 'function' && sampleCan('collect')){
+        const mv = document.createElement('button'); mv.type = 'button'; mv.className = 'pbe-chip'; mv.textContent = '→ 내일 생산';
+        mv.title = '오늘 생산하지 않게 된 샘플을 내일 생산으로 옮깁니다 (오늘 집계표·발주서에서 빠지고 내일 생산에 들어감 — 출고일이 내일 이후인 신청만)';
+        if(isProdClosed(dk)){ mv.style.opacity = '.45'; mv.title = '🔒 생산 마감된 날짜라 옮길 수 없습니다'; }
+        mv.addEventListener('click', ev => { ev.stopPropagation(); sampleMoveProdNext(dk, mt.key, mt.company); });
+        nameTd.appendChild(mv);
+      }
       // 납품담당 · 적재방식 · 재고사용 · 비고
       const pc = tr.querySelectorAll('td.pb-p');
       if(pc.length < 4) return;
@@ -18062,6 +18070,48 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     return [...out].sort();
   }
   const sampleClosedMsg = days => `🔒 ${days.map(prodCloseMd).join(', ')}은(는) 생산 마감된 날짜라 생산본부 생산 샘플을 추가·수정·취소할 수 없습니다 (생산일보 카드에서 마감 해제 후 다시 해 주세요)`;
+  // 샘플 신청의 생산일을 하루 뒤로: 그 날짜(dk)에 생산하기로 한 '생산본부 생산' 품목 → 다음 날 생산 (다음 날이 출고일이면 '출고일 당일 생산')
+  //  집계표의 샘플 줄(신청자·용도 묶음 planKey) 단위. 출고일이 dk이면(오늘 출고) 옮길 수 없음. 샘플 취합 권한(서버도 같은 기준)
+  async function sampleMoveProdNext(dk, planKey, label){
+    if(!sampleCan('collect')){ toast('샘플 취합 권한이 있어야 생산일을 바꿀 수 있습니다'); return; }
+    if(prodCloseBlocked(dk)) return;
+    const next = sampleAddDays(dk, 1);
+    let mapped = [];
+    try{ mapped = await window.getSampleRequestsForDate(dk, { productionMethod: '생산본부 생산' }); }catch(e){ toast('샘플 신청을 불러오지 못했습니다. 인터넷 연결을 확인해주세요'); return; }
+    const ids = mapped.filter(r => sampleGroupOf(r, false).planKey === planKey && r.items.some(i => !i.fromStock)).map(r => r.id);
+    if(!ids.length){ toast('옮길 수 있는 오늘 생산 샘플이 없습니다'); return; }
+    let rows = [];
+    try{ rows = await sbQuery('sample_requests', `?id=in.(${ids.map(encodeURIComponent).join(',')})`); }catch(e){ toast('샘플 신청을 불러오지 못했습니다'); return; }
+    const plan = [];
+    let sameDay = 0;
+    (rows || []).forEach(r => {
+      const sd = sampleDayKey(r.ship_at); let changed = false;
+      const items = (r.items || []).map(i => {
+        if(sampleItemPm(r, i) !== '생산본부 생산' || sampleItemProdDay(r, i) !== dk) return i;
+        if(next > sd){ sameDay++; return i; }   // 오늘 출고 → 내일 생산 불가
+        changed = true;
+        const n = Object.assign({}, i);
+        if(next === sd){ delete n.production_date; delete n.from_stock; }   // 출고일 당일 생산
+        else n.production_date = next;
+        return n;
+      });
+      if(changed) plan.push({ r, items });
+    });
+    if(!plan.length){ toast(sameDay ? '이 샘플은 오늘 출고라 내일 생산으로 옮길 수 없습니다' : '옮길 수 있는 오늘 생산 샘플이 없습니다'); return; }
+    const cd = [...new Set(plan.flatMap(p => sampleClosedDays(Object.assign({}, p.r, { items: p.items })).concat(sampleClosedDays(p.r))))].sort();
+    if(cd.length){ toast(sampleClosedMsg(cd)); return; }
+    const lines = plan.map(p => `· ${p.r.requester_name || ''} — ${sampleFmtShip(p.r.ship_at)} 출고`).join('\n');
+    if(!confirm(`${label}\n\n${shortDate(dk)} 생산 → ${shortDate(next)} 생산으로 옮길까요?\n${lines}${sameDay ? `\n(오늘 출고인 품목 ${sameDay}개는 그대로)` : ''}\n\n${shortDate(dk)} 집계표·발주서에서 빠지고 ${shortDate(next)} 생산에 들어갑니다.`)) return;
+    let ok = 0;
+    for(const p of plan){
+      try{ const out = await samplePatch(p.r.id, { items: p.items }); if(out && out.length) ok++; }
+      catch(e){ toast(e.message || String(e)); }
+    }
+    try{ await writeLog('sample_prod_move', `샘플 생산일 변경 ${dk} → ${next}: ${label} (${ok}건)`); }catch(e){}
+    toast(ok ? `샘플 ${ok}건을 ${shortDate(next)} 생산으로 옮겼습니다` : '옮기지 못했습니다 (권한 또는 인터넷 연결 확인)');
+    try{ await carrySmpRefresh(); }catch(e){}
+    try{ renderAggTable(); }catch(e){}
+  }
   async function sampleSetStatus(r, patch, logMsg, okMsg){
     if(patch && patch.status === '취소'){ const cd = sampleClosedDays(r); if(cd.length){ toast(sampleClosedMsg(cd)); return; } }
     try{
