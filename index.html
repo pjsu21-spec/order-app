@@ -2018,7 +2018,7 @@
       · 비워 둔 칸은 서식에 적혀 있던 값을 그대로 씁니다. 기사·적재방식은 목록에서 고르거나 직접 입력(예: 용차1)할 수 있습니다.<br>
       · <b>적재방식</b>에 <b>일회용*2</b>, <b>KPP*3</b>처럼 *숫자를 붙이면 배차정보의 파렛트 수량이 그 숫자만큼 계산됩니다. <b>까대기</b>는 까대기 수량으로 계산됩니다.<br>
       · <b>재고사용</b>은 박스 단위로 입력합니다. 파일의 재고사용 칸에는 품목마다 한 줄씩("망고 3.25" / "자몽 9") 전일+이틀 전 재고 사용량이 합쳐 빨간 글씨로 들어갑니다. 재고에서 출고하는 샘플은 품목·수량(예: "스테비아 1")으로 자동 표시됩니다. 이틀 전 재고는 위쪽 <b>전일 재고 / 생산량 입력</b>의 전일 재고 옆 칸에 입력하세요.<br>
-      · <b>명일</b>을 고르면 비고에 "명일 출고"가 자동으로 적히고 현황판에 표시됩니다. 수량 계산은 오늘 발주 그대로입니다.<br>
+      · <b>명일</b>을 고르면 비고 맨 앞에 출고 날짜(예: "12/2(수) 출고")가 자동으로 적힙니다. 수량 계산은 오늘 발주 그대로입니다.<br>
       · 3PL 업체는 파일에서 한 줄로 합쳐지고, 쿠팡처럼 출고일을 따로 지정한 업체는 별도 블록이라 여기서 입력하지 않습니다.
     </div></details>
     <div class="row" style="margin-top:0;">
@@ -3534,8 +3534,8 @@
 <tr><td>납품담당(기사)</td><td>목록에서 고르거나 직접 입력(예: 용차1). 송품장의 운송자로도 쓰입니다.</td></tr>
 <tr><td>적재방식</td><td>일회용*2, KPP*3처럼 <b>*숫자</b>를 붙이면 파렛트 수량이 그만큼 계산됩니다. 까대기는 까대기 수량으로 계산됩니다.</td></tr>
 <tr><td>재고사용</td><td>박스 단위. 전일·이틀 전 재고를 쓰는 양입니다. 입력표에 <b>그 업체의 품목별 발주 수량</b>(샘플 동봉 포함)이 함께 나와 비교하며 적을 수 있습니다. 위쪽 남은 재고는 재고 사용 샘플만큼 빼고 보여 줍니다. 발주서 재고사용 칸에는 <b>"스테비아 1"</b>처럼 품목·수량이 한 줄씩 들어갑니다(재고에서 출고하는 샘플도 같음). 집계 / 출고의 <b>현황판 형태 재고사용 칸</b>에서도 남은 재고를 보며 드롭다운으로 같은 값을 입력할 수 있습니다.</td></tr>
-<tr><td>출고일</td><td>당일 / 명일. 명일을 고르면 비고에 "명일 출고"가 자동으로 적히고 현황판에 표시됩니다.</td></tr>
-<tr><td>비고</td><td>출고 특이 사항. 집계 / 출고 탭의 업체 비고와 <b>같은 값</b>입니다(한쪽에서 고치면 다른 쪽도 바뀜). 파일·현황판에는 "명일 출고 / 샘플 동봉 문구 / 비고" 순서로 한 칸에 나옵니다. 추가 발주로 나눈 줄은 그 줄만의 비고를 따로 적습니다.</td></tr>
+<tr><td>출고일</td><td>당일 / 명일. 명일을 고르면 비고 맨 앞에 출고 날짜(예: "12/2(수) 출고")가 자동으로 적힙니다.</td></tr>
+<tr><td>비고</td><td>출고 특이 사항. 집계 / 출고 탭의 업체 비고와 <b>같은 값</b>입니다(한쪽에서 고치면 다른 쪽도 바뀜). 파일·현황판에는 "출고 날짜(명일일 때) / 샘플 동봉 문구 / 비고" 순서로 한 칸에 나옵니다. 추가 발주로 나눈 줄은 그 줄만의 비고를 따로 적습니다.</td></tr>
 </table></div>
 <p>3PL 업체는 파일에서 한 줄로 합쳐지고, 쿠팡처럼 출고일을 따로 지정한 업체는 별도 블록이라 여기서 입력하지 않습니다. 기사·적재방식 목록은 <b>기사 · 적재방식 목록 편집</b>에서 고칠 수 있고 모든 직원에게 같은 목록이 보입니다.</p>
 
@@ -11334,6 +11334,7 @@ function mnShow(id, keepScroll) {
     const orders = ordersByDate[dk] || {};
     delete orders[company];
     if(extrasRemove(dk, company)) saveOrderExtras();
+    spClearOnDelete(dk, company);
     if(extrasOpen === company) extrasOpen = '';
     if((splitByDate[dk] || {})[company]){ delete splitByDate[dk][company]; splitTidy(dk, company); saveSplitByDate(); }
     if(splitOpen === company) splitOpen = '';
@@ -11796,6 +11797,7 @@ function mnShow(id, keepScroll) {
         if(prodCloseBlocked(currentDateKey)) return;
         delete orders[company];
         if(extrasRemove(currentDateKey, company)) saveOrderExtras();
+        spClearOnDelete(currentDateKey, company);
         if(extrasOpen === company) extrasOpen = '';
         if((splitByDate[currentDateKey] || {})[company]){ delete splitByDate[currentDateKey][company]; splitTidy(currentDateKey, company); saveSplitByDate(); }
         if(splitOpen === company) splitOpen = '';
@@ -17197,7 +17199,7 @@ function mnShow(id, keepScroll) {
       const checked = Array.from(document.querySelectorAll('.agg-row-check:checked'));
       const orders = currentOrders();
       let exHit = false;
-      checked.forEach(cb=>{ delete orders[cb.dataset.company]; if(extrasRemove(currentDateKey, cb.dataset.company)) exHit = true; });
+      checked.forEach(cb=>{ delete orders[cb.dataset.company]; if(extrasRemove(currentDateKey, cb.dataset.company)) exHit = true; spClearOnDelete(currentDateKey, cb.dataset.company); });
       if(exHit) saveOrderExtras();
       saveOrdersByDate();
       renderAggTable();
@@ -17252,6 +17254,7 @@ function mnShow(id, keepScroll) {
       thirdPartyLineItems[currentDateKey] = bucket.filter(r=>r.company !== company);
       delete currentOrders()[company];
       if(extrasRemove(currentDateKey, company)) saveOrderExtras();
+      spClearOnDelete(currentDateKey, company);
       const origFiles = currentOriginalFiles();
       if(origFiles[company]){ ofDeleteKeys(ofBatchKeys(origFiles[company])); delete origFiles[company]; saveOriginalFiles(); }
       saveOrdersByDate();
@@ -26677,6 +26680,18 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   }
 
   // 파일·현황판에 넣을 값: { 업체명 또는 '업체명#추가발주id': { driver, load, stockText, note, next } }
+  // 출고일을 '명일'로 고른 줄의 비고 맨 앞 문구: 출고 날짜 (예: '12/2(수) 출고')
+  function spShipNote(dk){ return shortDate(sampleAddDays(dk, 1)) + ' 출고'; }
+  // 발주를 지우면 그 업체의 배차·적재 비고·출고일(명일)도 지움 → 다시 입력할 때 예전 비고가 따라 들어오지 않게 (기사·적재방식·재고사용은 그대로)
+  function spClearOnDelete(dk, company){
+    if(!dk || !company) return;
+    Promise.resolve(spLoad(dk)).then(() => {
+      const rows = ((shipPlanCache[dk] || {}).rows) || {};
+      Object.keys(rows).filter(k => (k === company || k.startsWith(company + '#')) && (rows[k].note || rows[k].next)).forEach(k => {
+        spUpdate(dk, k, row => { delete row.note; delete row.next; }).then(() => { try{ if(dk === currentDateKey){ renderShipPlan(); unitNoteSync(); } }catch(e){} }).catch(() => {});
+      });
+    }).catch(() => {});
+  }
   function spPlanForFill(dk, sampleRows){
     const doc = shipPlanCache[dk];
     const out = {};
@@ -26685,7 +26700,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       dict.forEach(d => { const q = (r.stock || {})[d.id]; if(!q) return; const t = spRound((Number(q.d1) || 0) + (Number(q.d2) || 0)); if(t > 0) parts.push(`${spStockLabel(d)} ${t}`); });
       // 첫 발주 줄: 명일 출고 / 샘플 동봉 문구 / 업체 비고(집계 / 출고와 같은 값)
       const base = !!(ordersByDate[dk] || {})[name] && sampleAllowed(name);
-      out[name] = { driver: String(r.driver || '').trim(), load: String(r.load || '').trim(), stockText: parts.join('\n'), note: [r.next ? '명일 출고' : '', base ? orderNoteText(dk, name) : String(r.note || '').trim()].filter(Boolean).join(' / '), next: !!r.next };
+      out[name] = { driver: String(r.driver || '').trim(), load: String(r.load || '').trim(), stockText: parts.join('\n'), note: [r.next ? spShipNote(dk) : '', base ? orderNoteText(dk, name) : String(r.note || '').trim()].filter(Boolean).join(' / '), next: !!r.next };
     });
     // 배차 입력이 없는 업체도 샘플 동봉 문구·예전 집계표 비고가 있으면 넣음
     Object.keys(orderExtras[dk] || {}).forEach(company => {
@@ -26698,7 +26713,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const r = ((doc && doc.rows) || {})[u.name] || {}, nx = spSmpVal(u, r, 'next');
       const parts = [];
       dict.forEach(d => { const q = (r.stock || {})[d.id]; if(!q || u.fromStock) return; const t = spRound((Number(q.d1) || 0) + (Number(q.d2) || 0)); if(t > 0) parts.push(`${spStockLabel(d)} ${t}`); });
-      out[u.name] = { driver: String(spSmpVal(u, r, 'driver')).trim(), load: String(spSmpVal(u, r, 'load')).trim(), stockText: parts.join('\n'), note: [nx ? '명일 출고' : '', String(spSmpVal(u, r, 'note')).trim()].filter(Boolean).join(' / '), next: nx };
+      out[u.name] = { driver: String(spSmpVal(u, r, 'driver')).trim(), load: String(spSmpVal(u, r, 'load')).trim(), stockText: parts.join('\n'), note: [nx ? spShipNote(dk) : '', String(spSmpVal(u, r, 'note')).trim()].filter(Boolean).join(' / '), next: nx };
     });
     return out;
   }
