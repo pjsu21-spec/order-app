@@ -1064,6 +1064,11 @@
   }
   .order-sub-nav-btn:hover{ color:var(--ink); }
   .order-sub-nav-btn.active{ color:var(--accent); border-bottom-color:var(--accent); }
+  /* 실적/매출 탭 안의 하위 탭 (실적 집계 / 이카운트) — 발주취합 하위 탭과 같은 모양 */
+  .ec-sub-btn{ background:none; border:none; border-bottom:2px solid transparent; padding:8px 16px; font-size:13px; font-weight:600; color:var(--muted); cursor:pointer; font-family:inherit; white-space:nowrap; margin-bottom:-1px; }
+  .ec-sub-btn:hover{ color:var(--ink); }
+  .ec-sub-btn.active{ color:var(--accent); border-bottom-color:var(--accent); }
+  #panel-ecount > .ec-hide{ display:none !important; }
   .order-sub-panel{ display:none; }
   .order-sub-panel.active{ display:block; }
   #no-order-access-msg, #no-sorting-access-msg{ display:none; }
@@ -2671,6 +2676,10 @@
   <h1 style="margin-bottom:4px;">실적 / 매출</h1>
   <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-bottom:12px;">이카운트에 올릴 엑셀(매출입력 · 자가사용)과 품목·거래처 코드표를 받고, 이카운트 설정(창고 · 거래유형 · 담당자)을 한 곳에서 정합니다. 구매입력 엑셀은 <b>🧺 구매관리</b> 탭에서 받고 설정은 여기서 합니다. 품목·거래처·단가는 <b>🗂 기준정보</b> 탭에서 고칩니다.</div></details>
 
+  <nav class="order-sub-nav" id="ec-sub-nav">
+    <button type="button" class="ec-sub-btn active" data-ec-sub="sales">📊 실적 집계</button>
+    <button type="button" class="ec-sub-btn" data-ec-sub="ecount">🧾 이카운트</button>
+  </nav>
   <div class="card" id="sales-monthly-card">
     <h2>월간 누적 / 실적 집계</h2>
     <div class="row" style="margin-top:0;">
@@ -17244,6 +17253,22 @@ function mnShow(id, keepScroll) {
     toast('월간 누적 엑셀이 다운로드되었습니다');
   });
 
+  // 실적/매출 탭 하위 탭: 📊 실적 집계(월간 누적 · 택배 건수 · 매출 집계) / 🧾 이카운트(설정 · 엑셀 · 코드표 · 구매입력 등). 고른 탭은 이 PC에 기억
+  (function ecSub(){
+    const panel = document.getElementById('panel-ecount'), nav = document.getElementById('ec-sub-nav');
+    if(!panel || !nav) return;
+    let cur = 'sales'; try{ cur = localStorage.getItem('ec-sub') || 'sales'; }catch(e){}
+    const show = k => {
+      if(k) cur = k;
+      [...panel.children].forEach(el => { if(el === nav || el.tagName === 'H1' || (el.tagName === 'DETAILS' && el.classList.contains('help'))) return; const isSales = el.id === 'sales-monthly-card'; el.classList.toggle('ec-hide', (cur === 'sales') !== isSales); });   // 클래스로만 숨김 (권한 등으로 이미 숨긴 칸은 그대로)
+      nav.querySelectorAll('.ec-sub-btn').forEach(b => b.classList.toggle('active', b.dataset.ecSub === cur));
+      try{ localStorage.setItem('ec-sub', cur); }catch(e){}
+    };
+    nav.addEventListener('click', e => { const b = e.target.closest('.ec-sub-btn'); if(b) show(b.dataset.ecSub); });
+    window.ecSubShow = show;
+    show();
+  })();
+
   // -------- 자동 백업 (이 PC 폴더) --------
   //  관리자가 이 PC의 폴더를 한 번 연결해 두면, 그날 처음 프로그램을 열 때 서버의 공용 자료 전체(kv_store, test: 사본 제외)와
   //  원물선별·반품·샘플 표를 '다름달음_자동백업_YYYYMMDD.json'으로 저장. 30일 지난 자동 백업 파일은 지움.
@@ -17594,6 +17619,7 @@ function mnShow(id, keepScroll) {
       if(panelId === 'panel-lab' && window.labOpen) window.labOpen();   // 연구소
       if(panelId === 'panel-mkt' && window.mktOpen) window.mktOpen();   // Daily Report (도매시장 시세)
       if(panelId === 'panel-ecount' && window.__ecBuyInit) window.__ecBuyInit();   // 구매입력 설정 (자재·구매 쪽 저장값)
+      if(panelId === 'panel-ecount' && window.ecSubShow) window.ecSubShow();   // 하위 탭(실적 집계 / 이카운트) 다시 맞춤
       if(panelId === 'panel-ecount'){   // 월간 실적: 날짜 기본값 = 이번 달
         const now = new Date(), my = document.getElementById('monthly-year');
         if(my && !my.value){ my.value = now.getFullYear(); document.getElementById('monthly-month').value = now.getMonth() + 1; }
