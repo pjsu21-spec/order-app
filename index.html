@@ -23869,7 +23869,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const boxes = R2(PS.BOX_COLS.reduce((a, c) => a + (qty[c] || 0), 0)), packs = R2(boxes * 4 + PS.PACK_COLS.reduce((a, c) => a + (qty[c] || 0), 0));
       const p = plan[e.planKey || e.name] || {};
       const note = [p.note || '', ...(e.notes || [])].filter(Boolean).join(' / ');
-      return Object.assign({ name: e.name, _key: e.planKey || e.name, _part: !!e.partOf, qty, boxes, packs, changed: !!e.changed, plan: { driver: p.driver || '', load: p.load || '', stock: p.stockText || (e.stockAll ? (stockAllText([e]) || '전량재고') : ''), note } }, extra || {});
+      return Object.assign({ name: e.name, _key: e.planKey || e.name, _part: !!e.partOf, qty, boxes, packs, changed: !!e.changed, plan: { driver: p.driver || '', load: p.load || '', stock: p.stockText || (e.stockAll ? (stockAllText([e]) || '전량재고') : ''), note, next: !!p.next } }, extra || {});
     };
     const idx = new Map(companies.map((c, i) => [c.name, i])), ix = n => idx.has(n) ? idx.get(n) : 1e6;
     const subs = { doma: [], jik: [], sp: [], gaein: [], smp: [], cvs: [], other: new Map() };
@@ -28063,7 +28063,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         const first = k === 0 || b.rows[k - 1].cat !== r.cat;
         let span = 0; if(first){ for(let q = k; q < b.rows.length && b.rows[q].cat === r.cat; q++) span++; }
         const p = r.p || {};
-        const next = /명일/.test(p.note || '');
+        const next = p.next != null ? !!p.next : /^명일 출고/.test(p.note || '');   // 배차·적재 출고일 '명일'만 (비고에 '명일'이란 말을 적은 것은 아님)
         const pCells = P ? `<td class="pb-p">${e(p.driver || '')}</td><td class="pb-p">${e(p.load || '')}</td><td class="pb-p pb-pstock">${pbStockHtml(p.stock)}</td><td class="pb-p pb-pnote">${e(p.note || '')}</td>` : '';
         html += `<tr class="pb-row">${first ? `<td rowspan="${span}" class="pb-cat">${e(r.cat)}</td>` : ''}<td class="pb-reg">${e(r.region)}</td><td class="pb-name${r.changed ? ' pb-ychg' : ''}">${e(r.name)}${next ? '<span class="pb-badge">명일</span>' : ''}</td>${m.cols.map(c => cell(r.key, c.L, r.qty[c.L], '', r.qty[c.L] > 0 ? baseOf(c) : '')).join('')}${pCells}</tr>`;
       });
