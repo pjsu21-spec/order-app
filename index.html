@@ -18085,33 +18085,52 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(!ids.length){ toast('옮길 수 있는 오늘 생산 샘플이 없습니다'); return; }
     let rows = [];
     try{ rows = await sbQuery('sample_requests', `?id=in.(${ids.map(encodeURIComponent).join(',')})`); }catch(e){ toast('샘플 신청을 불러오지 못했습니다'); return; }
-    const plan = [];
+    // 옮길 수 있는 품목(그 날짜 생산 · 출고일이 다음 날 이후)을 품목마다 골라서 옮김
+    const cand = [];   // { r, idx, name, packs, sd }
     let sameDay = 0;
     (rows || []).forEach(r => {
-      const sd = sampleDayKey(r.ship_at); let changed = false;
-      const items = (r.items || []).map(i => {
-        if(sampleItemPm(r, i) !== '생산본부 생산' || sampleItemProdDay(r, i) !== dk) return i;
-        if(next > sd){ sameDay++; return i; }   // 오늘 출고 → 내일 생산 불가
-        changed = true;
-        const n = Object.assign({}, i);
-        if(next === sd){ delete n.production_date; delete n.from_stock; }   // 출고일 당일 생산
-        else n.production_date = next;
-        return n;
+      const sd = sampleDayKey(r.ship_at);
+      (r.items || []).forEach((i, idx) => {
+        if(sampleItemPm(r, i) !== '생산본부 생산' || sampleItemProdDay(r, i) !== dk) return;
+        if(next > sd){ sameDay++; return; }   // 오늘 출고 → 내일 생산 불가
+        const d = dict.find(x => String(x.id) === String(i.skuId)), u = d ? Number(d.boxUnitCount) || 0 : 0, p = Number(i.packs) || 0;
+        cand.push({ r, idx, name: d ? (d.shortName || d.name) : (i.name || i.skuId), qty: u > 0 ? `${Math.round(p / u * 100) / 100}박스 (${p}팩)` : `${p}팩`, sd });
       });
-      if(changed) plan.push({ r, items });
     });
-    if(!plan.length){ toast(sameDay ? '이 샘플은 오늘 출고라 내일 생산으로 옮길 수 없습니다' : '옮길 수 있는 오늘 생산 샘플이 없습니다'); return; }
+    if(!cand.length){ toast(sameDay ? '이 샘플은 오늘 출고라 내일 생산으로 옮길 수 없습니다' : '옮길 수 있는 오늘 생산 샘플이 없습니다'); return; }
+    const picked = await new Promise(resolve => {
+      const body = document.createElement('div');
+      body.innerHTML = `<div class="sub" style="margin:0 0 8px;">${escapeHtml(label)} — ${shortDate(dk)} 생산 → <b>${shortDate(next)} 생산</b>으로 옮길 품목을 고르세요. 고른 품목만 ${shortDate(dk)} 집계표·발주서에서 빠지고 ${shortDate(next)} 생산에 들어갑니다.${sameDay ? ` (오늘 출고인 품목 ${sameDay}개는 옮길 수 없어 목록에 없음)` : ''}</div>
+        <table class="mat-t" style="width:100%;"><thead><tr><th style="width:34px;"><input type="checkbox" data-all checked></th><th>품목</th><th>수량</th><th>신청 · 출고</th></tr></thead><tbody>${cand.map((c, k) => `<tr><td style="text-align:center;"><input type="checkbox" data-k="${k}" checked></td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.qty)}</td><td>${escapeHtml((c.r.requester_name || '') + ' · ' + sampleFmtShip(c.r.ship_at) + ' 출고')}</td></tr>`).join('')}</tbody></table>`;
+      const all = body.querySelector('[data-all]'), boxes = [...body.querySelectorAll('input[data-k]')];
+      all.addEventListener('change', () => boxes.forEach(x => { x.checked = all.checked; }));
+      boxes.forEach(x => x.addEventListener('change', () => { all.checked = boxes.every(y => y.checked); }));
+      let done = false;
+      const m = pgModal('샘플 내일 생산으로 옮기기', body, [
+        { text: '취소', fn: c => { done = true; c(); resolve(null); } },
+        { text: '고른 품목 옮기기', primary: true, fn: c => { const sel = boxes.filter(x => x.checked).map(x => cand[Number(x.dataset.k)]); if(!sel.length){ toast('옮길 품목을 하나 이상 고르세요'); return; } done = true; c(); resolve(sel); } }
+      ]);
+      // 바깥을 눌러 닫으면 취소
+      const ov = body.closest('div[style*="position:fixed"]'); if(ov) ov.addEventListener('click', e => { if(e.target === ov && !done){ done = true; resolve(null); } });
+    });
+    if(!picked) return;
+    const plan = [];
+    picked.forEach(c => {
+      let p = plan.find(x => x.r === c.r);
+      if(!p){ p = { r: c.r, items: (c.r.items || []).map(i => Object.assign({}, i)) }; plan.push(p); }
+      const n = p.items[c.idx];
+      if(next === c.sd){ delete n.production_date; delete n.from_stock; }   // 출고일 당일 생산
+      else n.production_date = next;
+    });
     const cd = [...new Set(plan.flatMap(p => sampleClosedDays(Object.assign({}, p.r, { items: p.items })).concat(sampleClosedDays(p.r))))].sort();
     if(cd.length){ toast(sampleClosedMsg(cd)); return; }
-    const lines = plan.map(p => `· ${p.r.requester_name || ''} — ${sampleFmtShip(p.r.ship_at)} 출고`).join('\n');
-    if(!confirm(`${label}\n\n${shortDate(dk)} 생산 → ${shortDate(next)} 생산으로 옮길까요?\n${lines}${sameDay ? `\n(오늘 출고인 품목 ${sameDay}개는 그대로)` : ''}\n\n${shortDate(dk)} 집계표·발주서에서 빠지고 ${shortDate(next)} 생산에 들어갑니다.`)) return;
     let ok = 0;
     for(const p of plan){
-      try{ const out = await samplePatch(p.r.id, { items: p.items }); if(out && out.length) ok++; }
+      try{ const out = await samplePatch(p.r.id, { items: p.items }); if(out && out.length) ok += picked.filter(c => c.r === p.r).length; }
       catch(e){ toast(e.message || String(e)); }
     }
-    try{ await writeLog('sample_prod_move', `샘플 생산일 변경 ${dk} → ${next}: ${label} (${ok}건)`); }catch(e){}
-    toast(ok ? `샘플 ${ok}건을 ${shortDate(next)} 생산으로 옮겼습니다` : '옮기지 못했습니다 (권한 또는 인터넷 연결 확인)');
+    try{ await writeLog('sample_prod_move', `샘플 생산일 변경 ${dk} → ${next}: ${label} — ${picked.map(c => c.name).join(', ')} (${ok}개)`); }catch(e){}
+    toast(ok ? `샘플 품목 ${ok}개를 ${shortDate(next)} 생산으로 옮겼습니다` : '옮기지 못했습니다 (권한 또는 인터넷 연결 확인)');
     try{ await carrySmpRefresh(); }catch(e){}
     try{ renderAggTable(); }catch(e){}
   }
