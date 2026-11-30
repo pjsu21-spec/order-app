@@ -792,6 +792,20 @@
   .pb-badge{ display:inline-block; margin-left:6px; padding:0 6px; border-radius:4px; background:#d98200; color:#fff; font-size:13px; font-weight:800; vertical-align:middle; }
   .pb-table{ border-collapse:collapse; font-size:16px; white-space:nowrap; color:#111; background:#fff; }
   .pb-table th, .pb-table td{ border:1px solid #b8c2d6; padding:4px 10px; }
+  /* 발주 인식 결과: 엑셀 표처럼 */
+  table.pr-items{ border-collapse:collapse; width:100%; table-layout:fixed; font-size:13px; }
+  table.pr-items th{ background:var(--paper,#f6f1e7); color:var(--muted); font-weight:700; font-size:12px; padding:6px 8px; border:1px solid var(--line); text-align:left; white-space:nowrap; }
+  table.pr-items td{ border:1px solid var(--line); padding:3px 5px; vertical-align:middle; text-align:left; }
+  table.pr-items td select, table.pr-items td input{ width:100%; box-sizing:border-box; font-size:13px; padding:4px 6px; }
+  table.pr-items td.n{ text-align:center; color:var(--muted); }
+  table.pr-items td.raw{ color:var(--muted); text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  table.pr-items tr.miss td{ background:#fff8e1; }
+  table.pr-items tr.pr-add td{ color:var(--accent); background:var(--bg,#fff); cursor:pointer; font-weight:700; }
+  table.pr-items tr.pr-add:hover td{ background:#fdf0ee; }
+  table.pr-items tr.pr-sum td{ background:var(--paper,#f6f1e7); font-weight:700; }
+  table.pr-items .conv{ display:block; font-size:11px; color:var(--muted); line-height:1.2; }
+  table.pr-items .conv.bad{ color:var(--danger,#c0392b); font-weight:700; }
+  @media (max-width:640px){ table.pr-items col.c-raw{ width:0 !important; } table.pr-items td.raw, table.pr-items th.raw{ display:none; } }
   #pb-fit .pb-table tbody tr, #pb-fit .pb-ship tbody tr{ height:var(--pb-rh, auto); }
   /* 현황판 화면: 품목 머리글을 두 줄로 접고 칸 여백을 줄여 표 폭을 좁힘 → 화면에 맞출 때 글자가 더 크게 나옴 */
   #pb-fit .pb-table th, #pb-fit .pb-table td{ padding:2px 7px; }
@@ -1608,7 +1622,10 @@
     <h2>인식 결과 확인 <span class="badge">수정 후 확정</span></h2>
     <div id="parse-queue" class="pq-box" style="display:none;"></div>
     <div class="row" style="margin-top:0;">
-      <label style="font-size:13px;font-weight:600;">업체명 :</label>
+      <label style="font-size:13px;font-weight:600;">납품일 :</label>
+      <input type="date" id="deliver-date-input" title="받는 곳에 납품되는 날. 기본은 지금 집계 중인 날짜 — 다른 날짜(예: 내일 납품)를 골라도 오늘 집계표·발주서에 들어가고 비고에 '납품 날짜'가 붙습니다. 쿠팡 등 출고일 지정 업체는 이카운트 매출 일자">
+      <span id="deliver-date-dow" style="font-size:13px;"></span>
+      <label style="font-size:13px;font-weight:600;margin-left:14px;">업체명 :</label>
       <select id="company-select" style="min-width:180px;"></select>
       <button class="btn-ghost small-btn" id="add-company-inline-btn">+ 새 업체</button>
     </div>
@@ -1617,26 +1634,20 @@
       <button class="btn-primary small-btn" id="save-new-company-btn">추가</button>
     </div>
     <div id="company-match-note" style="display:none; margin-top:8px; font-size:13px;"></div>
-    <div class="row" style="margin-top:8px;">
-      <label style="font-size:13px;font-weight:600;">비고 :</label>
-      <input type="text" id="parsed-note-input" placeholder="(선택) 예: 냉장고 안에 넣어주세요" style="flex:1;min-width:200px;">
-      <span class="sub" style="margin:0;">확정하면 그 업체의 집계표 비고에 들어갑니다 (메시지의 "-->" 줄은 자동으로)</span>
-    </div>
     <div class="row" id="ship-date-row" style="display:none; margin-top:8px;">
       <label style="font-size:13px;font-weight:600;">출고일 :</label>
       <input type="date" id="ship-date-input">
       <span id="ship-date-dow" style="font-size:13px;"></span>
       <button class="btn-ghost small-btn" id="ship-date-next-btn" title="생산일 다음 출고일 (토·일요일은 건너뜀)">다음 출고일로</button>
-      <span class="sub" style="margin:0;">우리 회사 실제 출고일 (토요일은 생산 휴무라 금요일에 함께 출고)</span>
-      <label style="font-size:13px;font-weight:600;margin-left:10px;">납품일 :</label>
-      <input type="date" id="deliver-date-input" title="쿠팡 등 받는 쪽에 납품되는 날 — 이카운트 매출은 이 날짜로 입력됩니다 (기본은 출고일과 같은 날)">
-      <span id="deliver-date-dow" style="font-size:13px;"></span>
-      <span class="sub" style="margin:0;">이카운트 매출 일자 (기본: 출고일과 같은 날)</span>
+      <span class="sub" style="margin:0;">우리 회사 실제 출고일 · 위 납품일 = 이카운트 매출 일자 (기본: 출고일과 같은 날)</span>
     </div>
     <div id="img-read-note" class="sub" style="display:none;margin:10px 0 0;padding:6px 8px;border-radius:6px;background:var(--soft,#f6f1e7);"></div>
     <div id="parsed-items" style="margin-top:12px;"></div>
-    <div class="row" style="margin-top:6px;">
-      <button class="btn-ghost small-btn" id="add-parsed-item-btn">+ 품목 추가</button>
+    <button class="btn-ghost small-btn" id="add-parsed-item-btn" style="display:none;">+ 품목 추가</button>
+    <div class="row" style="margin-top:10px;">
+      <label style="font-size:13px;font-weight:600;">비고 :</label>
+      <input type="text" id="parsed-note-input" placeholder="(선택) 냉장고 안에 넣어주세요" style="flex:0 1 420px;min-width:180px;" title="확정하면 그 업체의 집계표 비고에 들어갑니다 (메시지의 '-->' 줄은 자동으로)">
+      <span class="sub" style="margin:0;">집계표 비고로</span>
     </div>
     <details id="os-details" style="margin-top:10px;">
       <summary style="cursor:pointer; font-size:13px; font-weight:700;">🎁 샘플 동봉 <span class="fold-hint" style="font-size:12px;font-weight:400;color:var(--muted);">(선택 · 눌러서 펼치기)</span></summary>
@@ -8772,19 +8783,23 @@ function mnShow(id, keepScroll) {
     const row = document.getElementById('ship-date-row');
     if(!row) return;
     const company = currentParsed ? (document.getElementById('company-select').value || '') : '';
-    if(!currentParsed || !isDispatchCompany(company)){ row.style.display = 'none'; return; }
+    if(!currentParsed || !isDispatchCompany(company)){
+      row.style.display = 'none';
+      if(currentParsed){ if(!currentParsed.deliverManual || !parseDateKey(currentParsed.deliverDate)) currentParsed.deliverDate = currentDateKey; document.getElementById('deliver-date-input').value = currentParsed.deliverDate || ''; paintDeliverDow(); }
+      return;
+    }
     row.style.display = 'flex';
     if(!currentParsed.shipDate) currentParsed.shipDate = nextShipDate(currentDateKey);
     document.getElementById('ship-date-input').value = currentParsed.shipDate;
     if(!currentParsed.deliverDate || !currentParsed.deliverManual) currentParsed.deliverDate = dispDefaultDeliver(currentParsed.shipDate);
     document.getElementById('deliver-date-input').value = currentParsed.deliverDate || '';
-    paintShipDow();
+    paintShipDow(); paintDeliverDow();
   }
   // 납품일 기본값: 출고일과 같은 날 (2026-11-17부터 — 예전에는 다음 날) / 요일 표시
   function dispDefaultDeliver(ship){ return parseDateKey(ship) ? ship : ''; }
   // 저장된 납품일이 없는 아주 예전 입력은 그때 기준(출고일 다음 날) 그대로 둠 — 지난 매출 일자가 바뀌지 않게
   function dispDeliverOf(e){ return (e && parseDateKey(e.deliverDate)) ? e.deliverDate : ((e && parseDateKey(e.shipDate)) ? sampleAddDays(e.shipDate, 1) : ''); }
-  function paintDeliverDow(){ const el = document.getElementById('deliver-date-dow'); if(!el || !currentParsed) return; const v = currentParsed.deliverDate; const warn = v && currentParsed.shipDate && v < currentParsed.shipDate ? ' ⚠ 출고일보다 이른 날짜' : ''; el.textContent = (v ? `(${dowLabel(v)})` : '') + warn; el.style.color = warn ? 'var(--danger,#c0392b)' : 'var(--muted)'; }
+  function paintDeliverDow(){ const el = document.getElementById('deliver-date-dow'); if(!el || !currentParsed) return; const v = currentParsed.deliverDate; const disp = isDispatchCompany((document.getElementById('company-select') || {}).value || ''); const warn = disp ? (v && currentParsed.shipDate && v < currentParsed.shipDate ? ' ⚠ 출고일보다 이른 날짜' : '') : (v && v !== currentDateKey ? (v < currentDateKey ? ' ⚠ 집계 날짜보다 이른 날짜' : ' → 오늘 집계표에 넣고 비고에 납품일 표시') : ''); el.textContent = (v ? `(${dowLabel(v)})` : '') + warn; el.style.color = warn ? 'var(--danger,#c0392b)' : 'var(--muted)'; }
 
   // 소비기한 = 출고일 + 4일 + (차수 − 1)일 (발주서 현황판·서식의 쿠팡 블록과 같은 규칙)
   function dispShelfText(e){ const d = parseDateKey(e && e.shipDate); if(!d) return '-'; d.setDate(d.getDate() + 4 + (dispSeqOf(e) - 1)); return `${d.getMonth() + 1}/${d.getDate()}`; }
@@ -9182,20 +9197,39 @@ function mnShow(id, keepScroll) {
     { const n = document.getElementById('img-read-note'); if(n){ n.style.display = parsed.imgNote ? '' : 'none'; n.innerHTML = parsed.imgNote || ''; } }
     const wrap = document.getElementById('parsed-items');
     wrap.innerHTML = '';
-    if(parsed.items.length === 0){
-      wrap.innerHTML = '<div class="empty">인식된 품목이 없습니다. 메시지 형식을 확인해주세요.</div>';
-      return;
-    }
+    if(parsed.items.length === 0) wrap.innerHTML = '<div class="sub" style="margin:0 0 6px;">인식된 품목이 없습니다. 메시지 형식을 확인하거나 아래 [품목 추가]로 직접 넣어 주세요.</div>';
+    // 엑셀 표처럼: # · 원문 · 품목 · 수량 · 단위 · 상태 · 삭제 / 맨 아래 [+ 품목 추가] 줄 · 합계 줄
+    const tbl = document.createElement('table');
+    tbl.className = 'pr-items';
+    tbl.innerHTML = '<colgroup><col style="width:34px"><col class="c-raw" style="width:24%"><col><col style="width:84px"><col style="width:76px"><col style="width:70px"><col style="width:36px"></colgroup>'
+      + '<thead><tr><th>#</th><th class="raw">원문</th><th>품목</th><th style="text-align:right">수량</th><th>단위</th><th>상태</th><th></th></tr></thead>';
+    const tb = document.createElement('tbody'); tbl.appendChild(tb);
+    const sumTd = { box: null, pack: null };
+    const paintSum = () => {
+      let boxes = 0, packs = 0, n = 0, noUnit = 0;
+      currentParsed.items.forEach(x => {
+        if(!x.matchedId || x.qty == null || isNaN(x.qty)) return;
+        const p = parsedItemPacks(x); if(p == null){ noUnit++; return; }
+        n++; packs += p;
+        const d = dict.find(z => z.id === x.matchedId), u = d ? Number(d.boxUnitCount) || 0 : 0;
+        boxes += x.unit === '박스' ? Number(x.qty) || 0 : (u > 0 ? p / u : 0);
+      });
+      const r = v => Math.round(v * 100) / 100;
+      if(sumTd.box) sumTd.box.textContent = `합계 (확정될 품목 ${n}줄)` + (noUnit ? ` · 박스입수 없는 ${noUnit}줄 제외` : '');
+      if(sumTd.pack) sumTd.pack.textContent = `${r(boxes)}박스 · ${r(packs)}팩`;
+    };
     parsed.items.forEach((it, idx)=>{
-      const row = document.createElement('div');
-      row.className = 'parsed-row';
-      const matched = it.matchedId ? 'ok' : 'warn';
-      const label = it.matchedId ? (it.prefWeight ? PREFER_WEIGHT_G + 'g 우선 매칭' : '매칭됨') : '미매칭';
+      const tr = document.createElement('tr');
+      if(!it.matchedId) tr.className = 'miss';
+      const label = it.matchedId ? (it.prefWeight ? PREFER_WEIGHT_G + 'g 우선' : '매칭') : '미매칭';
+      const td = (cls) => { const c = document.createElement('td'); if(cls) c.className = cls; tr.appendChild(c); return c; };
+      td('n').textContent = idx + 1;
+      { const c = td('raw'); c.textContent = it.raw || ''; c.title = it.raw || ''; }
 
       const select = document.createElement('select');
       select.dataset.idx = idx;
       const noneOpt = document.createElement('option');
-      noneOpt.value = ''; noneOpt.textContent = '(선택 안 함)';
+      noneOpt.value = ''; noneOpt.textContent = '(품목 선택)';
       select.appendChild(noneOpt);
       dict.forEach(d=>{
         const opt = document.createElement('option');
@@ -9208,14 +9242,17 @@ function mnShow(id, keepScroll) {
         currentParsed.items[idx].prefWeight = false;
         renderParsed(currentParsed);
       });
+      td().appendChild(select);
 
       const qtyInput = document.createElement('input');
       qtyInput.type = 'number';
       qtyInput.value = it.qty ?? '';
-      qtyInput.style.width = '70px';
+      qtyInput.style.textAlign = 'right';
       qtyInput.addEventListener('input', (e)=>{
         currentParsed.items[idx].qty = e.target.value === '' ? null : parseFloat(e.target.value);
+        paintSum();
       });
+      const qtyTd = td(); qtyTd.appendChild(qtyInput);
 
       // 단위(박스/팩) 선택 + 팩 환산 표시. 집계표는 팩 기준이라 박스는 박스입수로 곱해서 넣음
       const unitSel = document.createElement('select');
@@ -9227,47 +9264,48 @@ function mnShow(id, keepScroll) {
       });
       unitSel.value = curUnit;
       it.unit = curUnit;
-      unitSel.style.width = '70px';
+      const unitTd = td(); unitTd.appendChild(unitSel);
       const unitSpan = document.createElement('span');
-      unitSpan.style.fontSize = '12px';
+      unitSpan.className = 'conv';
+      qtyTd.appendChild(unitSpan);
       const paintConv = ()=>{
         let txt = '', warn = false;
         if(it.unit === '박스' && it.matchedId){
           const p = parsedItemPacks(it);
-          if(p == null) { txt = '⚠ 박스입수 미설정 (SKU 관리에서 입력하거나 단위를 팩으로)'; warn = true; }
-          else txt = `= ${p}팩`;
+          if(p == null) { txt = '⚠ 박스입수 없음'; warn = true; unitSpan.title = 'SKU 관리에서 박스입수를 입력하거나 단위를 팩으로 바꿔 주세요'; }
+          else if(it.qty != null && !isNaN(it.qty)) txt = `= ${p}팩`;
         }
         unitSpan.textContent = txt;
-        unitSpan.style.color = warn ? 'var(--danger,#c0392b)' : 'var(--muted)';
-        unitSpan.style.fontWeight = warn ? '700' : '400';
+        unitSpan.className = 'conv' + (warn ? ' bad' : '');
       };
-      unitSel.addEventListener('change', (e)=>{ it.unit = e.target.value; paintConv(); });
+      unitSel.addEventListener('change', (e)=>{ it.unit = e.target.value; paintConv(); paintSum(); });
       qtyInput.addEventListener('input', paintConv);
       paintConv();
 
-      const tag = document.createElement('span');
-      tag.className = 'tag ' + matched;
-      tag.textContent = label;
-
-      const rawLine = document.createElement('div');
-      rawLine.className = 'raw-line';
-      rawLine.textContent = '원문: ' + it.raw;
-
-      row.appendChild(tag);
-      row.appendChild(select);
-      row.appendChild(qtyInput);
-      row.appendChild(unitSel);
-      row.appendChild(unitSpan);
-      const delBtn = document.createElement('button');
-      delBtn.className = 'btn-ghost small-btn';
-      delBtn.textContent = '✕';
-      delBtn.title = '이 줄 삭제';
-      delBtn.style.marginLeft = 'auto';
-      delBtn.addEventListener('click', ()=>{ currentParsed.items.splice(idx, 1); renderParsed(currentParsed); });
-      row.appendChild(delBtn);
-      row.appendChild(rawLine);
-      wrap.appendChild(row);
+      { const c = td(); c.style.textAlign = 'center'; const tag = document.createElement('span'); tag.className = 'tag ' + (it.matchedId ? 'ok' : 'warn'); tag.textContent = label; c.appendChild(tag); }
+      { const c = td(); c.style.textAlign = 'center';
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn-ghost small-btn';
+        delBtn.textContent = '✕';
+        delBtn.title = '이 줄 삭제';
+        delBtn.style.padding = '2px 7px';
+        delBtn.addEventListener('click', ()=>{ currentParsed.items.splice(idx, 1); renderParsed(currentParsed); });
+        c.appendChild(delBtn); }
+      tb.appendChild(tr);
     });
+    // 맨 아래: 품목 추가 줄 (누르면 빈 줄이 생김)
+    { const tr = document.createElement('tr'); tr.className = 'pr-add';
+      tr.innerHTML = '<td class="n">＋</td><td colspan="6">품목 추가 — 누르면 빈 줄이 생깁니다</td>';
+      tr.addEventListener('click', () => document.getElementById('add-parsed-item-btn').click());
+      tb.appendChild(tr); }
+    // 합계 줄
+    { const tr = document.createElement('tr'); tr.className = 'pr-sum';
+      const c0 = document.createElement('td'); c0.className = 'n';
+      sumTd.box = document.createElement('td'); sumTd.box.colSpan = 3;
+      sumTd.pack = document.createElement('td'); sumTd.pack.colSpan = 3; sumTd.pack.style.textAlign = 'right';
+      tr.append(c0, sumTd.box, sumTd.pack); tb.appendChild(tr); }
+    wrap.appendChild(tbl);
+    paintSum();
   }
 
   // ── 목록 보기 도구: 검색 · 필터 · 정렬 (SKU 관리 / 매출처 정보 / 단가 설정 표 공용) ──
@@ -13404,7 +13442,7 @@ function mnShow(id, keepScroll) {
   });
 
   // 출고일을 바꾸면 납품일도 같은 날로 (납품일을 직접 바꾼 뒤에는 그대로 둠)
-  const syncDeliver = () => { if(!currentParsed) return; if(!currentParsed.deliverManual) currentParsed.deliverDate = dispDefaultDeliver(currentParsed.shipDate); document.getElementById('deliver-date-input').value = currentParsed.deliverDate || ''; paintDeliverDow(); };
+  const syncDeliver = () => { if(!currentParsed) return; if(!currentParsed.deliverManual) currentParsed.deliverDate = isDispatchCompany((document.getElementById('company-select') || {}).value || '') ? dispDefaultDeliver(currentParsed.shipDate) : currentDateKey; document.getElementById('deliver-date-input').value = currentParsed.deliverDate || ''; paintDeliverDow(); };
   document.getElementById('ship-date-input').addEventListener('input', (e)=>{ if(currentParsed){ currentParsed.shipDate = e.target.value; paintShipDow(); syncDeliver(); } });
   document.getElementById('ship-date-next-btn').addEventListener('click', ()=>{
     if(!currentParsed) return;
@@ -13543,6 +13581,13 @@ function mnShow(id, keepScroll) {
     });
     if(!addedAny){ toast('추가된 품목이 없습니다. 매칭과 수량을 확인해주세요'); return; }
     orders[company]._meta = { enteredBy: getStaffName(), updatedAt: new Date().toISOString() };
+    // 납품일을 집계 날짜와 다른 날(예: 내일)로 고른 경우: 오늘 집계표·발주서에 그대로 넣고, 비고에 납품일을 붙여 알 수 있게
+    if(!isDisp && parseDateKey(currentParsed.deliverDate) && currentParsed.deliverDate !== currentDateKey){
+      orders[company]._meta.deliverDate = currentParsed.deliverDate;
+      const dn = '납품 ' + shortDate(currentParsed.deliverDate);
+      const cur = String(currentParsed.note || '').trim();
+      if(!cur.includes(dn)) currentParsed.note = cur ? dn + ' / ' + cur : dn;
+    }
     saveOrdersByDate();
     // 비고 (메시지의 "-->" 줄 또는 직접 적은 것): 이미 같은 글이 있으면 그대로
     { const nt = String(currentParsed.note || '').trim();
