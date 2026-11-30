@@ -449,7 +449,9 @@
   .pm-table tr.pm-on td{ background:var(--accent-soft); }
   .pm-table tr.pm-grp td{ background:var(--hover,#f6f0ec); font-size:13px; padding-top:6px; padding-bottom:6px; }
   .pm-table tr.pm-grp td:last-child{ text-align:left; }
-  .smp-tbl .smp-pd-col{ display:none; }   /* 신청자는 생산일·재고를 고르지 않음 (출고일 당일 생산이 기본, 재고 출고는 주문 취합 담당자가 신청 내역에서) */
+  .smp-tbl .smp-pd-col{ display:none; }   /* 신청자는 생산일·재고를 고르지 않음 (출고일 당일 생산이 기본, 재고 출고는 주문 취합 담당자가) */
+  .smp-tbl.smp-pd-on .smp-pd-col{ display:table-cell; }   /* 주문 취합 권한: 품목별로 생산일·재고 출고 지정 */
+  .smp-tbl tr.smp-stock td{ background:#fff7e6; }
   .erp-tbl{ border-collapse:collapse; width:100%; font-size:12.5px; }
   .erp-tbl th, .erp-tbl td{ border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
   .erp-tbl th{ font-size:12px; color:var(--muted); white-space:nowrap; position:sticky; top:0; background:var(--card,#fff); }
@@ -2917,11 +2919,11 @@
         <b>② 체크한 품목에 한 번에</b>
         <label>수량 <input type="number" id="sample-bulk-qty" min="1" step="1" placeholder="팩" style="width:70px;"></label>
         <label>생산 방식 <select id="sample-bulk-pm"><option value="">그대로</option></select></label>
-        <label style="display:none;">생산 <select id="sample-bulk-pd"><option value="-">그대로</option></select></label>
+        <label id="sample-bulk-pd-wrap" style="display:none;">생산 <select id="sample-bulk-pd"><option value="-">그대로</option></select></label>
         <button type="button" class="btn-primary small-btn" id="sample-bulk-apply">적용</button>
       </div>
       <div id="sample-items"></div>
-      <div class="sub" style="margin:4px 0 0;">생산본부 생산 샘플은 <b>출고일 당일 생산</b>으로 들어갑니다. 재고로 보낼지는 주문 취합 담당자가 확인할 때 정합니다(신청 내역의 <b>재고 출고</b>).</div>
+      <div class="sub" style="margin:4px 0 0;">생산본부 생산 샘플은 <b>출고일 당일 생산</b>으로 들어갑니다. <span id="sample-pd-hint-req">재고로 보낼지는 주문 취합 담당자가 확인할 때 정합니다(신청 내역의 <b>재고 출고</b>).</span><span id="sample-pd-hint-col" style="display:none;">품목마다 <b>생산</b> 칸에서 <b>전일 생산</b>(전날 생산 → 출고일 재고 사용) · <b>재고에서 출고</b>(생산 없이 있는 재고로)를 고를 수 있습니다.</span></div>
       <div class="row" style="align-items:center; flex-wrap:wrap; margin-top:16px;">
         <label style="font-size:13px; font-weight:600;">용도 <span style="color:var(--danger,#c0392b);">*</span> :</label>
         <input type="text" id="sample-purpose" list="sample-purpose-list" placeholder="예: 품질 확인용 / IR용 / 연구소" style="width:260px;">
@@ -18232,6 +18234,8 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(!sampleItems.length){ wrap.innerHTML = '<div class="sub" style="margin:6px 0 0;">위에서 품목을 골라 주세요.</div>'; return; }
     const tbl = document.createElement('table'); tbl.className = 'smp-tbl';
     const allOn = sampleItems.every(it => it.on !== false);
+    if(sampleCan('collect')) tbl.classList.add('smp-pd-on');
+    { const col = sampleCan('collect'), w = sEl('sample-bulk-pd-wrap'), hr = sEl('sample-pd-hint-req'), hc = sEl('sample-pd-hint-col'); if(w) w.style.display = col ? '' : 'none'; if(hr) hr.style.display = col ? 'none' : ''; if(hc) hc.style.display = col ? '' : 'none'; }
     tbl.innerHTML = `<thead><tr><th><input type="checkbox" class="smp-all" ${allOn ? 'checked' : ''} title="모두 체크/해제"></th><th>품목</th><th>수량(팩)</th><th>생산 방식</th><th class="smp-pd-col">생산</th><th></th></tr></thead>`;
     const tb = document.createElement('tbody');
     sampleItems.forEach((it, i) => {
@@ -18604,9 +18608,11 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       const lb = document.createElement('label'); lb.className = 'sample-fs-quick'; lb.title = '재고로 출고 — 출고 전날 발주서에 생산 지시, 출고일 발주서에 (재고 사용) 줄(출고 시각이 지나면 출고 완료)로 들어갑니다. 생산일은 왼쪽 날짜로 바꿀 수 있고, 출고일과 같게 두면 생산 없이 있는 재고로 출고';
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!fsAll;
       cb.addEventListener('change', async () => { cb.disabled = true; const ok = await sampleSetFromStock(r, cb.checked); if(!ok){ cb.checked = !cb.checked; cb.disabled = false; } });
-      lb.append(cb, document.createTextNode(' 재고 출고'));
+      const fsSome = !fsAll && (r.items || []).some(i => i.from_stock);
+      if(fsSome){ cb.indeterminate = true; lb.title = '일부 품목만 재고 출고입니다 (품목별 설정은 [수정]의 생산 칸). 체크하면 모든 품목을 재고 출고로 바꿉니다'; }
+      lb.append(cb, document.createTextNode(fsSome ? ' 일부 재고' : ' 재고 출고'));
       box.appendChild(lb);
-    } else if(fsAll){ const t = document.createElement('div'); t.className = 'sample-pd-quick-note'; t.textContent = '재고 출고'; box.appendChild(t); }
+    } else if((r.items || []).some(i => i.from_stock)){ const t = document.createElement('div'); t.className = 'sample-pd-quick-note'; t.textContent = fsAll ? '재고 출고' : '일부 재고'; box.appendChild(t); }
     const n = cur ? sampleDayDiff(shipDay, cur) : 0;
     const note = mixed ? '품목별로 다름 (' + days.map(sampleFmtDay).join(', ') + ')' : n === 1 ? '출고 전일' : n > 1 ? `출고 ${n}일 전` : '';
     if(note){ const nd = document.createElement('div'); nd.className = 'sample-pd-quick-note'; nd.textContent = note; box.appendChild(nd); }
