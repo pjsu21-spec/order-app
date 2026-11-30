@@ -8728,9 +8728,17 @@ function mnShow(id, keepScroll) {
     return parts.length ? '샘플 ' + parts.join(', ') + ' 포함' : '';
   }
   // 업체 비고(하나): 배차·적재 입력('ship-plan-날짜')의 그 업체 줄 note. 예전에 집계표에서 따로 적은 비고가 남아 있으면 합쳐 보여 줌
+  // 추가 발주(출고 건) 키 '업체명#id' → { company, part } (없으면 null)
+  function splitPartOfKey(dateKey, key){
+    key = String(key || ''); const i = key.lastIndexOf('#'); if(i <= 0) return null;
+    const company = key.slice(0, i), id = key.slice(i + 1), part = ((splitByDate[dateKey] || {})[company] || []).find(p => p && p.id === id);
+    return part ? { company, part } : null;
+  }
+  // 추가 발주 키를 주면 그 출고 건의 비고(발주 입력에서 적은 비고 part.note + 배차·적재의 그 줄 비고)
   function unitNote(dateKey, company){
     const r = (((typeof shipPlanCache !== 'undefined' && shipPlanCache[dateKey]) || {}).rows || {})[company] || {};
-    const pn = String(r.note || '').trim(), e = extrasGet(dateKey, company), en = e ? String(e.note || '').trim() : '';
+    const sp = splitPartOfKey(dateKey, company);
+    const pn = String(r.note || '').trim(), e = sp ? null : extrasGet(dateKey, company), en = sp ? String(sp.part.note || '').trim() : e ? String(e.note || '').trim() : '';
     if(!en) return pn; if(!pn) return en;
     if(pn.includes(en)) return pn; if(en.includes(pn)) return en;
     return en + ' / ' + pn;
@@ -8748,8 +8756,10 @@ function mnShow(id, keepScroll) {
     v = String(v || '').trim();
     return spCommit(dateKey, company, row => { if(v) row.note = v; else delete row.note; }).then(ok => {
       if(!ok) return;
-      const e = extrasGet(dateKey, company);
-      if(e && e.note && window.accessLevel('order') === 'full'){ delete e.note; extrasTidy(dateKey, company); saveOrderExtras(); }
+      const sp = splitPartOfKey(dateKey, company);
+      if(sp){ if(sp.part.note && window.accessLevel('order') === 'full'){ delete sp.part.note; saveSplitByDate(); } }
+      else { const e = extrasGet(dateKey, company);
+      if(e && e.note && window.accessLevel('order') === 'full'){ delete e.note; extrasTidy(dateKey, company); saveOrderExtras(); } }
       try{ renderShipPlan(); }catch(err){ console.error(err); }
       unitNoteSync();
     });
@@ -11441,9 +11451,9 @@ function mnShow(id, keepScroll) {
     const items = dict.filter(d => (Number(co[d.id]) || 0) > 0);
     const parts = splitEnsure(dk, company), al = splitAllocate(co, parts);
     const html = `<div class="pbe-hd">➕ 추가 발주 — ${escapeHtml(company)} <span class="sub" style="margin:0 0 0 6px;">같은 업체의 두 번째 이후 발주입니다. 합계는 그대로이고 첫 발주에는 나머지가 자동으로 남습니다. 발주마다 납품담당·적재방식을 따로 적을 수 있습니다.</span></div>
-      <table class="pbe-split"><thead><tr><th>발주</th>${items.map(d => `<th>${escapeHtml(d.shortName || d.name)}</th>`).join('')}<th></th></tr></thead><tbody>
-      <tr><td><b>첫 발주</b> <span class="sub" style="margin:0;">(남은 수량)</span></td>${items.map(d => `<td class="num">${aggBx(d, al.base[d.id] || 0) || ''}</td>`).join('')}<td></td></tr>
-      ${parts.map((p, pi) => `<tr><td><b>${escapeHtml(p.label || ('추가 발주 ' + (pi + 1)))}</b></td>${items.map(d => `<td><input type="text" inputmode="decimal" data-p="${pi}" data-id="${escapeHtml(d.id)}" value="${(Number((p.items || {})[d.id]) || 0) > 0 ? aggBx(d, p.items[d.id]) : ''}"></td>`).join('')}<td><button type="button" class="btn-ghost small-btn" data-merge="${pi}" title="이 추가 발주를 없애고 수량을 첫 발주에 합칩니다(합계는 그대로)">첫 발주로 합치기</button></td></tr>`).join('')}
+      <table class="pbe-split"><thead><tr><th>발주</th>${items.map(d => `<th>${escapeHtml(d.shortName || d.name)}</th>`).join('')}<th>비고</th><th></th></tr></thead><tbody>
+      <tr><td><b>첫 발주</b> <span class="sub" style="margin:0;">(남은 수량)</span></td>${items.map(d => `<td class="num">${aggBx(d, al.base[d.id] || 0) || ''}</td>`).join('')}<td style="font-size:11.5px;">${escapeHtml(unitNote(dk, company))}</td><td></td></tr>
+      ${parts.map((p, pi) => `<tr><td><b>${escapeHtml(p.label || ('추가 발주 ' + (pi + 1)))}</b></td>${items.map(d => `<td><input type="text" inputmode="decimal" data-p="${pi}" data-id="${escapeHtml(d.id)}" value="${(Number((p.items || {})[d.id]) || 0) > 0 ? aggBx(d, p.items[d.id]) : ''}"></td>`).join('')}<td><input type="text" data-pnote="${pi}" maxlength="200" style="width:150px;text-align:left;" placeholder="이 발주 비고" value="${escapeHtml(unitNote(dk, company + '#' + p.id))}"${noteCanEdit() ? '' : ' readonly title="생산 / 물류 권한이 읽기만이라 고칠 수 없습니다"'}></td><td><button type="button" class="btn-ghost small-btn" data-merge="${pi}" title="이 추가 발주를 없애고 수량을 첫 발주에 합칩니다(합계는 그대로)">첫 발주로 합치기</button></td></tr>`).join('')}
       </tbody></table><div class="pbe-bar"><button type="button" class="btn-ghost small-btn" data-close>닫기</button></div>`;
     aggBoardEditorRow(body, tr, html, box => {
       box.querySelectorAll('input[data-p]').forEach(inp => {
@@ -11458,6 +11468,10 @@ function mnShow(id, keepScroll) {
           if(pk > 0) part.items[d.id] = pk; else delete part.items[d.id];
           saveSplitByDate(); renderAggTable();
         });
+      });
+      box.querySelectorAll('input[data-pnote]').forEach(inp => {
+        inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
+        inp.addEventListener('change', () => { const part = parts[+inp.dataset.pnote]; if(part && noteCanEdit()) Promise.resolve(unitNoteSet(dk, company + '#' + part.id, inp.value)).then(() => aggBoardRender(true)); });
       });
       box.querySelectorAll('[data-merge]').forEach(b => b.addEventListener('click', () => {
         parts.splice(+b.dataset.merge, 1);
@@ -11589,13 +11603,14 @@ function mnShow(id, keepScroll) {
         if(!planEditable) return lock(td, WHY.other);
         if(!canPlan) return lock(td, WHY.roPlan);
         const key = mt.type === 'tpl' ? '__3pl__' : mt.key;
-        const baseNote = f === 'note' && mt.type === 'co' && !mt.part && sampleAllowed(mt.company);
+        const baseNote = f === 'note' && mt.type === 'co' && (mt.part ? !!splitPartOfKey(dk, mt.key) : sampleAllowed(mt.company));
+        const nkey = mt.part ? mt.key : mt.company;   // 추가 발주 줄은 그 출고 건 비고
         const row = ((shipPlanCache[dk] || {}).rows || {})[key] || {};
-        const init = baseNote ? unitNote(dk, mt.company) : (row[f] || '');
+        const init = baseNote ? unitNote(dk, nkey) : (row[f] || '');
         td.classList.add('pbe-ed');
         td.title = f === 'note' ? '눌러서 비고 고치기 (배차·적재·집계의 비고와 같은 값)' : `눌러서 ${f === 'driver' ? '납품담당' : '적재방식'} 고치기 (배차·적재와 같은 값)`;
         td.addEventListener('click', () => aggBoardEdit(td, init, { list }, v => {
-          if(baseNote) return unitNoteSet(dk, mt.company, v);
+          if(baseNote) return unitNoteSet(dk, nkey, v);
           return spCommit(dk, key, rr => { if(v) rr[f] = v; else delete rr[f]; }, () => { try{ renderShipPlan(); }catch(e){} });
         }));
       });
@@ -11850,11 +11865,11 @@ function mnShow(id, keepScroll) {
       box.innerHTML = '<div class="sub" style="margin:0 0 6px;"><b>추가 발주</b> — 같은 업체의 두 번째 이후 발주입니다. 합계는 그대로이고 <b>첫 발주에는 나머지가 자동으로 남습니다</b>. 발주마다 납품담당·적재방식을 따로 입력하고, 발주취합 파일에는 같은 업체명으로 줄이 나뉩니다. 수량은 박스 단위이고, 새 추가 발주는 발주 입력에서 같은 업체를 한 번 더 입력하세요.</div>';
       const tbl = document.createElement('table');
       tbl.className = 'split-tbl';
-      tbl.innerHTML = '<thead><tr><th>발주</th>' + items.map(d => `<th>${escapeHtml(d.name)}</th>`).join('') + '<th></th></tr></thead>';
+      tbl.innerHTML = '<thead><tr><th>발주</th>' + items.map(d => `<th>${escapeHtml(d.name)}</th>`).join('') + '<th>비고</th><th></th></tr></thead>';
       const tb = document.createElement('tbody');
       // 기본 건 (남은 수량, 수정 불가)
       const baseTr = document.createElement('tr');
-      baseTr.innerHTML = `<td><b>첫 발주</b> <span class="sub" style="margin:0;">(남은 수량)</span></td>` + items.map(d => `<td class="num">${fmt(toBox(d, al.base[d.id] || 0)) || ''}</td>`).join('') + '<td></td>';
+      baseTr.innerHTML = `<td><b>첫 발주</b> <span class="sub" style="margin:0;">(남은 수량)</span></td>` + items.map(d => `<td class="num">${fmt(toBox(d, al.base[d.id] || 0)) || ''}</td>`).join('') + `<td class="sub" style="margin:0;font-size:11.5px;">${escapeHtml(unitNote(currentDateKey, company)) || '<span style="opacity:.6">(업체 비고)</span>'}</td><td></td>`;
       tb.appendChild(baseTr);
       parts.forEach((part, pi)=>{
         const ptr = document.createElement('tr');
@@ -11878,6 +11893,13 @@ function mnShow(id, keepScroll) {
           });
           cell.appendChild(inp); ptr.appendChild(cell);
         });
+        { const ntd = document.createElement('td'), ni = document.createElement('input');
+          ni.type = 'text'; ni.placeholder = '이 발주 비고'; ni.maxLength = 200; ni.style.width = '160px';
+          ni.value = unitNote(currentDateKey, company + '#' + part.id);
+          ni.title = '이 출고 건만의 비고 — 발주취합 파일·현황판에서 이 줄 비고 칸에 나옵니다 (배차·적재의 이 줄 비고와 같은 값)';
+          if(!noteCanEdit()){ ni.readOnly = true; ni.title = '생산 / 물류 권한이 읽기만이라 고칠 수 없습니다'; }
+          ni.addEventListener('change', () => { unitNoteSet(currentDateKey, company + '#' + part.id, ni.value); });
+          ntd.appendChild(ni); ptr.appendChild(ntd); }
         const delTd = document.createElement('td');
         const del = document.createElement('button');
         del.type = 'button'; del.className = 'btn-ghost small-btn'; del.textContent = '첫 발주로 합치기'; del.title = '이 추가 발주를 없애고 수량을 첫 발주에 합칩니다(합계는 그대로)';
@@ -13679,15 +13701,21 @@ function mnShow(id, keepScroll) {
     orders[company]._meta = Object.assign({ enteredBy: getStaffName(), updatedAt: new Date().toISOString() }, tdk !== currentDateKey ? { enteredOn: currentDateKey } : {});   // enteredOn: 다른 날짜 화면에서 미리 넣은 발주
     saveOrdersByDate();
     // 비고 (메시지의 "-->" 줄 또는 직접 적은 것): 이미 같은 글이 있으면 그대로
+    //  추가 발주(mode 'part')면 그 출고 건 비고로 따로 저장 → 발주서·현황판·배차·적재에 출고 건마다 따로 나옴
+    let partNote = '';
     { const nt = String(currentParsed.note || '').trim();
-      if(nt){ const ex = extrasEnsure(tdk, company), cur = String(ex.note || '').trim(); if(!cur.includes(nt)) ex.note = cur ? cur + ' / ' + nt : nt; currentParsed.note = ''; const ni = document.getElementById('parsed-note-input'); if(ni) ni.value = ''; if(!osLines.length) saveOrderExtras(); } }
+      if(nt){
+        if(mode === 'part') partNote = nt;
+        else { const ex = extrasEnsure(tdk, company), cur = String(ex.note || '').trim(); if(!cur.includes(nt)) ex.note = cur ? cur + ' / ' + nt : nt; if(!osLines.length) saveOrderExtras(); }
+        currentParsed.note = ''; const ni = document.getElementById('parsed-note-input'); if(ni) ni.value = '';
+      } }
     if(osLines.length){
       const ex = extrasEnsure(tdk, company);
       osLines.forEach(l => { ex.sample[l.itemId] = Math.round(((Number(ex.sample[l.itemId]) || 0) + l.packs) * 100) / 100; });
       saveOrderExtras();
       osReset();
     }
-    if(mode === 'part'){ splitEnsure(tdk, company).push({ id: cryptoId(), label: '', items: addedItems }); saveSplitByDate(); }
+    if(mode === 'part'){ splitEnsure(tdk, company).push(Object.assign({ id: cryptoId(), label: '', items: addedItems }, partNote ? { note: partNote } : {})); saveSplitByDate(); }
     if(isDisp){
       // 출고일을 따로 지정한 업체: 출고일별 내역을 따로 저장 (발주취합 파일의 쿠팡 블록에 사용)
       { const pend = currentDispatch().filter(e => e.pending && e.company === company && e.shipDate === currentParsed.shipDate && dispSeqOf(e) === dispSeq);   // 같은 출고일·차수의 출고 예정 줄은 실제 발주로 바뀜
@@ -26633,7 +26661,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       sel.style.color = nextOn ? 'var(--accent)' : '';
       tdNext.appendChild(sel); tr.appendChild(tdNext);
 
-      if(isBase && name !== '__3pl__' && sampleAllowed(name)){
+      if((isBase && name !== '__3pl__' && sampleAllowed(name)) || (!isBase && !smp && splitPartOfKey(dk, name))){
         // 첫 발주 줄의 비고 = 집계 / 출고의 업체 비고 (같은 값)
         const td = mkInput('', unitNote(dk, name), '예: 직접 픽업', '170px', 'note'), inp = td.querySelector('input');
         const fresh = inp.cloneNode(true); fresh.value = inp.value; inp.replaceWith(fresh);   // 기본 저장 대신 업체 비고 저장
@@ -26731,8 +26759,13 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const parts = [];
       dict.forEach(d => { const q = (r.stock || {})[d.id]; if(!q) return; const t = spRound((Number(q.d1) || 0) + (Number(q.d2) || 0)); if(t > 0) parts.push(`${spStockLabel(d)} ${t}`); });
       // 첫 발주 줄: 명일 출고 / 샘플 동봉 문구 / 업체 비고(집계 / 출고와 같은 값)
-      const base = !!(ordersByDate[dk] || {})[name] && sampleAllowed(name);
-      out[name] = { driver: String(r.driver || '').trim(), load: String(r.load || '').trim(), stockText: parts.join('\n'), note: [r.next ? spShipNote(dk) : '', base ? orderNoteText(dk, name) : String(r.note || '').trim()].filter(Boolean).join(' / '), next: !!r.next };
+      const base = !!(ordersByDate[dk] || {})[name] && sampleAllowed(name), isPart = !base && !!splitPartOfKey(dk, name);
+      out[name] = { driver: String(r.driver || '').trim(), load: String(r.load || '').trim(), stockText: parts.join('\n'), note: [r.next ? spShipNote(dk) : '', base ? orderNoteText(dk, name) : isPart ? unitNote(dk, name) : String(r.note || '').trim()].filter(Boolean).join(' / '), next: !!r.next };
+    });
+    // 배차 입력이 없는 추가 발주(출고 건)도 발주 입력에서 적은 비고가 있으면 넣음
+    Object.entries(splitByDate[dk] || {}).forEach(([company, ps]) => {
+      if(!(ordersByDate[dk] || {})[company]) return;
+      (ps || []).forEach(p => { const k = company + '#' + p.id, t = String((p && p.note) || '').trim(); if(t && !out[k]) out[k] = { driver: '', load: '', stockText: '', note: t, next: false }; });
     });
     // 배차 입력이 없는 업체도 샘플 동봉 문구·예전 집계표 비고가 있으면 넣음
     Object.keys(orderExtras[dk] || {}).forEach(company => {
