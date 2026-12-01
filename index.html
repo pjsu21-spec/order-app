@@ -2682,7 +2682,9 @@
         마켓(홈쇼핑모아 · 네이버 스마트스토어 · 롯데백화점몰 · 쿠팡 wing 등)에서 파는 <b>상품 + 옵션</b>마다 우리 품목 구성(예: 스테비아 1팩 + 망고향 1팩)을 한 번 정해 두면, 주문 파일을 올릴 때 그대로 들어갑니다.<br>
         · 주문 파일을 올리면 처음 보는 옵션은 여기에 <b>자동으로 등록</b>됩니다. 옵션 글자를 읽어 짐작한 구성이 미리 채워지니(<b>자동 추정</b>) 맞으면 <b>[확인]</b>만 누르세요.<br>
         · <b>확인</b>된 옵션은 다음부터 옵션 글자를 읽지 않고 이 구성으로 들어갑니다. 못 읽은 옵션(<b>미지정</b>)은 [고치기]에서 품목과 팩 수를 넣어 주세요.<br>
-        · 같은 옵션인지는 <b>마켓 상품번호 + 옵션 글자</b>(상품번호 칸이 없으면 상품명)로 구분합니다.
+        · 같은 옵션인지는 <b>마켓 상품번호 + 옵션 글자</b>(상품번호 칸이 없으면 상품명)로 구분합니다.<br>
+        · <b>옵션 코드</b>(추천): 우리가 정한 코드(예: TMT500-S1M1)에 품목 구성·판매가를 넣고, 각 마켓 판매자센터의 옵션 <b>관리 코드</b>에 같은 코드를 넣어 두면 마켓·옵션 이름과 상관없이 그 구성으로 들어갑니다. 주문 파일에서 처음 보는 코드도 자동으로 등록됩니다.<br>
+        · 대상: 매출처 정보의 거래처 분류에 <b>직접입점</b>이 들어간 업체만.
       </div></details>
       <div id="online-host"></div>
     </details>
@@ -7226,7 +7228,7 @@ function mnShow(id, keepScroll) {
   const LOAD_STATE_KEYS = ['dictionary', 'companies', 'delivery-date', 'orders-by-date', 'thirdparty-lineitems', 'raw-materials', 'previous-stock',
     'raw-material-usage', 'company-categories', 'retention-months', 'internal-order-counters', 'uploaded-original-files', 'sender-info',
     'production-template-b64', 'sku-group-map', 'sku-column-map', 'tracking-col-mappings', 'ecount-settings', 'sales-by-date', 'delivery-fee-items',
-    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close'];
+    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'online-option-codes', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close'];
   // soft=true (화면에서 '새로고침'을 누른 경우): 서버 연결에 실패하면 예외를 던지고 화면의 현재 내용을 그대로 둠
   async function loadState(soft){
     if(window.storage.prefetch){
@@ -7401,6 +7403,7 @@ function mnShow(id, keepScroll) {
       const qs = await window.storage.get('qc-sample-settings', true);
       if(qs){ const v = JSON.parse(qs.value) || {}; qcSettings = { enabled: v.enabled !== false, boxes: v.boxes != null ? Math.max(0, Number(v.boxes) || 0) : 0.5 }; }
     }catch(e){ /* 기본값(켜짐, 0.5박스) 사용 */ }
+    try{ const oc = await window.storage.get('online-option-codes', true); const v = oc && oc.value ? JSON.parse(oc.value) : null; if(v && v.codes && typeof v.codes === 'object') onlineCodes = v; }catch(e){ /* 옵션 코드 없음 */ }
     try{ const op = await window.storage.get('online-products', true); const v = op && op.value ? JSON.parse(op.value) : null; if(v && v.map && typeof v.map === 'object') onlineProducts = v; }catch(e){ /* 온라인 매칭표 없음 */ }
     try{ const qa = await window.storage.get('qc-sample-adjust', true); const v = qa && qa.value ? JSON.parse(qa.value) : {}; qcAdjust = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; }catch(e){ /* 날짜별 수정 없음으로 */ }
     try{
@@ -8157,6 +8160,59 @@ function mnShow(id, keepScroll) {
     const c = companies.find(x => x.name === name); if(!c || !c.classId) return false;
     const l = ccLeafById(c.classId); return !!(l && l.path.some(p => /직접\s*입점/.test(String(p))));
   }
+
+  // ── 우리 옵션 코드 (마켓 공통) ── 각 마켓 판매자센터의 '옵션 관리 코드(판매자 관리코드)'에 넣어 두면 주문 파일의 그 코드로 구성·단가가 정해짐
+  //  kv 'online-option-codes' = { v:1, codes: { 코드: { name, comp:[{itemId,packs}], price(1세트 판매가), weights?:{품목id:금액}, status:'ok'|'auto'|'new', markets:[업체], first, last, n, by, at } } }
+  //  주문 파일에서 처음 보는 코드는 자동 등록(status auto/new) — 확인 전까지는 옵션 글자로 읽은 구성으로 들어감
+  let onlineCodes = { v: 1, codes: {} };
+  const OPT_CODE_RE = /^(?=.*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_.\-]{1,39}$/;   // 영문이 하나 이상 있는 영문·숫자 코드 (숫자뿐인 건 마켓 번호로 봄)
+  const isOptCode = v => OPT_CODE_RE.test(String(v || '').trim());
+  async function onlineCodesSave(mutate){
+    let cur = { v: 1, codes: {} };
+    try{ const r = await window.storage.get('online-option-codes', true); const v = r && r.value ? JSON.parse(r.value) : null; if(v && v.codes) cur = v; }catch(e){ throw new Error('최신 옵션 코드를 읽지 못했습니다'); }
+    mutate(cur);
+    await window.storage.set('online-option-codes', JSON.stringify(cur), true);
+    onlineCodes = cur;
+    return cur;
+  }
+  async function onlineCodeRegister(seen){
+    if(!seen.size) return 0;
+    let added = 0; const today = currentDateKey;
+    await onlineCodesSave(cur => {
+      seen.forEach((x, code) => {
+        const e = cur.codes[code];
+        if(!e){ cur.codes[code] = Object.assign({ name: x.name || '', comp: x.comp || [], status: x.comp && x.comp.length ? 'auto' : 'new', markets: [...x.markets], first: today, last: today, n: x.n }, x.price > 0 ? { price: x.price } : {}); added++; return; }
+        e.last = today; e.n = (Number(e.n) || 0) + x.n; e.markets = [...new Set([...(e.markets || []), ...x.markets])];
+        if(e.status !== 'ok'){ if(x.comp && x.comp.length){ e.comp = x.comp; e.status = 'auto'; } if(x.price > 0) e.price = x.price; }
+      });
+    });
+    return added;
+  }
+  // 한글 첫소리 → 영문 한 글자 (ㅇ 은 모음으로)
+  function krInitial(ch){
+    const c = ch.charCodeAt(0) - 0xAC00;
+    if(c < 0 || c > 11171) return /[A-Za-z0-9]/.test(ch) ? ch.toUpperCase() : '';
+    const I = 'G,K,N,D,T,R,M,B,P,S,S,,J,J,C,K,T,P,H'.split(','), V = 'A,A,Y,Y,E,E,Y,Y,O,W,W,O,Y,U,W,W,W,Y,E,U,I'.split(',');
+    const ini = Math.floor(c / 588), med = Math.floor((c % 588) / 28);
+    return I[ini] || V[med];
+  }
+  const krInitials = (t, n) => [...String(t || '').replace(/\s+/g, '')].map(krInitial).filter(Boolean).slice(0, n).join('');
+  // 추천 코드: 제품군 첫소리 + 1팩 용량 + '-' + 품목별(맛 첫소리 + 팩 수)  예) 투맛토 500g 스테비아1+망고1 → TMT500-S1M1
+  function onlineSuggestCode(comp, exceptCode){
+    const cs = (comp || []).filter(c => c.itemId && Number(c.packs) > 0).map(c => ({ d: dict.find(x => x.id === c.itemId), packs: Number(c.packs) })).filter(x => x.d);
+    if(!cs.length) return '';
+    cs.sort((a, b) => dict.indexOf(a.d) - dict.indexOf(b.d));
+    const base = d => String(d.name || '').replace(/\[[^\]]*\]/g, '').replace(/[(（][^)）]*[)）]/g, '').replace(/\d+(?:\.\d+)?\s*(?:kg|g)/gi, '').trim();
+    const flavor = d => { const m = /[(（]([^)）]+)[)）]/.exec(d.name || ''); return m ? m[1] : base(d); };
+    const wOf = d => { const t = [d.shortName || '', d.name || '', ...(d.aliases || [])].join(' '), g = /(\d+(?:\.\d+)?)\s*g(?![a-z])/i.exec(t), k = /(\d+(?:\.\d+)?)\s*kg/i.exec(t); return g ? g[1] : k ? k[1].replace('.', '') + 'K' : ''; };
+    const fam = krInitials(base(cs[0].d), 3) + wOf(cs[0].d);
+    const toks = []; cs.forEach(x => { let n = 1, t = krInitials(flavor(x.d), 1); while(toks.some(y => y.t === t) && n < 4){ n++; t = krInitials(flavor(x.d), n); } toks.push({ t: t || 'X', p: x.packs }); });
+    let code = (fam || 'OPT') + '-' + toks.map(x => x.t + (Math.round(x.p * 100) / 100)).join('');
+    const same = c => { const e = onlineCodes.codes[c]; if(!e) return true; const a = JSON.stringify((e.comp || []).map(z => [z.itemId, Number(z.packs)]).sort()), b = JSON.stringify(cs.map(z => [z.d.id, z.packs]).sort()); return a === b; };
+    if(code === exceptCode || same(code)) return code;
+    for(let i = 2; i < 100; i++){ const c2 = code + '-' + i; if(c2 === exceptCode || !onlineCodes.codes[c2]) return c2; }
+    return code;
+  }
   // 판매가(1세트) → 품목별 금액. 가중치 = 직접 정한 비율(e.weights) 또는 팩 수 × 우리 기준 단가(팩당). 원 단위로 반올림, 차액은 첫 품목
   //  돌려줌: { 품목id: 팩당 단가 } (팩당 단가 × 팩 수 합 = 판매가)
   function onlineSplit(company, comp, setPrice, weights){
@@ -8198,14 +8254,113 @@ function mnShow(id, keepScroll) {
   }
 
   // 기준정보 › 온라인 화면
-  const OL = { co: '', filter: 'todo', q: '', edit: '' };
+  const OL = { co: '', filter: 'todo', q: '', edit: '', view: 'codes', cfilter: 'all', cq: '', cedit: '' };   // cedit: 고치는 코드, '__new__' = 새 코드
   try{ OL.co = localStorage.getItem('online-co') || ''; }catch(e){}
   const olCanEdit = () => !!(window.currentUser && (window.currentUser.role === 'admin' || (window.accessLevel && window.accessLevel('order') === 'full')));
   const olCompText = comp => (comp || []).filter(c => c.itemId).map(c => { const d = dict.find(x => x.id === c.itemId); return (d ? (d.shortName || d.name) : '(삭제된 품목)') + ' ' + (Math.round(Number(c.packs) * 100) / 100) + '팩'; }).join(' + ');
   const OL_ST = { ok: ['확인됨', '#166534', '#dcfce7'], auto: ['자동 추정', '#92400e', '#fef3c7'], new: ['미지정', '#991b1b', '#fee2e2'] };
+
+  // 옵션 코드 화면 (마켓 공통)
+  function olCodesHtml(ed, opts){
+    const all = Object.entries(onlineCodes.codes || {}).map(([code, e]) => Object.assign({ code }, e));
+    const cnt = st => all.filter(e => (e.status || 'new') === st).length;
+    const q = normalize(OL.cq);
+    const rows = all.filter(e => OL.cfilter === 'all' || (OL.cfilter === 'todo' ? e.status !== 'ok' : e.status === OL.cfilter))
+      .filter(e => !q || normalize([e.code, e.name, olCompText(e.comp), (e.markets || []).join(' ')].join(' ')).includes(q))
+      .sort((a, b) => (a.status === 'ok') - (b.status === 'ok') || a.code.localeCompare(b.code));
+    const compRows = (comp, price, weights) => { const sp0 = onlineSplit('', comp, price, weights) || {}; return (comp.length ? comp : [{ itemId: '', packs: 1 }]).map(c => '<div class="row" style="margin:2px 0;gap:6px;align-items:center;"><select data-ol-item><option value="">품목 선택</option>' + opts.replace('value="' + escapeHtml(c.itemId) + '"', 'value="' + escapeHtml(c.itemId) + '" selected') + '</select><input type="text" inputmode="decimal" data-ol-packs value="' + (Number(c.packs) || '') + '" style="width:60px;">팩 <input type="text" inputmode="numeric" data-ol-amt value="' + (weights && sp0[c.itemId] ? Math.round(sp0[c.itemId] * Number(c.packs)) : '') + '" placeholder="' + (sp0[c.itemId] ? Math.round(sp0[c.itemId] * Number(c.packs)).toLocaleString() : '자동') + '" style="width:80px;" title="이 품목 몫 금액(원) — 비우면 판매가를 팩 수 × 기준 단가 비율로 자동으로 나눔">원 <button type="button" class="btn-ghost small-btn" data-ol-rm>빼기</button></div>').join(''); };
+    const form = (e, isNew) => '<div class="card" data-oc-form="' + escapeHtml(isNew ? '__new__' : e.code) + '" style="margin:6px 0 10px;padding:12px;border:1px solid var(--accent);">' +
+      '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 6px;"><b>' + (isNew ? '새 옵션 코드' : '옵션 코드 고치기') + '</b>' +
+        '<label class="sub" style="margin:0;">코드</label><input type="text" data-oc-code value="' + escapeHtml(isNew ? '' : e.code) + '" ' + (isNew ? '' : 'readonly ') + 'placeholder="예: TMT500-S1M1" style="width:170px;font-family:monospace;">' + (isNew ? '<button type="button" class="btn-ghost small-btn" data-oc-suggest title="아래 품목 구성으로 코드를 만들어 줌">추천 코드</button>' : '') +
+        '<label class="sub" style="margin:0;">이름</label><input type="text" data-oc-name value="' + escapeHtml(e.name || '') + '" placeholder="예: 투맛토 500g 스테비아1+망고1" style="min-width:220px;">' +
+        '<label class="sub" style="margin:0;">판매가(1세트)</label><input type="text" inputmode="numeric" data-oc-price value="' + (Number(e.price) > 0 ? Number(e.price) : '') + '" style="width:90px;">원</div>' +
+      '<div data-ol-comp>' + compRows(e.comp || [], e.price, e.weights) + '</div><button type="button" class="btn-ghost small-btn" data-ol-add>+ 품목</button>' +
+      '<div class="sub" style="margin:6px 0;font-size:11.5px;">코드는 영문·숫자·- 로 (영문 1자 이상). 각 마켓 판매자센터의 옵션 <b>관리 코드(판매자 관리코드)</b>에 이 코드를 넣어 두면, 주문 파일에서 이 구성으로 들어갑니다. 이카운트 매출은 주문 파일의 판매가(없으면 여기 판매가)를 품목별 금액 비율로 나눕니다.</div>' +
+      '<div class="row" style="gap:6px;margin:0;"><button type="button" class="btn-primary small-btn" data-oc-save>저장(확인)</button><button type="button" class="btn-ghost small-btn" data-oc-cancel>취소</button></div></div>';
+    const ST = OL_ST;
+    return '<div class="row" style="margin:6px 0 8px;gap:8px;flex-wrap:wrap;align-items:center;">' +
+        '<select data-oc="filter">' + [['all', '전체 (' + all.length + ')'], ['todo', '확인 필요 (' + (cnt('auto') + cnt('new')) + ')'], ['ok', '확인됨 (' + cnt('ok') + ')']].map(([v, t]) => '<option value="' + v + '"' + (OL.cfilter === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' +
+        '<input type="search" data-oc="q" placeholder="코드·이름·품목 검색" value="' + escapeHtml(OL.cq) + '" style="min-width:180px;">' +
+        (ed ? '<button type="button" class="btn-primary small-btn" data-oc-new>+ 새 옵션 코드</button>' : '') +
+      '</div>' +
+      (OL.cedit === '__new__' ? form({ comp: [] }, true) : '') +
+      (!all.length ? '<div class="sub" style="margin:8px 0;">등록된 옵션 코드가 없습니다. [+ 새 옵션 코드]로 만들거나, 주문 파일의 옵션 관리 코드 칸에 코드가 있으면 자동으로 등록됩니다.</div>' :
+      '<div class="tbl-scroll"><table class="erp-tbl"><thead><tr><th>코드</th><th>이름</th><th>품목 구성 (1세트) · 품목별 매출 금액</th><th>판매가</th><th>상태</th><th>최근 주문</th><th></th></tr></thead><tbody>' +
+      rows.map(e => {
+        if(OL.cedit === e.code) return '<tr><td colspan="7">' + form(e, false) + '</td></tr>';
+        const st = ST[e.status] || ST.new, sp = onlineSplit('', e.comp, e.price, e.weights);
+        const priceTxt = sp ? (e.comp || []).filter(c => sp[c.itemId] != null).map(c => { const d = dict.find(x => x.id === c.itemId); return (d ? (d.shortName || d.name) : '') + ' ' + Math.round(sp[c.itemId] * Number(c.packs)).toLocaleString() + '원'; }).join(' · ') : '';
+        return '<tr data-oc-row="' + escapeHtml(e.code) + '"><td style="font-family:monospace;font-weight:700;white-space:nowrap;">' + escapeHtml(e.code) + '</td><td style="max-width:240px;">' + escapeHtml(e.name || '') + '</td>' +
+          '<td>' + (olCompText(e.comp) ? escapeHtml(olCompText(e.comp)) : '<span class="sub" style="margin:0;">—</span>') + (priceTxt ? '<div class="sub" style="margin:0;font-size:11px;">' + escapeHtml(priceTxt) + (e.weights ? ' (직접 정한 금액)' : '') + '</div>' : '') + '</td>' +
+          '<td style="white-space:nowrap;">' + (Number(e.price) > 0 ? Number(e.price).toLocaleString() + '원' : '<span class="sub" style="margin:0;">—</span>') + '</td>' +
+          '<td><span style="font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:9px;color:' + st[1] + ';background:' + st[2] + ';white-space:nowrap;">' + st[0] + '</span></td>' +
+          '<td style="white-space:nowrap;">' + escapeHtml(e.last ? shortDate(e.last) : '') + (e.n ? ' · ' + e.n + '건' : '') + ((e.markets || []).length ? '<div class="sub" style="margin:0;font-size:11px;max-width:160px;white-space:normal;">' + escapeHtml(e.markets.join(', ')) + '</div>' : '') + '</td>' +
+          '<td style="white-space:nowrap;">' + (ed ? (e.status === 'auto' ? '<button type="button" class="btn-primary small-btn" data-oc-ok>확인</button> ' : '') + '<button type="button" class="btn-ghost small-btn" data-oc-edit>고치기</button> <button type="button" class="btn-ghost small-btn" data-oc-del>✕</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' + (!rows.length ? '<div class="sub" style="margin:8px 0;">조건에 맞는 코드가 없습니다.</div>' : ''));
+  }
+  function olReadComp(box){
+    const comp = [], amts = {}; let bad = false;
+    box.querySelectorAll('[data-ol-comp] > div').forEach(r => { const id = r.querySelector('select').value, p = parseFloat(String(r.querySelector('[data-ol-packs]').value).replace(/,/g, '')), a = parseFloat(String((r.querySelector('[data-ol-amt]') || {}).value || '').replace(/,/g, '')); if(!id && !(p > 0)) return; if(!id || !(p > 0)) bad = true; else { comp.push({ itemId: id, packs: Math.round(p * 100) / 100 }); if(a > 0) amts[id] = (amts[id] || 0) + a; } });
+    const merged = {}; comp.forEach(c => { merged[c.itemId] = Math.round(((merged[c.itemId] || 0) + c.packs) * 100) / 100; });
+    return { bad, comp: Object.entries(merged).map(([itemId, packs]) => ({ itemId, packs })), amts, partialAmt: Object.keys(amts).length > 0 && comp.some(c => !(amts[c.itemId] > 0)) };
+  }
+  function olWireComp(box){
+    const wireRm = x => x.addEventListener('click', () => { if(box.querySelectorAll('[data-ol-comp] > div').length > 1) x.parentNode.remove(); });
+    box.querySelectorAll('[data-ol-rm]').forEach(wireRm);
+    const add = box.querySelector('[data-ol-add]');
+    if(add) add.addEventListener('click', () => { const c0 = box.querySelector('[data-ol-comp]'), first = c0 && c0.firstElementChild; if(!first) return; const c = first.cloneNode(true); c.querySelector('select').value = ''; c.querySelector('[data-ol-packs]').value = '1'; const am = c.querySelector('[data-ol-amt]'); if(am){ am.value = ''; am.placeholder = '자동'; } wireRm(c.querySelector('[data-ol-rm]')); c0.appendChild(c); });
+  }
+  function olWireCodes(host){
+    const who = () => (window.currentUser && window.currentUser.display_name) || getStaffName() || '';
+    const save = async (fn, msg) => { try{ await onlineCodesSave(fn); OL.cedit = ''; if(msg) toast(msg); }catch(er){ toast(er.message || '저장하지 못했습니다'); } window.onlineRender(); };
+    const f = host.querySelector('[data-oc="filter"]'); if(f) f.addEventListener('change', e => { OL.cfilter = e.target.value; window.onlineRender(); });
+    const q = host.querySelector('[data-oc="q"]'); if(q) q.addEventListener('change', e => { OL.cq = e.target.value; window.onlineRender(); });
+    const nb = host.querySelector('[data-oc-new]'); if(nb) nb.addEventListener('click', () => { OL.cedit = '__new__'; window.onlineRender(); });
+    host.querySelectorAll('[data-oc-form]').forEach(box => {
+      olWireComp(box);
+      const key = box.dataset.ocForm, isNew = key === '__new__';
+      const sg = box.querySelector('[data-oc-suggest]');
+      if(sg) sg.addEventListener('click', () => { const r = olReadComp(box); if(!r.comp.length){ toast('먼저 품목과 팩 수를 넣어 주세요'); return; } box.querySelector('[data-oc-code]').value = onlineSuggestCode(r.comp); const nm = box.querySelector('[data-oc-name]'); if(nm && !nm.value.trim()) nm.value = olCompText(r.comp); });
+      box.querySelector('[data-oc-cancel]').addEventListener('click', () => { OL.cedit = ''; window.onlineRender(); });
+      box.querySelector('[data-oc-save]').addEventListener('click', () => {
+        const code = String(box.querySelector('[data-oc-code]').value || '').trim().toUpperCase(), name = String(box.querySelector('[data-oc-name]').value || '').trim();
+        const price = parseFloat(String(box.querySelector('[data-oc-price]').value || '').replace(/[,원\s]/g, '')) || 0;
+        const r = olReadComp(box);
+        if(!isOptCode(code)){ toast('코드는 영문·숫자·-·_ 로 2~40자, 영문 1자 이상이어야 합니다'); return; }
+        if(isNew && onlineCodes.codes[code]){ toast('이미 있는 코드입니다: ' + code); return; }
+        if(r.bad || !r.comp.length){ toast('품목과 팩 수(0보다 큰 숫자)를 모두 넣어 주세요'); return; }
+        if(r.partialAmt){ toast('품목별 금액은 모두 넣거나 모두 비워 주세요'); return; }
+        const dup = Object.entries(onlineCodes.codes).find(([c, e]) => c !== code && e.status === 'ok' && JSON.stringify((e.comp || []).map(z => [z.itemId, Number(z.packs)]).sort()) === JSON.stringify(r.comp.map(z => [z.itemId, z.packs]).sort()));
+        if(dup && !confirm('같은 구성의 코드 ' + dup[0] + '이(가) 이미 있습니다. 그래도 저장할까요?')) return;
+        save(cur => {
+          if(isNew && cur.codes[code]) throw new Error('이미 있는 코드입니다: ' + code);
+          const e = cur.codes[code] || (cur.codes[code] = { markets: [], first: '', n: 0 });
+          e.name = name; e.comp = r.comp; if(price > 0) e.price = price; else delete e.price;
+          if(Object.keys(r.amts).length) e.weights = r.amts; else delete e.weights;
+          e.status = 'ok'; e.by = who(); e.at = new Date().toISOString();
+        }, (isNew ? '옵션 코드 ' + code + '을(를) 만들었습니다 — 마켓 판매자센터의 옵션 관리 코드에 넣어 주세요' : '저장했습니다'));
+      });
+    });
+    host.querySelectorAll('tr[data-oc-row]').forEach(tr => {
+      const code = tr.dataset.ocRow, b = x => tr.querySelector(x);
+      b('[data-oc-ok]') && b('[data-oc-ok]').addEventListener('click', () => save(cur => { const e = cur.codes[code]; if(e){ e.status = 'ok'; e.by = who(); e.at = new Date().toISOString(); } }, '확인했습니다'));
+      b('[data-oc-edit]') && b('[data-oc-edit]').addEventListener('click', () => { OL.cedit = code; window.onlineRender(); });
+      b('[data-oc-del]') && b('[data-oc-del]').addEventListener('click', () => { if(confirm('옵션 코드 ' + code + '을(를) 지울까요?\n(마켓에 이 코드가 남아 있으면 다음 주문 때 다시 자동 등록됩니다)')) save(cur => { delete cur.codes[code]; }, '지웠습니다'); });
+    });
+  }
   window.onlineRender = async function(reload){
     const host = document.getElementById('online-host'); if(!host) return;
-    if(reload){ try{ const r = await window.storage.get('online-products', true); const v = r && r.value ? JSON.parse(r.value) : null; if(v && v.map) onlineProducts = v; }catch(e){} }
+    if(reload){ try{ const r = await window.storage.get('online-products', true); const v = r && r.value ? JSON.parse(r.value) : null; if(v && v.map) onlineProducts = v; }catch(e){}
+      try{ const r2 = await window.storage.get('online-option-codes', true); const v2 = r2 && r2.value ? JSON.parse(r2.value) : null; if(v2 && v2.codes) onlineCodes = v2; }catch(e){} }
+    const nCodeTodo = Object.values(onlineCodes.codes || {}).filter(e => e.status !== 'ok').length;
+    const viewBar = '<div class="row" style="margin:4px 0 2px;gap:6px;">' + [['codes', '옵션 코드 (' + Object.keys(onlineCodes.codes || {}).length + (nCodeTodo ? ' · 확인 필요 ' + nCodeTodo : '') + ')'], ['market', '마켓별 옵션 (코드 없는 주문)']].map(([v, t]) => '<button type="button" class="' + (OL.view === v ? 'btn-primary' : 'btn-ghost') + ' small-btn" data-ol-view="' + v + '">' + t + '</button>').join('') + '</div>';
+    const wireView = () => host.querySelectorAll('[data-ol-view]').forEach(b => b.addEventListener('click', () => { OL.view = b.dataset.olView; window.onlineRender(); }));
+    if(OL.view === 'codes'){
+      const optsC = dict.map(d => '<option value="' + escapeHtml(d.id) + '">' + escapeHtml(d.name) + '</option>').join('');
+      host.innerHTML = viewBar + olCodesHtml(olCanEdit(), optsC);
+      wireView(); olWireCodes(host);
+      return;
+    }
     const map = onlineProducts.map || {};
     const cos = companies.filter(c => isOnlineDirect(c.name)).map(c => c.name).sort((a, b) => a.localeCompare(b, 'ko'));   // 거래처 분류 '직접입점' 업체만
     if(!cos.includes(OL.co)) OL.co = cos.find(c => Object.keys(map[c] || {}).length) || cos[0] || '';
@@ -8217,7 +8372,7 @@ function mnShow(id, keepScroll) {
       .sort((a, b) => (a.status === 'ok') - (b.status === 'ok') || String(b.last || '').localeCompare(String(a.last || '')) || String(a.productName).localeCompare(String(b.productName), 'ko'));
     const ed = olCanEdit();
     const opts = dict.map(d => '<option value="' + escapeHtml(d.id) + '">' + escapeHtml(d.name) + '</option>').join('');
-    host.innerHTML =
+    host.innerHTML = viewBar +
       '<div class="row" style="margin:6px 0 8px;gap:8px;flex-wrap:wrap;align-items:center;">' +
         '<label class="sub" style="margin:0;">마켓</label><select data-ol="co">' + cos.map(c => '<option' + (c === OL.co ? ' selected' : '') + '>' + escapeHtml(c) + '</option>').join('') + '</select>' +
         '<select data-ol="filter">' + [['todo', '확인 필요 (' + (cnt('auto') + cnt('new')) + ')'], ['ok', '확인됨 (' + cnt('ok') + ')'], ['all', '전체 (' + all.length + ')']].map(([v, t]) => '<option value="' + v + '"' + (OL.filter === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' +
@@ -8244,6 +8399,7 @@ function mnShow(id, keepScroll) {
           '<td style="white-space:nowrap;">' + escapeHtml(e.last ? shortDate(e.last) : '') + (e.n ? '<div class="sub" style="margin:0;font-size:11px;">' + e.n + '건</div>' : '') + '</td>' +
           '<td style="white-space:nowrap;">' + (ed ? (e.status === 'auto' ? '<button type="button" class="btn-primary small-btn" data-ol-ok>확인</button> ' : '') + '<button type="button" class="btn-ghost small-btn" data-ol-edit>고치기</button> <button type="button" class="btn-ghost small-btn" data-ol-del title="목록에서 지우기 (다음에 주문이 오면 다시 등록됨)">✕</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' + (!rows.length ? '<div class="sub" style="margin:8px 0;">조건에 맞는 옵션이 없습니다.</div>' : ''));
+    wireView();
     const $o = sel => host.querySelector(sel);
     $o('[data-ol="co"]') && $o('[data-ol="co"]').addEventListener('change', e => { OL.co = e.target.value; OL.edit = ''; try{ localStorage.setItem('online-co', OL.co); }catch(er){} window.onlineRender(); });
     $o('[data-ol="filter"]') && $o('[data-ol="filter"]').addEventListener('change', e => { OL.filter = e.target.value; window.onlineRender(); });
@@ -8363,6 +8519,7 @@ function mnShow(id, keepScroll) {
     note: ['주문요청사항','배송시요청사항','배송메세지'],
     optionCode: ['옵션관리코드'],
     optionInfo: ['옵션정보', '옵션명', '선택옵션', '옵션내용', '옵션'],   // 매핑 화면에는 없음 — 불러올 때 자동으로
+    sellerCode: ['옵션관리코드', '판매자관리코드', '판매자옵션코드', '옵션코드', '업체옵션코드', '옵션판매자코드'],   // 우리 옵션 코드 (직접입점)
     unitPrice: ['상품가격', '판매가', '판매단가', '상품단가', '판매가격'],   // 온라인(직접입점) 1세트 판매가 (+ 옵션가격)
     optionPrice: ['옵션가격', '옵션금액', '옵션추가금액'],
     productNo: ['상품번호', '상품코드', '등록상품ID', '노출상품ID', '상품ID', '판매자상품코드', '상품관리코드']   // 기준정보 › 온라인 매칭표 키 (자동)
@@ -14637,9 +14794,11 @@ function mnShow(id, keepScroll) {
     // 온라인몰 옵션정보 열 ('투맛토 2팩 구성:스테비아 1팩+망고향 1팩') — 옵션 관리 코드가 비어 있는 행에 씀, 수량 열은 주문 수(세트 수)
     const prodNoIdx = (() => { const i = headerColumnFor('productNo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.item && i !== idx.orderNo ? i : -1; })();
     const onlineSeen = new Map();   // 이번 파일에서 본 옵션 → 기준정보 › 온라인에 기록
+    const codeSeen = new Map();     // 이번 파일에서 본 우리 옵션 코드
     const onDirect = isOnlineDirect(companyName);   // 거래처 분류 '직접입점' 업체만 옵션 관리·판매가 단가
     const hdrRow = uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || [];
     const unitPriceIdx = headerColumnFor('unitPrice', hdrRow), optPriceIdx = headerColumnFor('optionPrice', hdrRow);
+    const sellerCodeIdx = onDirect ? headerColumnFor('sellerCode', hdrRow) : -1;   // 판매자 관리코드 열 (옵션 관리 코드 열을 따로 지정하지 않아도)
     const numCell = v => { const n = parseFloat(String(v ?? '').replace(/[,원\s]/g, '')); return isFinite(n) ? n : 0; };
     const optInfoIdx = (() => { const i = headerColumnFor('optionInfo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.optionCode && i !== idx.item ? i : -1; })();
     let dupSkipped = 0;
@@ -14648,7 +14807,10 @@ function mnShow(id, keepScroll) {
       if(row.every(v=> v == null || v.toString().trim() === '')) continue;
       const itemTextRaw = (row[idx.item] ?? '').toString().trim();
       const qtyRaw = row[idx.qty];
-      const optRaw = idx.optionCode >= 0 ? cleanCell(row[idx.optionCode]) : '';
+      const optCell = idx.optionCode >= 0 ? cleanCell(row[idx.optionCode]) : '';
+      // 온라인(직접입점): 우리 옵션 코드(영문·숫자)가 있으면 그 코드로 (코드는 글자 읽기에 쓰지 않음)
+      const codeVal = onDirect ? ([optCell, sellerCodeIdx >= 0 ? cleanCell(row[sellerCodeIdx]) : ''].find(isOptCode) || '').trim() : '';   // 코드는 대문자로 맞춰 찾음
+      const optRaw = codeVal && codeVal === optCell.trim() ? '' : optCell;
       // 옵션 관리 코드가 있으면 "품목 N팩 + 품목 N팩"을 품목별 줄로 풀고, 수량은 주문건수(세트 수)만큼 곱함
       let orderLines = null;
       { const oi = !optRaw && optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '';
@@ -14656,17 +14818,18 @@ function mnShow(id, keepScroll) {
       if(!orderLines) orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw);
       // 기준정보 › 온라인: 확인된 옵션이면 그 구성으로 (옵션 글자 읽은 결과 대신)
       { const optText = optRaw || (optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '');
-        if(onDirect && (optText || prodNoIdx >= 0)){
-          const prodNo = prodNoIdx >= 0 ? cleanCell(row[prodNoIdx]) : '', okey = onlineKeyOf(prodNo, itemTextRaw, optText), oe = onlineEntry(companyName, okey);
+        if(onDirect && (codeVal || optText || prodNoIdx >= 0)){
+          const prodNo = prodNoIdx >= 0 ? cleanCell(row[prodNoIdx]) : '', okey = onlineKeyOf(prodNo, itemTextRaw, optText), oe = codeVal ? (onlineCodes.codes || {})[codeVal.toUpperCase()] || null : onlineEntry(companyName, okey);
           const setQ = parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1;
           if(oe && oe.status === 'ok' && (oe.comp || []).some(c => c.itemId && Number(c.packs) > 0)){
             orderLines = oe.comp.filter(c => c.itemId && Number(c.packs) > 0).map(c => ({ itemText: itemNameById(c.itemId) || itemTextRaw, itemId: c.itemId, qty: Math.round(Number(c.packs) * setQ * 100) / 100 }));
           }
           const setPrice = unitPriceIdx >= 0 ? numCell(row[unitPriceIdx]) + (optPriceIdx >= 0 ? numCell(row[optPriceIdx]) : 0) : (oe && Number(oe.price) > 0 ? Number(oe.price) : 0);   // 1세트 판매가 = 상품가격 + 옵션가격
-          const sx = onlineSeen.get(okey) || { productNo: prodNo, productName: itemTextRaw, option: optText, n: 0, comp: null, price: 0 };
-          sx.n++; if(setPrice > 0) sx.price = setPrice;
+          const seenMap = codeVal ? codeSeen : onlineSeen, skey = codeVal ? codeVal.toUpperCase() : okey;
+          const sx = seenMap.get(skey) || { productNo: prodNo, productName: itemTextRaw, option: optText, name: [itemTextRaw, optText].filter(Boolean).join(' / '), markets: new Set(), n: 0, comp: null, price: 0 };
+          sx.n++; sx.markets.add(companyName); if(setPrice > 0) sx.price = setPrice;
           if(!sx.comp && orderLines.length && orderLines.every(l => l.itemId)){ const cm = {}; orderLines.forEach(l => { cm[l.itemId] = Math.round(((cm[l.itemId] || 0) + l.qty / setQ) * 100) / 100; }); sx.comp = Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })); }
-          onlineSeen.set(okey, sx);
+          seenMap.set(skey, sx);
           // 이카운트 매출용 팩당 단가: 이 주문의 판매가를 품목별로 나눔 (확인된 옵션에 직접 정한 비율이 있으면 그 비율로)
           if(setPrice > 0 && orderLines.length && orderLines.every(l => l.itemId)){
             const cm = {}; orderLines.forEach(l => { cm[l.itemId] = (cm[l.itemId] || 0) + l.qty / setQ; });
@@ -14716,6 +14879,7 @@ function mnShow(id, keepScroll) {
     }
 
     // 기준정보 › 온라인: 이번 파일에서 본 옵션 기록 (처음 보는 옵션은 등록 → 구성 확인 안내)
+    if(codeSeen.size) onlineCodeRegister(codeSeen).then(n => { if(n) setTimeout(() => toast(`처음 보는 옵션 코드 ${n}개를 🗂 기준정보 › 온라인에 등록했습니다 — 구성·단가를 확인해 주세요`), 3200); try{ if(window.onlineRender) window.onlineRender(); }catch(e){} }).catch(e => console.warn('옵션 코드 기록 실패', e));
     if(onlineSeen.size) onlineRegister(companyName, onlineSeen).then(n => { if(n) setTimeout(() => toast(`처음 보는 옵션 ${n}개를 🗂 기준정보 › 온라인에 등록했습니다 — 구성이 맞는지 확인해 주세요`), 2600); try{ if(window.onlineRender) window.onlineRender(); }catch(e){} }).catch(e => console.warn('온라인 매칭표 기록 실패', e));
     if(newRows.length === 0 && dupSkipped > 0 && ofAttach(companyName, idx, startRow)) return;
     if(newRows.length === 0){
