@@ -16030,86 +16030,168 @@ function mnShow(id, keepScroll) {
       try{ jobs = await sbQuery('ecount_jobs', `?date_key=eq.${b.dateKey}&kind=eq.sale&order=created_at.desc&limit=50`); }
       catch(e){ toast(ecNoTable(e) ? EC_NO_SQL : '보낸 기록을 확인하지 못했습니다: ' + e.message); return; }
       const beat = await ecBeat(), ag = ecAgentText(beat);
-      // 이미 보낸(또는 보내는 중인) 전표: 일자 + 거래처 기준
-      const sent = new Map();
+      // 이미 보낸(또는 보내는 중인) 전표: 일자+거래처+순번 또는 일자+거래처+품목·수량이 같으면
+      const slipContent = ls => ls.map(l => (l.PROD_CD || l.PROD_DES || '') + ':' + (l.QTY || '')).sort().join(',');
+      const sentA = new Map(), sentB = new Map();
+      const markSent = (ls, label) => { if(!ls.length) return; const l = ls[0], k = `${l.IO_DATE}|${l.CUST || l.CUST_DES || ''}`; if(!sentA.has(k + '|' + l.UPLOAD_SER_NO)) sentA.set(k + '|' + l.UPLOAD_SER_NO, label); if(!sentB.has(k + '|' + slipContent(ls))) sentB.set(k + '|' + slipContent(ls), label); };
       jobs.forEach(j => {
         const ls = (j.payload && j.payload.lines) || [];
-        if(j.status === 'wait' || j.status === 'sending') ls.forEach(l => sent.set(ecSlipKey(l), j.status === 'wait' ? '대기 중' : '보내는 중'));
-        else if(j.status === 'done' || j.status === 'partial') ((j.result || {}).slips || []).filter(x => x.ok).forEach(x => {
-          const l = ls.find(y => String(y.UPLOAD_SER_NO) === String(x.ser)); if(!l) return;
-          const k = ecSlipKey(l); if(!sent.has(k)) sent.set(k, '보냄 ' + (x.slipNos || []).join(','));
+        const bySer = new Map(); ls.forEach(l => { const s = String(l.UPLOAD_SER_NO); (bySer.get(s) || bySer.set(s, []).get(s)).push(l); });
+        if(j.status === 'wait' || j.status === 'sending') bySer.forEach(g => markSent(g, j.status === 'wait' ? '대기 중' : '보내는 중'));
+        else if(j.status === 'done' || j.status === 'partial') ((j.result || {}).slips || []).filter(x => x.ok).forEach(x => markSent(bySer.get(String(x.ser)) || [], '보냄 ' + (x.slipNos || []).join(',')));
+      });
+      // 보낼 줄 (엑셀 화면에서 수정 가능 — 원래 줄은 그대로 두고 사본을 수정)
+      const H = b.header, ci = n => H.indexOf(n);
+      const C = { date: ci('일자'), ser: ci('순번'), cc: ci('거래처코드'), cn: ci('거래처명'), pc: ci('품목코드'), q: ci('수량'), p: ci('단가'), sa: ci('공급가액'), va: ci('부가세') };
+      const keyOf = new Map();
+      let rowsCur = b.dataRows.map(r => { const c = r.slice(); keyOf.set(c, b.salesKeyOf.get(r)); return c; });
+      let edited = false;
+      const curLines = () => ecLines({ header: H, dataRows: rowsCur }, emp.code);
+      const buildList = () => {
+        const slips = new Map();
+        rowsCur.forEach(r => {
+          const ser = String(r[C.ser]);
+          let sl = slips.get(ser);
+          if(!sl){ sl = { ser, date: String(r[C.date]), code: String(r[C.cc] || '').trim(), name: String(r[C.cn] || '').trim() || keyOf.get(r) || '', n: 0, amt: 0, noProd: 0 }; slips.set(ser, sl); }
+          sl.n++; sl.amt += (Number(r[C.sa]) || 0) + (Number(r[C.va]) || 0);
+          if(!String(r[C.pc] || '').trim()) sl.noProd++;
         });
-      });
-      const lines = ecLines(b, emp.code);
-      const slips = new Map();
-      b.dataRows.forEach(r => {
-        const ser = String(r[1]);
-        let sl = slips.get(ser);
-        if(!sl){ sl = { ser, date: String(r[0]), key: `${String(r[0]).replace(/-/g, '')}|${String(r[2] || r[3] || '').trim()}`, code: String(r[2] || ''), name: b.salesKeyOf.get(r) || r[3] || '', n: 0, amt: 0, noProd: 0 }; slips.set(ser, sl); }
-        sl.n++; sl.amt += (Number(r[17]) || 0) + (Number(r[18]) || 0);
-        if(!String(r[11] || '').trim()) sl.noProd++;
-      });
-      const list = [...slips.values()];
+        const ls = curLines();
+        return [...slips.values()].map(sl => {
+          const g = ls.filter(l => String(l.UPLOAD_SER_NO) === sl.ser), k = `${sl.date.replace(/-/g, '')}|${sl.code || sl.name}`;
+          sl.st = sentA.get(k + '|' + sl.ser) || (g.length ? sentB.get(k + '|' + slipContent(g)) : '') || '';
+          return sl;
+        });
+      };
+      let list = buildList();
+      const picked = new Set(list.filter(x => !x.st).map(x => x.ser)), seen = new Set(list.map(x => x.ser));
       const won = n => Math.round(n).toLocaleString('ko-KR');
       const u = window.currentUser || {};
       const wrap = document.createElement('div');
       const warns = [];
       if(!ag.on) warns.push(ag.html);
-      if(b.noCodeWarn.length) warns.push(`거래처 코드가 없는 거래처(이름으로 보냄 — 이카운트에서 못 찾으면 실패): ${b.noCodeWarn.slice(0, 5).map(escapeHtml).join(', ')}${b.noCodeWarn.length > 5 ? ' 외 ' + (b.noCodeWarn.length - 5) + '곳' : ''}`);
+      if(b.noCodeWarn.length) warns.push(`거래처 코드가 없는 거래처(이름으로 보냄 — 이카운트에서 못 찾으면 실패): ${b.noCodeWarn.slice(0, 5).map(escapeHtml).join(', ')}${b.noCodeWarn.length > 5 ? ' 외 ' + (b.noCodeWarn.length - 5) + '곳' : ''} — <b>📝 엑셀 화면으로 수정</b>에서 거래처코드를 넣을 수 있습니다`);
       if(b.groupWarn.length) warns.push(`매출처 코드가 없는 묶음 거래처: ${b.groupWarn.slice(0, 5).map(escapeHtml).join(', ')}`);
-      if(list.some(x => x.noProd)) warns.push('품목코드가 없는 줄이 있는 전표는 이카운트에서 실패합니다 (기준정보에서 품목코드를 넣어 주세요)');
-      if(list.some(x => sent.has(x.key))) warns.push('<b>이미 보낸 전표는 체크를 꺼 두었습니다.</b> 다시 보내면 이카운트에 같은 전표가 하나 더 생깁니다');
+      if(list.some(x => x.noProd)) warns.push('품목코드가 없는 줄이 있는 전표는 이카운트에서 실패합니다 (기준정보에서 품목코드를 넣거나 📝 엑셀 화면에서 입력)');
+      if(list.some(x => x.st)) warns.push('<b>이미 보낸 전표는 체크를 꺼 두었습니다.</b> 다시 보내면 이카운트에 같은 전표가 하나 더 생깁니다');
       wrap.innerHTML = `
         <div style="font-size:13px;line-height:1.7;">
           <div>일자 <b>${escapeHtml(ecountDateText(b.dateKey))}</b> · 보내는 사람 <b>${escapeHtml(u.display_name || u.username || '')}</b> · 전표 담당자 코드 <b>${escapeHtml(emp.code)}</b>${emp.from === 'manager' ? ' <span style="color:#9a3412;">(직원별 코드가 없어 이카운트 설정의 담당자 칸 값)</span>' : ''}</div>
           <div>${ag.html}</div>
           ${warns.filter(w => w !== ag.html).map(w => `<div style="color:#9a3412;">⚠ ${w}</div>`).join('')}
         </div>
-        <div style="overflow:auto;max-height:52vh;margin-top:8px;">
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn-ghost small-btn" id="ec-grid-tg">📝 엑셀 화면으로 수정</button>
+          <span id="ec-edited" class="sub" style="margin:0;"></span>
+        </div>
+        <div id="ec-grid" style="display:none;margin-top:6px;"></div>
+        <div id="ec-slips" style="overflow:auto;max-height:52vh;margin-top:8px;"></div>
+        <div id="ec-sum" style="margin-top:8px;font-size:13px;font-weight:700;"></div>`;
+      let goBtn = null;
+      const upd = () => {
+        const sel = list.filter(x => picked.has(x.ser));
+        wrap.querySelector('#ec-sum').textContent = `선택 ${sel.length}장 · ${sel.reduce((a, x) => a + x.n, 0)}줄 · ${won(sel.reduce((a, x) => a + x.amt, 0))}원`;
+        if(goBtn){ goBtn.textContent = `선택한 ${sel.length}장 이카운트로 보내기`; goBtn.disabled = !sel.length; }
+        const all = wrap.querySelector('#ec-all'); if(all) all.checked = list.length > 0 && sel.length === list.length;
+        wrap.querySelector('#ec-edited').innerHTML = edited ? '<span style="color:#0f766e;font-weight:700;">수정한 내용으로 보냅니다</span> (엑셀 다운로드·기준정보는 그대로)' : '';
+      };
+      const renderSlips = () => {
+        list = buildList();
+        list.forEach(x => { if(!seen.has(x.ser)){ seen.add(x.ser); if(!x.st) picked.add(x.ser); } });
+        [...picked].forEach(s => { if(!list.some(x => x.ser === s)) picked.delete(s); });
+        wrap.querySelector('#ec-slips').innerHTML = `
         <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
           <thead><tr style="background:var(--soft,#f8fafc);"><th style="padding:4px;"><input type="checkbox" id="ec-all"></th><th>순번</th><th>일자</th><th style="text-align:left;">거래처</th><th>줄</th><th style="text-align:right;">공급가액+부가세</th><th style="text-align:left;">상태</th></tr></thead>
-          <tbody>${list.map(x => { const st = sent.get(x.key); return `<tr style="border-top:1px solid var(--line,#e5e7eb);${st ? 'color:#94a3b8;' : ''}">
-            <td style="text-align:center;padding:3px;"><input type="checkbox" class="ec-pick" value="${escapeHtml(x.ser)}" ${st ? '' : 'checked'}></td>
+          <tbody>${list.map(x => `<tr style="border-top:1px solid var(--line,#e5e7eb);${x.st ? 'color:#94a3b8;' : ''}">
+            <td style="text-align:center;padding:3px;"><input type="checkbox" class="ec-pick" value="${escapeHtml(x.ser)}" ${picked.has(x.ser) ? 'checked' : ''}></td>
             <td style="text-align:center;">${escapeHtml(x.ser)}</td><td style="text-align:center;">${escapeHtml(x.date.slice(5))}</td>
             <td>${escapeHtml(x.name)}${x.code ? ` <span style="color:#94a3b8;">${escapeHtml(x.code)}</span>` : ' <span style="color:#9a3412;">(코드 없음)</span>'}</td>
             <td style="text-align:center;">${x.n}${x.noProd ? ` <span style="color:#991b1b;" title="품목코드 없는 줄">⚠${x.noProd}</span>` : ''}</td>
             <td style="text-align:right;">${won(x.amt)}</td>
-            <td>${st ? `<span style="color:#9a3412;">${escapeHtml(st)}</span>` : ''}</td></tr>`; }).join('')}</tbody>
-        </table></div>
-        <div id="ec-sum" style="margin-top:8px;font-size:13px;font-weight:700;"></div>`;
-      const picks = () => [...wrap.querySelectorAll('.ec-pick')].filter(c => c.checked).map(c => c.value);
-      let goBtn = null;
-      const upd = () => {
-        const p = new Set(picks()), sel = list.filter(x => p.has(x.ser));
-        wrap.querySelector('#ec-sum').textContent = `선택 ${sel.length}장 · ${sel.reduce((a, x) => a + x.n, 0)}줄 · ${won(sel.reduce((a, x) => a + x.amt, 0))}원`;
-        if(goBtn){ goBtn.textContent = `선택한 ${sel.length}장 이카운트로 보내기`; goBtn.disabled = !sel.length; }
-        wrap.querySelector('#ec-all').checked = sel.length === list.length;
-      };
-      wrap.addEventListener('change', e => {
-        if(e.target.id === 'ec-all') wrap.querySelectorAll('.ec-pick').forEach(c => { c.checked = e.target.checked; });
+            <td>${x.st ? `<span style="color:#9a3412;">${escapeHtml(x.st)}</span>` : ''}</td></tr>`).join('')}</tbody>
+        </table>`;
         upd();
+      };
+      // 엑셀 화면: 판매입력 칸 그대로, 칸을 눌러 수정 (같은 순번 줄은 일자·거래처가 함께 바뀜, 수량·단가를 바꾸면 공급가액·부가세를 같은 비율로)
+      const EDIT = ['일자', '순번', '거래처코드', '거래처명', '출하창고', '품목코드', '품목명', '규격', '수량', '단가', '공급가액', '부가세', '적요'].map(n => [n, ci(n)]).filter(([, j]) => j >= 0);
+      const W = { '일자': 92, '순번': 44, '거래처코드': 100, '거래처명': 130, '출하창고': 60, '품목코드': 90, '품목명': 150, '규격': 60, '수량': 56, '단가': 70, '공급가액': 80, '부가세': 66, '적요': 170 };
+      const NUMC = new Set([C.q, C.p, C.sa, C.va]);
+      const renderGrid = () => {
+        let band = 0, prev = null;
+        wrap.querySelector('#ec-grid').innerHTML = `<div class="sub" style="margin:0 0 4px;">칸을 눌러 수정하세요. <b>같은 순번 줄은 일자·거래처코드·거래처명이 함께 바뀝니다</b> (개인 구매 등 거래처 직접 입력). 수량·단가를 바꾸면 공급가액·부가세도 같은 비율로 바뀝니다. 수정한 내용은 이번 보내기에만 쓰입니다.</div>
+        <div style="overflow:auto;max-height:46vh;border:1px solid var(--line,#e5e7eb);border-radius:8px;">
+        <table class="ec-grid-tbl" style="border-collapse:collapse;font-size:12px;white-space:nowrap;">
+          <thead><tr style="background:var(--soft,#f8fafc);position:sticky;top:0;z-index:1;">${EDIT.map(([n]) => `<th style="padding:3px 4px;text-align:left;">${escapeHtml(n)}</th>`).join('')}<th></th></tr></thead>
+          <tbody>${rowsCur.map((r, i) => { const s = String(r[C.ser]); if(s !== prev){ band ^= 1; prev = s; }
+            return `<tr style="background:${band ? 'transparent' : 'var(--hover,#f8fafc)'};">${EDIT.map(([n, j]) => `<td style="padding:1px 2px;"><input data-r="${i}" data-c="${j}" value="${escapeHtml(String(r[j] ?? ''))}" style="width:${W[n] || 80}px;padding:2px 4px;font-size:12px;${NUMC.has(j) ? 'text-align:right;' : ''}${(j === C.cc && !String(r[j] || '').trim()) || (j === C.pc && !String(r[j] || '').trim()) ? 'background:#fff7e6;' : ''}"></td>`).join('')}
+              <td style="padding:1px 4px;"><button type="button" class="btn-ghost small-btn" data-dup="${i}" title="이 줄 복사" style="padding:0 6px;">⧉</button> <button type="button" class="btn-ghost small-btn" data-del="${i}" title="이 줄 삭제" style="padding:0 6px;">✕</button></td></tr>`; }).join('')}</tbody>
+        </table></div>`;
+      };
+      const numOf = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isFinite(n) ? n : 0; };
+      const setCell = (i, j) => { const el = wrap.querySelector(`#ec-grid input[data-r="${i}"][data-c="${j}"]`); if(el && document.activeElement !== el) el.value = String(rowsCur[i][j] ?? ''); };
+      wrap.addEventListener('change', e => {
+        const t = e.target;
+        if(t.id === 'ec-all'){ list.forEach(x => { if(t.checked) picked.add(x.ser); else picked.delete(x.ser); }); wrap.querySelectorAll('.ec-pick').forEach(c => { c.checked = t.checked; }); upd(); return; }
+        if(t.classList.contains('ec-pick')){ if(t.checked) picked.add(t.value); else picked.delete(t.value); upd(); return; }
+        if(t.dataset.r == null) return;
+        const i = +t.dataset.r, j = +t.dataset.c, r = rowsCur[i]; if(!r) return;
+        const v = t.value.trim();
+        if(j === C.q || j === C.p){
+          const o = numOf(r[C.q]) * numOf(r[C.p]);
+          r[j] = v === '' ? '' : (isFinite(parseFloat(v.replace(/,/g, ''))) ? numOf(v) : v);
+          const n = numOf(r[C.q]) * numOf(r[C.p]);
+          if(o > 0 && n >= 0){ const k = n / o; if(C.sa >= 0 && r[C.sa] !== '') r[C.sa] = Math.round(numOf(r[C.sa]) * k); if(C.va >= 0 && r[C.va] !== '') r[C.va] = Math.round(numOf(r[C.va]) * k); }
+          else if(n > 0 && C.sa >= 0){ r[C.sa] = Math.round(n); }
+          setCell(i, C.sa); setCell(i, C.va);
+        } else if(j === C.sa || j === C.va){
+          r[j] = v === '' ? '' : Math.round(numOf(v));
+          t.value = String(r[j]);
+        } else if(j === C.date || j === C.cc || j === C.cn){
+          const ser = String(r[C.ser]);
+          rowsCur.forEach((x, k) => { if(String(x[C.ser]) === ser){ x[j] = v; setCell(k, j); } });
+          if(j === C.cc) t.style.background = v ? '' : '#fff7e6';
+        } else {
+          r[j] = v;
+          if(j === C.pc) t.style.background = v ? '' : '#fff7e6';
+          if(j === C.ser) renderGrid();
+        }
+        edited = true; renderSlips();
+      });
+      wrap.addEventListener('click', e => {
+        const t = e.target;
+        if(t.id === 'ec-grid-tg'){
+          const g = wrap.querySelector('#ec-grid'), on = g.style.display === 'none';
+          g.style.display = on ? '' : 'none'; t.textContent = on ? '📝 엑셀 화면 닫기' : '📝 엑셀 화면으로 수정';
+          const box = wrap.parentElement; if(box) box.style.maxWidth = on ? '96vw' : 'min(860px,96vw)';
+          if(on) renderGrid();
+          return;
+        }
+        if(t.dataset.dup != null){ const i = +t.dataset.dup, c = rowsCur[i].slice(); keyOf.set(c, keyOf.get(rowsCur[i])); rowsCur.splice(i + 1, 0, c); edited = true; renderGrid(); renderSlips(); return; }
+        if(t.dataset.del != null){ const i = +t.dataset.del; if(rowsCur.length <= 1){ toast('줄이 하나뿐이라 삭제할 수 없습니다'); return; } if(!confirm('이 줄을 이번 보내기에서 삭제할까요?')) return; rowsCur.splice(i, 1); edited = true; renderGrid(); renderSlips(); return; }
       });
       const m = ecModal('⚡ 이카운트로 바로 보내기 — 매출(판매입력)', wrap, [
-        { text: '닫기', fn: c => c() },
+        { text: '닫기', fn: c => { if(edited && !confirm('수정한 내용이 사라집니다. 닫을까요?')) return; c(); } },
         { text: '보내기', primary: true, fn: async (close, el) => {
-          const p = new Set(picks()); if(!p.size) return;
-          const dup = list.filter(x => p.has(x.ser) && sent.has(x.key));
-          if(dup.length && !confirm(`이미 보낸(또는 보내는 중인) 전표 ${dup.length}장이 들어 있습니다:\n${dup.slice(0, 5).map(x => '· ' + x.name + ' (' + sent.get(x.key) + ')').join('\n')}\n\n다시 보내면 이카운트에 같은 전표가 하나 더 생깁니다. 그래도 보낼까요?`)) return;
-          const payloadLines = lines.filter(l => p.has(String(l.UPLOAD_SER_NO)));
-          const title = `${ecountDateText(b.dateKey)} 매출 ${p.size}장 · ${payloadLines.length}줄`;
+          list = buildList();
+          const p = new Set(list.filter(x => picked.has(x.ser)).map(x => x.ser)); if(!p.size) return;
+          const dup = list.filter(x => p.has(x.ser) && x.st);
+          if(dup.length && !confirm(`이미 보낸(또는 보내는 중인) 전표 ${dup.length}장이 들어 있습니다:\n${dup.slice(0, 5).map(x => '· ' + x.name + ' (' + x.st + ')').join('\n')}\n\n다시 보내면 이카운트에 같은 전표가 하나 더 생깁니다. 그래도 보낼까요?`)) return;
+          const payloadLines = curLines().filter(l => p.has(String(l.UPLOAD_SER_NO)));
+          if(!payloadLines.length){ toast('보낼 줄이 없습니다 (품목코드·품목명이 모두 빈 줄은 보내지 않음)'); return; }
+          const title = `${ecountDateText(b.dateKey)} 매출 ${p.size}장 · ${payloadLines.length}줄${edited ? ' (수정함)' : ''}`;
           el.disabled = true; el.textContent = '보내는 중…';
           try{
-            await sbInsert('ecount_jobs', { created_by: String(u.id), created_by_name: u.display_name || u.username || '', kind: 'sale', date_key: b.dateKey, title, payload: { lines: payloadLines, emp: emp.code } });
+            await sbInsert('ecount_jobs', { created_by: String(u.id), created_by_name: u.display_name || u.username || '', kind: 'sale', date_key: b.dateKey, title, payload: { lines: payloadLines, emp: emp.code, edited } });
           }catch(e){ el.disabled = false; upd(); toast(ecNoTable(e) ? EC_NO_SQL : '보내기 요청을 저장하지 못했습니다: ' + e.message); return; }
           close();
-          try{ await ecSalesRecord(b.dataRows, b.salesKeyOf, b.dateLabel); }catch(e){ console.error('매출 저장 오류:', e); }
+          try{ await ecSalesRecord(rowsCur, keyOf, b.dateLabel); }catch(e){ console.error('매출 저장 오류:', e); }
           try{ writeLog('ecount_send', `${title} · 담당자 ${emp.code}`); }catch(e){}
           toast(ag.on ? `이카운트 보내기 요청 완료 — 잠시 뒤 아래 '보낸 기록'에 결과(판매번호)가 표시됩니다` : `보내기 요청은 저장했습니다 — 사무실 PC의 이카운트 연동 프로그램이 꺼져 있어, 켜지면 들어갑니다`);
           ecJobsRender(true);
         } }
       ]);
       goBtn = m.els[1];
-      upd();
+      renderSlips();
     }catch(e){ toast(e.message || String(e)); }
     finally{ btn.disabled = false; }
   }
