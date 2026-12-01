@@ -16199,6 +16199,20 @@ function mnShow(id, keepScroll) {
 
   // 보낸 기록 (선택한 일자) + 연동 프로그램 상태. 대기·보내는 중인 작업이 있으면 5초마다 새로 봄
   let ecJobsTimer = null, ecJobsKey = '', ecJobsAt = 0;
+  function ecRetryLeft(j, jobs){
+    if(!(j.status === 'partial' || j.status === 'fail')) return [];
+    const ls = (j.payload || {}).lines || [];
+    const sig = ser => { const g = ls.filter(l => String(l.UPLOAD_SER_NO) === String(ser)); return g.length ? g[0].IO_DATE + '|' + (g[0].CUST || g[0].CUST_DES || '') + '|' + g.map(l => (l.PROD_CD || l.PROD_DES || '') + ':' + (l.QTY || '')).sort().join(',') : ''; };
+    const handled = new Set();
+    (jobs || []).forEach(o => {
+      if(o.id === j.id || new Date(o.created_at) < new Date(j.created_at)) return;
+      const ol = (o.payload || {}).lines || [];
+      const osig = ser => { const g = ol.filter(l => String(l.UPLOAD_SER_NO) === String(ser)); return g.length ? g[0].IO_DATE + '|' + (g[0].CUST || g[0].CUST_DES || '') + '|' + g.map(l => (l.PROD_CD || l.PROD_DES || '') + ':' + (l.QTY || '')).sort().join(',') : ''; };
+      if(o.status === 'wait' || o.status === 'sending') [...new Set(ol.map(l => String(l.UPLOAD_SER_NO)))].forEach(s => handled.add(osig(s)));
+      else ((o.result || {}).slips || []).filter(x => x.ok).forEach(x => handled.add(osig(x.ser)));
+    });
+    return ((j.result || {}).slips || []).filter(x => !x.ok && ls.some(l => String(l.UPLOAD_SER_NO) === String(x.ser)) && !handled.has(sig(x.ser)));
+  }
   async function ecJobsRender(force){
     const box = document.getElementById('ec-jobs'); if(!box) return;
     const sendBtn = document.getElementById('ec-send-btn');
@@ -16224,10 +16238,24 @@ function mnShow(id, keepScroll) {
         ${j.status === 'wait' && window.accessLevel('order') === 'full' ? `<button class="small-btn btn-ghost" data-ec-cancel="${escapeHtml(j.id)}" style="padding:1px 8px;margin-left:4px;">취소</button>` : ''}
         ${r.slips ? `<div style="margin-top:3px;">성공 <b>${r.okSlips || 0}</b>장 · 실패 <b style="color:${r.failSlips ? '#991b1b' : 'inherit'};">${r.failSlips || 0}</b>장${(r.slipNos || []).length ? ' · 판매번호 ' + escapeHtml(r.slipNos.join(', ')) : ''}${r.server === 'test' ? ' <span style="color:#64748b;">(테스트 서버)</span>' : ''}</div>` : ''}
         ${r.message ? `<div style="color:#991b1b;margin-top:3px;">${escapeHtml(r.message)}</div>` : ''}
-        ${bad.length ? `<details style="margin-top:3px;"><summary style="cursor:pointer;color:#991b1b;">실패한 전표 ${bad.length}장 보기</summary>${bad.map(x => `<div style="margin:2px 0 0 10px;">순번 ${escapeHtml(x.ser)} · ${escapeHtml(x.cust || '')} — ${escapeHtml((x.errors || []).join(' / ')).slice(0, 400)}</div>`).join('')}<div class="sub" style="margin:4px 0 0 10px;">수정한 뒤 [⚡ 이카운트로 바로 보내기]를 다시 누르면 성공한 전표는 체크가 꺼져 있어 실패한 전표만 보낼 수 있습니다.</div></details>` : ''}
+        ${bad.length ? `<details style="margin-top:3px;"><summary style="cursor:pointer;color:#991b1b;">실패한 전표 ${bad.length}장 보기</summary>${bad.map(x => `<div style="margin:2px 0 0 10px;">순번 ${escapeHtml(x.ser)} · ${escapeHtml(x.cust || '')} — ${escapeHtml((x.errors || []).join(' / ')).slice(0, 400)}</div>`).join('')}${(() => { const left = ecRetryLeft(j, jobs); return left.length && window.accessLevel('order') === 'full' ? `<div style="margin:5px 0 0 10px;"><button type="button" class="btn-primary small-btn" data-ec-retry="${escapeHtml(j.id)}" style="background:#0f766e;border-color:#0f766e;padding:2px 10px;">🔁 실패한 전표 ${left.length}장 다시 보내기</button> <span class="sub" style="margin:0;">이카운트에 거래처·품목 등록을 마친 뒤 같은 내용으로 다시 보냅니다</span></div>` : (bad.length && !left.length ? '<div class="sub" style="margin:4px 0 0 10px;color:#166534;">✔ 실패했던 전표는 다시 보내 모두 처리됐습니다</div>' : ''); })()}<div class="sub" style="margin:4px 0 0 10px;">내용(거래처코드 등)을 바꿔야 하면 [⚡ 이카운트로 바로 보내기] → 📝 엑셀 화면에서 수정해 보내세요 (성공한 전표는 체크가 꺼져 있음).</div></details>` : ''}
         ${stuck ? '<div style="color:#9a3412;margin-top:3px;">⚠ 10분 넘게 결과가 없습니다 — 사무실 PC의 연동 프로그램 창(전송기록.txt)과 이카운트 판매조회에서 들어갔는지 확인해 주세요. 확인 전에 다시 보내면 중복될 수 있습니다.</div>' : ''}
       </div>`;
     }).join('');
+    box.querySelectorAll('[data-ec-retry]').forEach(bt => bt.addEventListener('click', async () => {
+      const j = jobs.find(x => x.id === bt.dataset.ecRetry); if(!j) return;
+      const left = ecRetryLeft(j, jobs); if(!left.length){ toast('다시 보낼 전표가 없습니다'); return; }
+      const ls = ((j.payload || {}).lines || []).filter(l => left.some(x => String(x.ser) === String(l.UPLOAD_SER_NO)));
+      if(!confirm(`실패한 전표 ${left.length}장(${left.map(x => '순번 ' + x.ser + ' ' + (x.cust || '')).join(', ')})을 처음과 같은 내용으로 다시 보낼까요?\n\n이카운트에 거래처·품목 등록을 마친 뒤 눌러 주세요.`)) return;
+      const u = window.currentUser || {};
+      bt.disabled = true;
+      try{
+        await sbInsert('ecount_jobs', { created_by: String(u.id), created_by_name: u.display_name || u.username || '', kind: j.kind || 'sale', date_key: j.date_key, title: `${ecountDateText(j.date_key)} 매출 ${left.length}장 · ${ls.length}줄 (다시 보내기)`, payload: Object.assign({}, j.payload, { lines: ls, retryOf: j.id }) });
+        try{ writeLog('ecount_send', `다시 보내기 ${left.length}장 · ${j.title || ''}`); }catch(e){}
+        toast('다시 보내기 요청 완료 — 잠시 뒤 결과가 표시됩니다');
+      }catch(e){ bt.disabled = false; toast(ecNoTable(e) ? EC_NO_SQL : '다시 보내기 요청을 저장하지 못했습니다: ' + e.message); return; }
+      ecJobsRender(true);
+    }));
     box.querySelectorAll('[data-ec-cancel]').forEach(bt => bt.addEventListener('click', async () => {
       if(!confirm('이 보내기 요청을 취소할까요? (아직 이카운트에 들어가기 전인 대기 작업만 취소됩니다)')) return;
       try{
