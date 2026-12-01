@@ -8034,6 +8034,17 @@ function mnShow(id, keepScroll) {
     });
     if(partial.length === 1) return partial[0].id;
     if(partial.length > 1) return pickByWeight(partial, text, opts);
+    // 괄호·대괄호를 빼고 한 번 더: '투맛토 망고향 150g' = '투맛토(망고향) 150g' (온라인몰 옵션은 괄호 없이 적는 경우가 많음)
+    { const loose = x => normalize(x).replace(/[()（）\[\]{}<>]/g, '');
+      const ln = loose(text);
+      if(ln.length >= 3){
+        const le = dict.filter(item => [item.name, ...item.aliases].some(a => loose(a) === ln));
+        if(le.length === 1) return le[0].id;
+        if(le.length > 1) return pickByWeight(le, text, opts);
+        const lp = dict.filter(item => [item.name, ...item.aliases].map(loose).some(c => c.includes(ln)));   // 품목 이름 쪽이 찾는 글자를 품을 때만 (긴 글 안에 다른 맛 이름이 섞여 잘못 맞는 일 방지)
+        if(lp.length === 1) return lp[0].id;
+        if(lp.length > 1) return pickByWeight(lp, text, opts);
+      } }
     // 오프라인 메시지: '망고향 토마토'처럼 '토마토'를 덧붙여 적은 경우 그 글자를 빼고 다시 찾음
     if(opts && opts.preferWeight && /토마토/.test(String(text))){
       const t2 = String(text).replace(/토마토/g, '').trim();
@@ -8046,6 +8057,12 @@ function mnShow(id, keepScroll) {
   // 옵션 관리 코드 한 칸("투맛토(망고향) 1팩 + (자몽향) 2팩")을 품목별 줄로 풀어줌. 해석 못 하면 null.
   // hintText(상품명)에 용량(500g)이 하나만 있으면 용량이 빠진 품목명의 모호함을 푸는 데 쓰고,
   // setQty(주문건수=세트 수)만큼 수량을 곱함. "(자몽향)"처럼 앞 품목 이름이 생략된 항목은 앞 품목의 이름을 이어받음.
+  // 품목 이름·약칭·별칭에 적힌 용량들 (예: [2kg] 투맛토 → 2kg·500g). 용량이 하나도 없으면 아무 용량이나 허용
+  function itemWeightOk(itemId, weight){
+    const d = dict.find(x => x.id === itemId); if(!d) return false;
+    const ws = new Set(([d.name, d.shortName || '', ...(d.aliases || [])].join(' ').match(/\d+(?:\.\d+)?\s*(?:kg|g)(?![a-z])/gi) || []).map(w => w.replace(/\s+/g, '').toLowerCase()));
+    return !ws.size || ws.has(String(weight).toLowerCase());
+  }
   function parseOptionCode(code, hintText, setQty){
     // '+'·줄바꿈으로 나누고, '망고향 2개, 자몽향 1개'처럼 쉼표로 이은 것도 (쉼표로 나눈 조각이 모두 수량으로 끝날 때만) 나눔
     const QTY_END = /\d+(?:\.\d+)?\s*(?:팩|개|ea|EA|박스|box|BOX)?\s*$/;
@@ -8065,11 +8082,19 @@ function mnShow(id, keepScroll) {
       const cands = [name];
       const k = prevName.search(/[(（]/);
       if(/^[(（]/.test(name) && k > 0) cands.push(prevName.slice(0, k) + name);
+      // '투맛토 스테비아 1팩 + 망고향 1팩'처럼 상품 이름이 빠진 항목: 앞 항목 이름의 앞부분(투맛토)을 붙여 봄 — 이름만으로 맞는 품목이 없을 때만
+      if(prevName && !/^[(（]/.test(name)){
+        const pt = prevName.replace(/[(（][^)）]*[)）]/g, ' ').split(/\s+/).filter(Boolean);
+        for(let n = pt.length - 1; n >= 1; n--) cands.push(pt.slice(0, n).join(' ') + ' ' + name);
+      }
+      // 상품명의 첫 단어(브랜드 [..] 뺀 것, 예: '투맛토')를 붙여 봄 — '망고향 2개, 자몽향 1개'처럼 옵션에 상품 이름이 아예 없을 때
+      { const fam = (String(hintText || '').replace(/\[[^\]]*\]/g, ' ').trim().split(/\s+/)[0] || '').replace(/[(（].*$/, ''); if(fam && /[가-힣A-Za-z]/.test(fam) && !/\d/.test(fam) &&!normalize(name).includes(normalize(fam))) cands.push(fam + ' ' + name); }
       let itemText = name, itemId = null;
-      for(const c of cands){
+      for(const c of (cands.length > 1 && !matchItem(name) ? cands.slice(1).concat([name]) : cands)){
         // 상품명의 용량(예: 150g)이 있으면 그 용량으로 먼저 찾음 — 예전엔 '투맛토(망고향)'이 별칭으로 [2kg] 박스에 바로 맞아 150g 세트가 2kg으로 들어갈 수 있었음
         const hasW = /\d+(?:\.\d+)?\s*(?:kg|g)(?![a-z])/i.test(c);
         itemId = (weight && !hasW ? matchItem(c + ' ' + weight) : null) || matchItem(c);
+        if(itemId && weight && !hasW && !itemWeightOk(itemId, weight)) itemId = null;   // 상품명은 150g인데 용량 없이 찾은 품목이 다른 용량(500g)이면 버림
         if(itemId){ itemText = c; break; }
       }
       if(!itemId) itemText = cands[cands.length - 1];
@@ -8079,13 +8104,36 @@ function mnShow(id, keepScroll) {
     return out;
   }
 
+  // 온라인몰 옵션정보 → { code, hint }  (네이버·쿠팡·11번가 등: '투맛토 2팩 구성 (500g 2팩):투맛토 스테비아 1팩+망고향 1팩', '투맛토 망고향 500g:2팩', '맛: 망고향 / 수량: 2팩')
+  //  · 고른 값에 품목 이름이 있으면 고른 값을, 수량만 있으면('2팩') 구성 이름 + 수량을 씀. 구성 이름은 용량(500g) 힌트로도 씀
+  const OPT_QTY_ONLY = /^\s*\d+(?:\.\d+)?\s*(?:팩|개|ea|EA|박스|box|BOX|세트|set|SET|입|봉)?\s*$/;
+  function optionTextToCode(raw){
+    const groups = String(raw || '').split(/\n|\s+\/\s+/).map(x => x.trim()).filter(Boolean);
+    const vals = [], hints = [];
+    groups.forEach(g => {
+      const m = g.match(/^([^:：]{1,80})[:：]\s*(.+)$/);
+      if(!m){ vals.push(g); return; }
+      const label = m[1].trim(), val = m[2].trim();
+      hints.push(label);
+      vals.push(OPT_QTY_ONLY.test(val) ? (groups.length > 1 ? val : label + ' ' + val) : val);
+    });
+    // 여러 옵션(맛 / 수량)은 한 품목 설명으로 이어 붙임: '망고향 2팩'
+    const code = groups.length > 1 && !vals.some(v => /[+＋]/.test(v)) ? vals.join(' ') : vals.join('+');
+    return { code: code.replace(/\s+/g, ' ').trim(), hint: hints.join(' ') };
+  }
+  function expandOptionInfo(raw, itemTextRaw, qtyRaw){
+    const qty = parseFloat(qtyRaw), t = optionTextToCode(raw);
+    if(!t.code) return null;
+    return parseOptionCode(t.code, [itemTextRaw, t.hint].filter(Boolean).join(' '), qty > 0 ? qty : 1);
+  }
   // 3PL 주문 파일 한 행 → 품목 줄들 [{ itemText, itemId, qty }].
   // 옵션 관리 코드가 있으면 풀어서, 없으면 품목 열·수량 열 그대로 한 줄.
   function expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw){
     const qty = parseFloat(qtyRaw);
     if(optRaw){
-      const lines = parseOptionCode(optRaw, itemTextRaw, qty > 0 ? qty : 1);
-      if(lines) return lines;
+      const lines = parseOptionCode(optRaw, itemTextRaw, qty > 0 ? qty : 1) || (/[:：]/.test(optRaw) ? expandOptionInfo(optRaw, itemTextRaw, qtyRaw) : null);
+      if(lines && (lines.every(l => l.itemId) || !/[:：]/.test(optRaw))) return lines;
+      { const l2 = /[:：]/.test(optRaw) ? expandOptionInfo(optRaw, itemTextRaw, qtyRaw) : null; if(l2) return l2; if(lines) return lines; }
       // 해석 불가: 코드 그대로 한 줄로 남겨 미매칭이면 직접 지정하게 함
       return [{ itemText: optRaw, itemId: /[+＋]/.test(optRaw) ? null : matchItem(optRaw), qty: qty > 0 ? qty : 1 }];
     }
@@ -8169,7 +8217,8 @@ function mnShow(id, keepScroll) {
     item: ['상품명','품목명','품목'],
     qty: ['주문건수','수량'],
     note: ['주문요청사항','배송시요청사항','배송메세지'],
-    optionCode: ['옵션관리코드']
+    optionCode: ['옵션관리코드'],
+    optionInfo: ['옵션정보', '옵션명', '선택옵션', '옵션내용', '옵션']   // 매핑 화면에는 없음 — 불러올 때 자동으로
   };
   function headerColumnFor(key, headerRow){
     const hints = HEADER_HINTS[key];
@@ -14369,6 +14418,8 @@ function mnShow(id, keepScroll) {
     // but different order lines (different products/items for the same customer) stay separate rows.
     const newRows = [];
     const existingLines = orderDedupe ? existingOrderLineCounts(companyName) : null;
+    // 온라인몰 옵션정보 열 ('투맛토 2팩 구성:스테비아 1팩+망고향 1팩') — 옵션 관리 코드가 비어 있는 행에 씀, 수량 열은 주문 수(세트 수)
+    const optInfoIdx = (() => { const i = headerColumnFor('optionInfo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.optionCode && i !== idx.item ? i : -1; })();
     let dupSkipped = 0;
     for(let r = startRow - 1; r < uploadedSheetData.length; r++){
       const row = uploadedSheetData[r] || [];
@@ -14377,7 +14428,10 @@ function mnShow(id, keepScroll) {
       const qtyRaw = row[idx.qty];
       const optRaw = idx.optionCode >= 0 ? cleanCell(row[idx.optionCode]) : '';
       // 옵션 관리 코드가 있으면 "품목 N팩 + 품목 N팩"을 품목별 줄로 풀고, 수량은 주문건수(세트 수)만큼 곱함
-      const orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw);
+      let orderLines = null;
+      { const oi = !optRaw && optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '';
+        if(oi){ const L = expandOptionInfo(oi, itemTextRaw, qtyRaw); if(L && L.length && L.some(l => l.itemId)) orderLines = L; } }   // 옵션정보로 품목을 찾았을 때만 (못 찾으면 예전처럼 상품명으로)
+      if(!orderLines) orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw);
       if(orderLines.length === 0) continue;
 
       const orderNo = idx.orderNo !== undefined && idx.orderNo >= 0 ? cleanCell(row[idx.orderNo]) : '';
