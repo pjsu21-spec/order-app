@@ -6640,7 +6640,7 @@ const HOME_TILES = [
   { key: 'files', icon: '📁', img: 'assets/ic-files.png?v=20261130', name: '공유폴더', desc: '파일 공유', href: 'files.html', self: true, show: (u, admin) => admin || u.access_files === true },
   { key: 'shop', icon: '🛒', img: 'assets/ic-shop.png?v=20261130', name: '다름달음 특가몰', desc: 'QR 행사몰', href: 'https://shop.dareumdaleum.com/shop.html' },   // 누구나, 새 창
   { key: 'shop-admin', icon: '🛍', img: 'assets/ic-shop-admin.png?v=20261130', name: '특가몰 관리', desc: 'QR 행사몰 관리자 페이지', href: 'https://shop.dareumdaleum.com/admin.html', handoff: true, show: (u, admin) => admin || (u && u.access_shop === true) },   // 관리자 또는 특가몰 관리 권한, 새 창 (로그인된 채로 열림)
-  { key: 'lunch', icon: '🍱', img: 'assets/ic-lunch.png?v=20261130', name: '식사취합', desc: '식사 신청 · 취합', href: 'https://pjsu21-spec.github.io/lunch-checkin/lunch-checkin.html?v=20261201a' },
+  { key: 'lunch', icon: '🍱', img: 'assets/ic-lunch.png?v=20261130', name: '식사취합', desc: '식사 신청 · 취합', href: 'https://pjsu21-spec.github.io/lunch-checkin/lunch-checkin.html?v=20261201b', handoff: 'lunch_handoff' },   // 통합 시스템 계정으로 로그인된 채로 엶 (식사취합_통합로그인_SQL.sql)
   { key: 'manual', icon: '📖', img: 'assets/ic-manual.png?v=20261130', name: '사용설명서', desc: '화면별 사용 방법 · 자주 묻는 질문', nav: '#main-nav-btn-manual' },   // 권한과 무관하게 누구나
 ];
 let homeOrder = null;       // 저장된 순서 (타일 key 배열)
@@ -6777,10 +6777,10 @@ function renderHome() {
     el.className = 'home-tile' + (sampleAlert || labN > 0 ? ' has-alert' : '');
     if (sampleAlert) el.dataset.key = 'sample';
     if (t.href) { el.href = t.href; if (!t.self) { el.target = '_blank'; el.rel = 'noopener'; } }
-    if (t.handoff) el.addEventListener('click', e => {   // 특가몰 관리: 같은 사용자의 새 로그인 세션을 만들어 로그인된 채로 엶 (실패하면 로그인 화면)
+    if (t.handoff) el.addEventListener('click', e => {   // 특가몰 관리·식사취합: 같은 사용자의 새 로그인 세션을 만들어 로그인된 채로 엶 (실패하면 로그인 화면)
       e.preventDefault();
       const w = window.open('about:blank', '_blank');
-      sbRpc('qrshop_handoff', { p_token: sessionToken() }).then(r => r && r.token ? t.href + '#t=' + r.token : t.href).catch(() => t.href)
+      sbRpc(typeof t.handoff === 'string' ? t.handoff : 'qrshop_handoff', { p_token: sessionToken() }).then(r => r && r.token ? t.href + '#t=' + r.token : t.href).catch(() => t.href)
         .then(url => { if (w) { try { w.opener = null; } catch (err) {} w.location.href = url; } else location.href = url; });
     });
     else { el.type = 'button'; el.addEventListener('click', () => { if (sampleAlert) window.__samplePendingOpen = true; btn.click(); }); }   // 알림이 있으면 신청 내역(미확인)으로 바로 엶
