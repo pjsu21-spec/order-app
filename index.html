@@ -11541,7 +11541,7 @@ function mnShow(id, keepScroll) {
       psmp: '택배 발송 샘플입니다 — 샘플 신청 탭에서 고쳐 주세요 (3PL 출고에는 자동으로 들어갑니다)',
       qc: '품질 확인용 샘플(생산본부) 줄입니다 — 설정의 품질 확인용 샘플에서 바꿉니다',
       disp: '출고일 지정 주문입니다 — 이 화면 아래 "출고일 지정 주문" 목록에서 고쳐 주세요',
-      split: '추가 발주가 있는 업체입니다 — 업체명 옆 [추가 발주] 버튼에서 나눠 고쳐 주세요',
+      split: '추가 발주를 찾지 못했습니다 — 예전 표의 [추가 발주 보기]에서 고쳐 주세요',
       ro: '발주 수정 권한이 없어 보기만 됩니다', roPlan: '생산 / 물류 권한이 없어 보기만 됩니다'
     };
     [...body.querySelectorAll('tr.pb-row')].forEach((tr, i) => {
@@ -11565,14 +11565,18 @@ function mnShow(id, keepScroll) {
           return;
         }
         if(mt.type !== 'co') return lock(td, WHY[mt.type] || WHY.other);
-        if(mt.part || mt.split) return lock(td, WHY.split);
         if(!canOrder) return lock(td, WHY.ro);
         const L = td.dataset.k.split('|')[1];
         const ids = dict.filter(d => skuColumnMap[d.id] === L);
         if(ids.length !== 1) return lock(td, '이 열에 품목이 여러 개라 예전 표에서 고쳐 주세요');
         const d = ids[0], unit = Number(d.boxUnitCount) || 0;
-        const cur = Number(((ordersByDate[dk] || {})[mt.company] || {})[d.id]) || 0;
-        const smpQ = Number((sampleOf(dk, mt.company) || {})[d.id]) || 0;
+        // 추가 발주가 있는 업체: 첫 발주 줄 = 전체 − 추가 발주, 추가 발주 줄 = 그 건 수량. 고치면 그 줄만 바뀌고 업체 합계가 따라 바뀜
+        const sParts = (splitByDate[dk] || {})[mt.company] || [], sPart = mt.part ? ((splitPartOfKey(dk, mt.key) || {}).part || null) : null;
+        if(mt.part && !sPart) return lock(td, WHY.split);
+        const sAl = sParts.length ? splitAllocate((ordersByDate[dk] || {})[mt.company] || {}, sParts) : null;
+        const partQ = p => { const o = sAl && sAl.parts.find(x => x.part === p); return o ? Number(o.items[d.id]) || 0 : 0; };
+        const cur = !sAl ? Number(((ordersByDate[dk] || {})[mt.company] || {})[d.id]) || 0 : sPart ? partQ(sPart) : Number(sAl.base[d.id]) || 0;
+        const smpQ = Number((sampleOf(dk, sPart ? mt.key : mt.company) || {})[d.id]) || 0;
         td.classList.add('pbe-ed');
         td.title = `눌러서 ${d.shortName || d.name} 발주 수량 고치기 (${unit > 0 ? '박스' : '팩'})` + (smpQ ? ` · 칸의 숫자는 발주 + 샘플 동봉 ${aggBx(d, smpQ)}` : '');
         if(smpQ) td.insertAdjacentHTML('beforeend', `<span class="pbe-smpq">+샘플 ${aggBx(d, smpQ)}</span>`);
@@ -11580,11 +11584,22 @@ function mnShow(id, keepScroll) {
           if(prodCloseBlocked(dk)){ renderAggTable(); return; }
           const o = ordersByDate[dk] || (ordersByDate[dk] = {}), co = o[mt.company] || (o[mt.company] = {});
           const packs = unit > 0 ? Math.round(v * unit * 100) / 100 : v;
-          if(packs > 0) co[d.id] = packs; else delete co[d.id];
+          let tot = packs;
+          if(sAl){
+            const r2 = x => Math.round(x * 100) / 100;
+            if(sPart){   // 추가 발주 줄: 그 건 수량만 바꿈 (첫 발주 수량은 그대로)
+              if(!sPart.items) sPart.items = {};
+              if(packs > 0) sPart.items[d.id] = packs; else delete sPart.items[d.id];
+              tot = r2((Number(sAl.base[d.id]) || 0) + sParts.reduce((a, p) => a + (p === sPart ? packs : partQ(p)), 0));
+            } else tot = r2(packs + sParts.reduce((a, p) => a + partQ(p), 0));   // 첫 발주 줄: 추가 발주는 그대로
+            sParts.forEach(p => { if(p !== sPart){ const q = partQ(p); if(!p.items) p.items = {}; if(q > 0) p.items[d.id] = q; else delete p.items[d.id]; } });   // 합계를 넘던 값은 실제 배분값으로 맞춤
+            saveSplitByDate();
+          }
+          if(tot > 0) co[d.id] = tot; else delete co[d.id];
           co._meta = { enteredBy: getStaffName(), updatedAt: new Date().toISOString() };
           if(!Object.keys(co).some(k => k !== '_meta')) delete o[mt.company];
           saveOrdersByDate(); renderAggTable(); renderThirdPartyAggTable();
-          toast(`${mt.company} · ${d.shortName || d.name} ${v}${unit > 0 ? '박스' : '팩'}로 고쳤습니다`);
+          toast(`${mt.company}${sAl ? (sPart ? ' (추가 발주)' : ' (첫 발주)') : ''} · ${d.shortName || d.name} ${v}${unit > 0 ? '박스' : '팩'}로 고쳤습니다`);
         }));
       });
       // 업체 줄 지우기
