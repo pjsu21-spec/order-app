@@ -8228,6 +8228,35 @@ function mnShow(id, keepScroll) {
   }
   const onlineKeyOf = (productNo, productName, option) => (normalize(productNo) || normalize(productName)) + '|' + normalize(option);
   function onlineEntry(company, key){ return ((onlineProducts.map || {})[company] || {})[key] || null; }
+  // 이카운트 매출 금액 기준 (마켓마다 칸 이름이 다름) — 기본: 할인 후 금액 칸 + 마켓(관리자)이 부담한 할인 = 우리가 실제 정산받는 금액(수수료 떼기 전)
+  //  예) 버즈니: 상품별 총 주문금액(판매자·관리자 할인 뺀 값) + 관리자즉시할인 + 관리자쿠폰할인  ·  네이버: 최종 상품별 총 주문금액
+  //  업체별로 🗂 기준정보 › 온라인 › 마켓별 옵션에서 칸을 직접 고르거나 '할인 전 판매가(상품가격+옵션가격)'로 바꿀 수 있음 (onlineProducts.rules[업체])
+  const MK_TOTAL_HINTS = ['최종상품별총주문금액', '상품별총주문금액', '최종결제금액', '실결제금액', '결제금액'];
+  const MK_ADD_RE = /관리자.*(할인|쿠폰)/;
+  const mkNorm = v => String(v ?? '').replace(/\s+/g, '');
+  function mkPriceRule(company, hdr){
+    const r = ((onlineProducts.rules || {})[company]) || {}, H = (hdr || []).map(mkNorm);
+    if(r.mode === 'list') return { mode: 'list', ti: -1, add: [] };
+    let ti = -1, add = [];
+    if(r.mode === 'col' && r.total){ ti = H.indexOf(mkNorm(r.total)); add = (r.add || []).map(a => H.indexOf(mkNorm(a))).filter(i => i >= 0); }
+    else { for(const h of MK_TOTAL_HINTS){ ti = H.indexOf(h); if(ti >= 0) break; } add = H.map((h, i) => MK_ADD_RE.test(h) ? i : -1).filter(i => i >= 0); }
+    return ti >= 0 ? { mode: 'col', ti, add } : { mode: 'list', ti: -1, add: [] };
+  }
+  // 주문 한 행의 1세트 금액: 금액 칸(행 전체) + 더할 칸 ÷ 구매수량 — 금액 칸이 없거나 비면 상품가격 + 옵션가격
+  function mkRowSetPrice(company, hdr, row, setQ){
+    const num = v => { const n = parseFloat(String(v ?? '').replace(/[,원\s]/g, '')); return isFinite(n) ? n : 0; };
+    const rule = mkPriceRule(company, hdr);
+    if(rule.mode === 'col'){
+      const t = num(row[rule.ti]) + rule.add.reduce((a, i) => a + num(row[i]), 0);
+      if(t > 0) return Math.round(t / (setQ > 0 ? setQ : 1) * 100) / 100;
+    }
+    const ui = headerColumnFor('unitPrice', hdr), oi = headerColumnFor('optionPrice', hdr);
+    return ui >= 0 ? num(row[ui]) + (oi >= 0 ? num(row[oi]) : 0) : 0;
+  }
+  function mkPriceRuleText(company, hdr){
+    const r = mkPriceRule(company, hdr);
+    return r.mode === 'col' ? [hdr[r.ti], ...r.add.map(i => '+ ' + hdr[i])].join(' ') + ' ÷ 구매수량' : '상품가격 + 옵션가격 (할인 전 판매가)';
+  }
   // 저장: 서버 최신 값에 바꾼 것만 덮어씀 (여러 사람이 동시에 올려도 다른 업체·옵션은 그대로)
   async function onlineSave(mutate){
     let cur = { v: 1, map: {} };
@@ -8238,11 +8267,12 @@ function mnShow(id, keepScroll) {
     return cur;
   }
   // 주문 파일에서 본 옵션들 기록 (처음 보는 옵션은 등록, 본 날짜·횟수 갱신, 확인 전 옵션은 짐작한 구성을 갱신)
-  async function onlineRegister(company, seen){
-    if(!company || !seen.size) return 0;
+  async function onlineRegister(company, seen, hdrs){
+    if(!company || (!seen.size && !hdrs)) return 0;
     let added = 0;
     const today = currentDateKey;
     await onlineSave(cur => {
+      if(hdrs){ cur.hdrs = cur.hdrs || {}; cur.hdrs[company] = hdrs; }   // 최근 주문 파일의 칸 이름 (매출 금액 기준 고르기용)
       const m = cur.map[company] || (cur.map[company] = {});
       seen.forEach((x, key) => {
         const e = m[key];
@@ -8407,6 +8437,7 @@ function mnShow(id, keepScroll) {
         '<span class="sub" style="margin:0 0 0 auto;">' + (ed ? '' : '👁 보기만 (발주 입력 권한 \'전체\'가 있으면 수정할 수 있음)') + '</span>' +
       '</div>' +
       (OL.co && !(companies.find(c => c.name === OL.co) || {}).isThirdParty ? '<div class="sub" style="margin:4px 0 8px;color:var(--danger,#c0392b);">⚠ ' + escapeHtml(OL.co) + '은(는) 3PL(택배) 업체로 등록돼 있지 않아 주문 파일을 받는 사람별로 불러오지 않습니다 — 매출처 정보에서 3PL로 체크해야 옵션 관리가 됩니다.</div>' : '') +
+      (OL.co && isOnlineDirect(OL.co) ? olPriceRuleHtml(OL.co, ed) : '') +
       (!all.length ? '<div class="sub" style="margin:8px 0;">' + (OL.co ? escapeHtml(OL.co) + ' 주문 파일을 한 번 올리면 상품·옵션이 여기에 자동으로 등록됩니다.' : '옵션을 관리할 업체가 없습니다. 🗂 기준정보 › 매출처 정보에서 거래처 분류를 <b>직접입점</b>(예: 온라인 › 직접입점)으로 정한 업체만 여기에 나옵니다.') + '</div>' :
       '<div class="tbl-scroll"><table class="erp-tbl"><thead><tr><th>상품</th><th>옵션</th><th>우리 품목 구성 (1세트) · 품목별 매출 단가</th><th>판매가</th><th>상태</th><th>최근 주문</th><th></th></tr></thead><tbody>' +
       rows.map(e => {
@@ -8427,6 +8458,7 @@ function mnShow(id, keepScroll) {
       }).join('') + '</tbody></table></div>' + (!rows.length ? '<div class="sub" style="margin:8px 0;">조건에 맞는 옵션이 없습니다.</div>' : ''));
     wireView();
     const $o = sel => host.querySelector(sel);
+    olWirePriceRule(host, OL.co);
     $o('[data-ol="co"]') && $o('[data-ol="co"]').addEventListener('change', e => { OL.co = e.target.value; OL.edit = ''; try{ localStorage.setItem('online-co', OL.co); }catch(er){} window.onlineRender(); });
     $o('[data-ol="filter"]') && $o('[data-ol="filter"]').addEventListener('change', e => { OL.filter = e.target.value; window.onlineRender(); });
     $o('[data-ol="q"]') && $o('[data-ol="q"]').addEventListener('change', e => { OL.q = e.target.value; window.onlineRender(); });
@@ -8452,6 +8484,44 @@ function mnShow(id, keepScroll) {
       });
     });
   };
+  // 마켓별 매출 금액 기준 설정 줄
+  function olPriceRuleHtml(co, ed){
+    const hd = ((onlineProducts.hdrs || {})[co]) || [], rl = ((onlineProducts.rules || {})[co]) || {}, mode = rl.mode || 'auto';
+    const now = hd.length ? mkPriceRuleText(co, hd) : '';
+    const autoTotal = (() => { const r = mkPriceRule('', hd); return r.mode === 'col' ? hd[r.ti] : ''; })();
+    const opt = (v, t, sel) => '<option value="' + escapeHtml(v) + '"' + (sel ? ' selected' : '') + '>' + escapeHtml(t) + '</option>';
+    const tot = rl.total || autoTotal || '', addSet = new Set(rl.mode === 'col' ? (rl.add || []) : (() => { const r = mkPriceRule('', hd); return r.add.map(i => hd[i]); })());
+    const addCands = hd.filter(h => /할인|쿠폰|포인트|적립/.test(h) && h !== tot);
+    return '<div data-ol-pr style="margin:2px 0 10px;padding:8px 10px;border-radius:8px;background:var(--hover);font-size:12.5px;">' +
+      '<b>💰 이카운트 매출 금액 기준</b> <span class="sub" style="margin:0;">(옵션 코드에 판매가가 있어도 주문 파일 금액을 먼저 씀)</span>' +
+      '<div class="row" style="margin:6px 0 0;gap:6px;flex-wrap:wrap;align-items:center;">' +
+        '<select data-ol-pm' + (ed ? '' : ' disabled') + '>' + opt('auto', '자동 (할인 후 정산 금액)', mode === 'auto') + opt('col', '칸 직접 고르기', mode === 'col') + opt('list', '할인 전 판매가 (상품가격+옵션가격)', mode === 'list') + '</select>' +
+        '<span data-ol-pcol style="display:' + (mode === 'col' ? 'inline-flex' : 'none') + ';gap:6px;flex-wrap:wrap;align-items:center;">' +
+          (hd.length ? '금액 칸 <select data-ol-pt' + (ed ? '' : ' disabled') + '>' + hd.map(h => opt(h, h, h === tot)).join('') + '</select>' +
+            (addCands.length ? ' 더할 칸(마켓이 부담한 할인) ' + addCands.map(h => '<label style="white-space:nowrap;"><input type="checkbox" data-ol-pa value="' + escapeHtml(h) + '"' + (addSet.has(h) ? ' checked' : '') + (ed ? '' : ' disabled') + '> ' + escapeHtml(h) + '</label>').join(' ') : '')
+          : '<span class="sub" style="margin:0;">주문 파일을 한 번 올리면 칸 이름이 나옵니다</span>') +
+        '</span>' +
+        (ed ? '<button type="button" class="btn-primary small-btn" data-ol-psave>저장</button>' : '') +
+      '</div>' +
+      '<div class="sub" style="margin:4px 0 0;">지금 기준: ' + (now ? '<b>' + escapeHtml(now) + '</b>' : '주문 파일을 한 번 올리면 이 마켓의 칸 이름으로 보여 드립니다 (기본: 최종 상품별 총 주문금액 / 상품별 총 주문금액 + 관리자 할인)') + '</div>' +
+    '</div>';
+  }
+  function olWirePriceRule(host, co){
+    const box = host.querySelector('[data-ol-pr]'); if(!box) return;
+    const pm = box.querySelector('[data-ol-pm]'), pc = box.querySelector('[data-ol-pcol]');
+    pm && pm.addEventListener('change', () => { pc.style.display = pm.value === 'col' ? 'inline-flex' : 'none'; });
+    const sv = box.querySelector('[data-ol-psave]'); if(!sv) return;
+    sv.addEventListener('click', async () => {
+      const mode = pm.value, t = box.querySelector('[data-ol-pt]'), total = t ? t.value : '';
+      const add = [...box.querySelectorAll('[data-ol-pa]:checked')].map(x => x.value).filter(h => h !== total);
+      if(mode === 'col' && !total){ toast('금액 칸을 골라 주세요 (주문 파일을 한 번 올리면 칸 이름이 나옵니다)'); return; }
+      try{
+        await onlineSave(cur => { cur.rules = cur.rules || {}; if(mode === 'auto') delete cur.rules[co]; else cur.rules[co] = mode === 'col' ? { mode, total, add } : { mode }; });
+        toast('저장했습니다 — 다음에 올리는 주문부터 적용됩니다 (이미 올린 날짜는 실적/매출 › 이카운트의 [원본 엑셀로 판매가 다시 계산])');
+        window.onlineRender();
+      }catch(e){ toast('저장하지 못했습니다: ' + (e && e.message || e)); }
+    });
+  }
   // 3PL 주문 파일 한 행 → 품목 줄들 [{ itemText, itemId, qty }].
   // 옵션 관리 코드가 있으면 풀어서, 없으면 품목 열·수량 열 그대로 한 줄.
   function expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw){
@@ -14879,7 +14949,8 @@ function mnShow(id, keepScroll) {
           if(oe && oe.status === 'ok' && (oe.comp || []).some(c => c.itemId && Number(c.packs) > 0)){
             orderLines = oe.comp.filter(c => c.itemId && Number(c.packs) > 0).map(c => ({ itemText: itemNameById(c.itemId) || itemTextRaw, itemId: c.itemId, qty: Math.round(Number(c.packs) * setQ * 100) / 100 }));
           }
-          const setPrice = unitPriceIdx >= 0 ? numCell(row[unitPriceIdx]) + (optPriceIdx >= 0 ? numCell(row[optPriceIdx]) : 0) : (oe && Number(oe.price) > 0 ? Number(oe.price) : 0);   // 1세트 판매가 = 상품가격 + 옵션가격
+          const rowPrice = mkRowSetPrice(companyName, hdrRow, row, setQ);   // 1세트 금액 = 업체별 매출 금액 기준 (기본: 할인 후 정산 금액)
+          const setPrice = rowPrice > 0 ? rowPrice : (oe && Number(oe.price) > 0 ? Number(oe.price) : 0);
           const seenMap = codeVal ? codeSeen : onlineSeen, skey = codeVal ? codeVal.toUpperCase() : okey;
           const sx = seenMap.get(skey) || { productNo: prodNo, productName: itemTextRaw, option: optText, name: [itemTextRaw, optText].filter(Boolean).join(' / '), markets: new Set(), n: 0, comp: null, price: 0 };
           sx.n++; sx.markets.add(companyName); if(setPrice > 0) sx.price = setPrice;
@@ -14935,7 +15006,9 @@ function mnShow(id, keepScroll) {
 
     // 기준정보 › 온라인: 이번 파일에서 본 옵션 기록 (처음 보는 옵션은 등록 → 구성 확인 안내)
     if(codeSeen.size) onlineCodeRegister(codeSeen).then(n => { if(n) setTimeout(() => toast(`처음 보는 옵션 코드 ${n}개를 🗂 기준정보 › 온라인에 등록했습니다 — 구성·단가를 확인해 주세요`), 3200); try{ if(window.onlineRender) window.onlineRender(); }catch(e){} }).catch(e => console.warn('옵션 코드 기록 실패', e));
-    if(onlineSeen.size) onlineRegister(companyName, onlineSeen).then(n => { if(n) setTimeout(() => toast(`처음 보는 옵션 ${n}개를 🗂 기준정보 › 온라인에 등록했습니다 — 구성이 맞는지 확인해 주세요`), 2600); try{ if(window.onlineRender) window.onlineRender(); }catch(e){} }).catch(e => console.warn('온라인 매칭표 기록 실패', e));
+    const hdrNames = hdrRow.map(v => String(v ?? '').trim()).filter(Boolean);
+    const hdrNew = onDirect && hdrNames.length && JSON.stringify(((onlineProducts.hdrs || {})[companyName]) || []) !== JSON.stringify(hdrNames) ? hdrNames : null;
+    if(onlineSeen.size || hdrNew) onlineRegister(companyName, onlineSeen, hdrNew).then(n => { if(n) setTimeout(() => toast(`처음 보는 옵션 ${n}개를 🗂 기준정보 › 온라인에 등록했습니다 — 구성이 맞는지 확인해 주세요`), 2600); try{ if(window.onlineRender) window.onlineRender(); }catch(e){} }).catch(e => console.warn('온라인 매칭표 기록 실패', e));
     if(newRows.length === 0 && dupSkipped > 0 && ofAttach(companyName, idx, startRow)) return;
     if(newRows.length === 0){
       if(dupSkipped > 0){
@@ -15465,40 +15538,47 @@ function mnShow(id, keepScroll) {
   function renderMkPriceNote(){
     const el = document.getElementById('ec-mkprice-note'); if(!el) return;
     const dk = ecountDateKey(), miss = mkPriceMissing(dk);
-    if(!miss.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    const full = window.accessLevel && window.accessLevel('order') === 'full';
+    if(!miss.length){
+      const src = (thirdPartyLineItems[dk] || []).filter(r => r.itemId && !r.sampleKey && r.sourceBatchId && isOnlineDirect(r.company));
+      if(!src.length || !full){ el.style.display = 'none'; el.innerHTML = ''; return; }
+      el.style.display = ''; el.style.background = 'var(--hover)';
+      el.innerHTML = '온라인(직접입점) 매출 금액은 업체별 기준(기본: 할인 후 정산 금액 — 🗂 기준정보 › 온라인 › 마켓별 옵션에서 설정)으로 들어갑니다. 기준을 바꿨다면 <button type="button" class="btn-ghost small-btn" id="ec-mkprice-re">원본 엑셀로 판매가 다시 계산</button>';
+      document.getElementById('ec-mkprice-re').addEventListener('click', () => { if(confirm('이 날짜 온라인(직접입점) 주문의 판매가를 보관한 원본 엑셀에서 지금 기준으로 다시 계산할까요?\n(수량·송장은 그대로)')) mkPriceReattach(dk, true); });
+      return;
+    }
     const cos = [...new Set(miss.map(r => r.company))];
-    el.style.display = '';
+    el.style.display = ''; el.style.background = '#fff7e6';
     el.innerHTML = '⚠ 온라인(직접입점) 주문 ' + miss.length + '줄에 마켓 판매가가 없습니다 (' + cos.map(escapeHtml).join(', ') + ') — 이대로 받으면 단가표 금액에 택배비가 따로 더해집니다. ' +
       (window.accessLevel && window.accessLevel('order') === 'full' ? '<button type="button" class="btn-primary small-btn" id="ec-mkprice-btn">원본 엑셀에서 판매가 다시 붙이기</button>' : '');
     const b = document.getElementById('ec-mkprice-btn'); if(b) b.addEventListener('click', () => mkPriceReattach(dk));
   }
-  async function mkPriceReattach(dk){
-    const miss = mkPriceMissing(dk); if(!miss.length){ renderMkPriceNote(); return; }
+  async function mkPriceReattach(dk, force){
+    const miss = mkPriceMissing(dk); if(!miss.length && !force){ renderMkPriceNote(); return; }
     let done = 0, noFile = 0, noPrice = 0;
     const byRow = new Map();   // 원본 묶음+행 → 그 행에서 나온 주문 줄들 (판매가가 없는 줄만이 아니라 같은 행 전체로 배분)
     (thirdPartyLineItems[dk] || []).forEach(r => { if(!r.itemId || r.sampleKey || !r.sourceBatchId || r.sourceRowIndex == null || !isOnlineDirect(r.company)) return; const k = r.company + '|' + r.sourceBatchId + '|' + r.sourceRowIndex; (byRow.get(k) || byRow.set(k, []).get(k)).push(r); });
     for(const [k, rows] of byRow){
-      if(!rows.some(r => !(Number(r.unitPrice) > 0))) continue;
+      if(!force && !rows.some(r => !(Number(r.unitPrice) > 0))) continue;
       const [company, batchId] = k.split('|');
       const b = (ofArr(((uploadedOriginalFiles[dk] || {})[company])) || []).find(x => x && x.batchId === batchId);
       if(!b){ noFile += rows.length; continue; }
       await ofEnsureAoa(b);
       if(!Array.isArray(b.aoa)){ noFile += rows.length; continue; }
       const hdr = b.aoa[findHeaderRowIdx(b.aoa, b.startRow || 2)] || [], row = b.aoa[rows[0].sourceRowIndex] || [];
-      const ui = headerColumnFor('unitPrice', hdr), oi = headerColumnFor('optionPrice', hdr);
       const co = companies.find(c => c.name === company), m = (co && co.uploadMapping) || {};
       const qi = m.qty ? letterToIndex(m.qty) : headerColumnFor('qty', hdr);
-      const num = v => { const n = parseFloat(String(v ?? '').replace(/[,원s]/g, '')); return isFinite(n) ? n : 0; };
-      const setPrice = ui >= 0 ? num(row[ui]) + (oi >= 0 ? num(row[oi]) : 0) : 0, setQ = qi >= 0 && num(row[qi]) > 0 ? num(row[qi]) : 1;
+      const num = v => { const n = parseFloat(String(v ?? '').replace(/[,원\s]/g, '')); return isFinite(n) ? n : 0; };
+      const setQ = qi >= 0 && num(row[qi]) > 0 ? num(row[qi]) : 1, setPrice = mkRowSetPrice(company, hdr, row, setQ);   // 업체별 매출 금액 기준 (기본: 할인 후 정산 금액)
       if(!(setPrice > 0)){ noPrice += rows.length; continue; }
       // 행 전체 구성으로 (판매가 × 세트 수)를 나눔 → 팩당 단가
       const cm = {}; rows.forEach(r => { cm[r.itemId] = (cm[r.itemId] || 0) + (Number(r.qty) || 0); });
       const sp = onlineSplit(company, Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })), setPrice * setQ, null);
       if(!sp){ noPrice += rows.length; continue; }
-      rows.forEach(r => { if(!(Number(r.unitPrice) > 0) && sp[r.itemId] > 0){ r.unitPrice = sp[r.itemId]; done++; } });
+      rows.forEach(r => { if((force || !(Number(r.unitPrice) > 0)) && sp[r.itemId] > 0){ if(r.unitPrice !== sp[r.itemId]){ r.unitPrice = sp[r.itemId]; done++; } } });
     }
     if(done) saveLineItems();
-    toast(done ? '판매가를 ' + done + '줄에 붙였습니다' + (noFile ? ' · 원본 엑셀이 없어 ' + noFile + '줄은 그대로' : '') + (noPrice ? ' · 원본에 판매가 칸이 없어 ' + noPrice + '줄은 그대로' : '') : '붙일 수 있는 판매가가 없습니다' + (noFile ? ' (원본 엑셀 없음 ' + noFile + '줄)' : '') + (noPrice ? ' (판매가 칸 없음 ' + noPrice + '줄)' : ''));
+    toast(force && !done && !noFile && !noPrice ? '바뀐 판매가가 없습니다 (이미 지금 기준과 같음)' : done ? '판매가를 ' + done + '줄에 ' + (force ? '새로 계산했습니다' : '붙였습니다') + (noFile ? ' · 원본 엑셀이 없어 ' + noFile + '줄은 그대로' : '') + (noPrice ? ' · 원본에 판매가 칸이 없어 ' + noPrice + '줄은 그대로' : '') : '붙일 수 있는 판매가가 없습니다' + (noFile ? ' (원본 엑셀 없음 ' + noFile + '줄)' : '') + (noPrice ? ' (판매가 칸 없음 ' + noPrice + '줄)' : ''));
     renderMkPriceNote();
   }
   document.getElementById('ecount-date-select').addEventListener('mousedown', renderEcountDateSelect);
