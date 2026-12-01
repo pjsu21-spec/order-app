@@ -2675,6 +2675,18 @@
     </details>
   </div>
 
+  <div class="card" id="online-card">
+    <details id="online-fold">
+      <summary>온라인 판매 상품 (마켓별 상품·옵션 → 우리 품목)</summary>
+      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin:0 0 8px;">
+        마켓(홈쇼핑모아 · 네이버 스마트스토어 · 롯데백화점몰 · 쿠팡 wing 등)에서 파는 <b>상품 + 옵션</b>마다 우리 품목 구성(예: 스테비아 1팩 + 망고향 1팩)을 한 번 정해 두면, 주문 파일을 올릴 때 그대로 들어갑니다.<br>
+        · 주문 파일을 올리면 처음 보는 옵션은 여기에 <b>자동으로 등록</b>됩니다. 옵션 글자를 읽어 짐작한 구성이 미리 채워지니(<b>자동 추정</b>) 맞으면 <b>[확인]</b>만 누르세요.<br>
+        · <b>확인</b>된 옵션은 다음부터 옵션 글자를 읽지 않고 이 구성으로 들어갑니다. 못 읽은 옵션(<b>미지정</b>)은 [고치기]에서 품목과 팩 수를 넣어 주세요.<br>
+        · 같은 옵션인지는 <b>마켓 상품번호 + 옵션 글자</b>(상품번호 칸이 없으면 상품명)로 구분합니다.
+      </div></details>
+      <div id="online-host"></div>
+    </details>
+  </div>
   <div class="card" id="erp-card">
     <h2 style="margin:0 0 4px;">ERP 코드 (채번)</h2>
     <div class="sub" style="margin:0 0 8px;">회사 채번 규칙(엑셀)으로 새 ERP 품목코드를 만들고, 코드 리스트 엑셀을 한 번에 올려 품목마다 지정합니다. 지금은 <b>새 코드를 따로 보관</b>만 하고, 이카운트 품목코드(이카운트 엑셀에 들어가는 코드)는 그대로입니다 — 이카운트 코드를 바꾸는 날 전환합니다.</div>
@@ -6004,6 +6016,7 @@ function applyUserUI() {
     ['spco', '관계사 정보', 'sp-co-fold'],
     ['price', '단가 설정', 'price-manage-details'],
     ['fee', '서비스 품목', 'fee-manage-details'],
+    ['online', '온라인', 'online-fold'],
     ['erp', 'ERP 코드 (채번)', null, 'erp-card']
   ];
   const secs = SECS.map(([k, label, did, cid]) => {
@@ -6023,6 +6036,8 @@ function applyUserUI() {
     secs.forEach(x => { const on = x === s; x.card.style.display = on ? '' : 'none'; x.btn.classList.toggle('active', on); x.btn.setAttribute('aria-selected', on ? 'true' : 'false'); });
     if(ready && s.d && !s.d.open) s.d.open = true;   // 펼치면 각 칸의 처음 그리기(toggle) 동작이 그대로 돎
     if(ready && s.k === 'erp' && window.erpRender) window.erpRender();   // ERP 코드 칸은 열 때 그림
+    if(ready && s.k === 'online' && window.onlineRender) window.onlineRender(true);
+    if(s.k === 'online' && s.d && !s.d.__olw){ s.d.__olw = true; s.d.addEventListener('toggle', () => { if(s.d.open && window.onlineRender) window.onlineRender(true); }); }
     try{ localStorage.setItem('master-tab', s.k); }catch(e){}
     if(opt && opt.scroll){ const top = wrap.getBoundingClientRect().top; if(top < 0) wrap.scrollIntoView({ block: 'start' }); }
   }
@@ -7211,7 +7226,7 @@ function mnShow(id, keepScroll) {
   const LOAD_STATE_KEYS = ['dictionary', 'companies', 'delivery-date', 'orders-by-date', 'thirdparty-lineitems', 'raw-materials', 'previous-stock',
     'raw-material-usage', 'company-categories', 'retention-months', 'internal-order-counters', 'uploaded-original-files', 'sender-info',
     'production-template-b64', 'sku-group-map', 'sku-column-map', 'tracking-col-mappings', 'ecount-settings', 'sales-by-date', 'delivery-fee-items',
-    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close'];
+    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close'];
   // soft=true (화면에서 '새로고침'을 누른 경우): 서버 연결에 실패하면 예외를 던지고 화면의 현재 내용을 그대로 둠
   async function loadState(soft){
     if(window.storage.prefetch){
@@ -7386,6 +7401,7 @@ function mnShow(id, keepScroll) {
       const qs = await window.storage.get('qc-sample-settings', true);
       if(qs){ const v = JSON.parse(qs.value) || {}; qcSettings = { enabled: v.enabled !== false, boxes: v.boxes != null ? Math.max(0, Number(v.boxes) || 0) : 0.5 }; }
     }catch(e){ /* 기본값(켜짐, 0.5박스) 사용 */ }
+    try{ const op = await window.storage.get('online-products', true); const v = op && op.value ? JSON.parse(op.value) : null; if(v && v.map && typeof v.map === 'object') onlineProducts = v; }catch(e){ /* 온라인 매칭표 없음 */ }
     try{ const qa = await window.storage.get('qc-sample-adjust', true); const v = qa && qa.value ? JSON.parse(qa.value) : {}; qcAdjust = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; }catch(e){ /* 날짜별 수정 없음으로 */ }
     try{
       const spl = await window.storage.get('split-by-date', true);
@@ -8132,6 +8148,104 @@ function mnShow(id, keepScroll) {
     if(!t.code) return null;
     return parseOptionCode(t.code, [itemTextRaw, t.hint].filter(Boolean).join(' '), qty > 0 ? qty : 1);
   }
+  // ── 기준정보 › 온라인: 마켓별 판매 상품·옵션 → 우리 품목 구성 ──
+  //  kv 'online-products' = { v:1, map: { 업체명: { 키: { productNo, productName, option, comp:[{ itemId, packs }], status:'ok'|'auto'|'new', first, last, n, by, at } } } }
+  //  키 = (마켓 상품번호 || 상품명) + '|' + 옵션 글자 (공백·대소문자 무시). status: ok = 확인됨(이 구성으로 들어감), auto = 옵션 글자로 짐작, new = 못 읽음
+  let onlineProducts = { v: 1, map: {} };
+  const onlineKeyOf = (productNo, productName, option) => (normalize(productNo) || normalize(productName)) + '|' + normalize(option);
+  function onlineEntry(company, key){ return ((onlineProducts.map || {})[company] || {})[key] || null; }
+  // 저장: 서버 최신 값에 바꾼 것만 덮어씀 (여러 사람이 동시에 올려도 다른 업체·옵션은 그대로)
+  async function onlineSave(mutate){
+    let cur = { v: 1, map: {} };
+    try{ const r = await window.storage.get('online-products', true); const v = r && r.value ? JSON.parse(r.value) : null; if(v && v.map) cur = v; }catch(e){ throw new Error('최신 매칭표를 읽지 못했습니다'); }
+    mutate(cur);
+    await window.storage.set('online-products', JSON.stringify(cur), true);
+    onlineProducts = cur;
+    return cur;
+  }
+  // 주문 파일에서 본 옵션들 기록 (처음 보는 옵션은 등록, 본 날짜·횟수 갱신, 확인 전 옵션은 짐작한 구성을 갱신)
+  async function onlineRegister(company, seen){
+    if(!company || !seen.size) return 0;
+    let added = 0;
+    const today = currentDateKey;
+    await onlineSave(cur => {
+      const m = cur.map[company] || (cur.map[company] = {});
+      seen.forEach((x, key) => {
+        const e = m[key];
+        if(!e){ m[key] = { productNo: x.productNo || '', productName: x.productName || '', option: x.option || '', comp: x.comp || [], status: x.comp && x.comp.length ? 'auto' : 'new', first: today, last: today, n: x.n }; added++; return; }
+        e.last = today; e.n = (Number(e.n) || 0) + x.n;
+        if(e.status !== 'ok' && x.comp && x.comp.length){ e.comp = x.comp; e.status = 'auto'; }
+      });
+    });
+    return added;
+  }
+
+  // 기준정보 › 온라인 화면
+  const OL = { co: '', filter: 'todo', q: '', edit: '' };
+  try{ OL.co = localStorage.getItem('online-co') || ''; }catch(e){}
+  const olCanEdit = () => !!(window.currentUser && (window.currentUser.role === 'admin' || (window.accessLevel && window.accessLevel('order') === 'full')));
+  const olCompText = comp => (comp || []).filter(c => c.itemId).map(c => { const d = dict.find(x => x.id === c.itemId); return (d ? (d.shortName || d.name) : '(삭제된 품목)') + ' ' + (Math.round(Number(c.packs) * 100) / 100) + '팩'; }).join(' + ');
+  const OL_ST = { ok: ['확인됨', '#166534', '#dcfce7'], auto: ['자동 추정', '#92400e', '#fef3c7'], new: ['미지정', '#991b1b', '#fee2e2'] };
+  window.onlineRender = async function(reload){
+    const host = document.getElementById('online-host'); if(!host) return;
+    if(reload){ try{ const r = await window.storage.get('online-products', true); const v = r && r.value ? JSON.parse(r.value) : null; if(v && v.map) onlineProducts = v; }catch(e){} }
+    const map = onlineProducts.map || {};
+    const cos = [...new Set([...Object.keys(map), ...companies.filter(c => c.isThirdParty).map(c => c.name)])].sort((a, b) => a.localeCompare(b, 'ko'));
+    if(!cos.includes(OL.co)) OL.co = cos.find(c => Object.keys(map[c] || {}).length) || cos[0] || '';
+    const all = Object.entries(map[OL.co] || {}).map(([key, e]) => Object.assign({ key }, e));
+    const cnt = st => all.filter(e => (e.status || 'new') === st).length;
+    const q = normalize(OL.q);
+    const rows = all.filter(e => OL.filter === 'all' || (OL.filter === 'todo' ? e.status !== 'ok' : e.status === OL.filter))
+      .filter(e => !q || normalize([e.productName, e.option, e.productNo, olCompText(e.comp)].join(' ')).includes(q))
+      .sort((a, b) => (a.status === 'ok') - (b.status === 'ok') || String(b.last || '').localeCompare(String(a.last || '')) || String(a.productName).localeCompare(String(b.productName), 'ko'));
+    const ed = olCanEdit();
+    const opts = dict.map(d => '<option value="' + escapeHtml(d.id) + '">' + escapeHtml(d.name) + '</option>').join('');
+    host.innerHTML =
+      '<div class="row" style="margin:6px 0 8px;gap:8px;flex-wrap:wrap;align-items:center;">' +
+        '<label class="sub" style="margin:0;">마켓</label><select data-ol="co">' + cos.map(c => '<option' + (c === OL.co ? ' selected' : '') + '>' + escapeHtml(c) + '</option>').join('') + '</select>' +
+        '<select data-ol="filter">' + [['todo', '확인 필요 (' + (cnt('auto') + cnt('new')) + ')'], ['ok', '확인됨 (' + cnt('ok') + ')'], ['all', '전체 (' + all.length + ')']].map(([v, t]) => '<option value="' + v + '"' + (OL.filter === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>' +
+        '<input type="search" data-ol="q" placeholder="상품·옵션 검색" value="' + escapeHtml(OL.q) + '" style="min-width:180px;">' +
+        (ed && cnt('auto') ? '<button type="button" class="btn-ghost small-btn" data-ol-okall>자동 추정 ' + cnt('auto') + '개 모두 확인</button>' : '') +
+        '<span class="sub" style="margin:0 0 0 auto;">' + (ed ? '' : '👁 보기만 (발주 입력 권한 \'전체\'가 있으면 고칠 수 있음)') + '</span>' +
+      '</div>' +
+      (!all.length ? '<div class="sub" style="margin:8px 0;">' + (OL.co ? escapeHtml(OL.co) + ' 주문 파일을 한 번 올리면 상품·옵션이 여기에 자동으로 등록됩니다.' : '3PL로 등록된 마켓이 없습니다.') + '</div>' :
+      '<div class="tbl-scroll"><table class="erp-tbl"><thead><tr><th>상품</th><th>옵션</th><th>우리 품목 구성 (1세트)</th><th>상태</th><th>최근 주문</th><th></th></tr></thead><tbody>' +
+      rows.map(e => {
+        const st = OL_ST[e.status] || OL_ST.new, editing = OL.edit === e.key;
+        const head = '<td style="max-width:260px;">' + escapeHtml(e.productName || '') + (e.productNo ? '<div class="sub" style="margin:0;font-size:11px;">상품번호 ' + escapeHtml(e.productNo) + '</div>' : '') + '</td><td style="max-width:260px;">' + escapeHtml(e.option || '(옵션 없음)') + '</td>';
+        if(editing){
+          const comp = (e.comp && e.comp.length ? e.comp : [{ itemId: '', packs: 1 }]);
+          return '<tr data-ol-key="' + escapeHtml(e.key) + '">' + head + '<td colspan="3"><div data-ol-comp>' + comp.map(c => '<div class="row" style="margin:2px 0;gap:6px;align-items:center;"><select data-ol-item><option value="">품목 선택</option>' + opts.replace('value="' + escapeHtml(c.itemId) + '"', 'value="' + escapeHtml(c.itemId) + '" selected') + '</select><input type="text" inputmode="decimal" data-ol-packs value="' + (Number(c.packs) || '') + '" style="width:60px;">팩 <button type="button" class="btn-ghost small-btn" data-ol-rm>빼기</button></div>').join('') + '</div><button type="button" class="btn-ghost small-btn" data-ol-add>+ 품목</button></td><td style="white-space:nowrap;"><button type="button" class="btn-primary small-btn" data-ol-save>저장(확인)</button> <button type="button" class="btn-ghost small-btn" data-ol-cancel>취소</button></td></tr>';
+        }
+        return '<tr data-ol-key="' + escapeHtml(e.key) + '">' + head + '<td>' + (olCompText(e.comp) ? escapeHtml(olCompText(e.comp)) : '<span class="sub" style="margin:0;">—</span>') + '</td>' +
+          '<td><span style="font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:9px;color:' + st[1] + ';background:' + st[2] + ';white-space:nowrap;">' + st[0] + '</span></td>' +
+          '<td style="white-space:nowrap;">' + escapeHtml(e.last ? shortDate(e.last) : '') + (e.n ? '<div class="sub" style="margin:0;font-size:11px;">' + e.n + '건</div>' : '') + '</td>' +
+          '<td style="white-space:nowrap;">' + (ed ? (e.status === 'auto' ? '<button type="button" class="btn-primary small-btn" data-ol-ok>확인</button> ' : '') + '<button type="button" class="btn-ghost small-btn" data-ol-edit>고치기</button> <button type="button" class="btn-ghost small-btn" data-ol-del title="목록에서 지우기 (다음에 주문이 오면 다시 등록됨)">✕</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' + (!rows.length ? '<div class="sub" style="margin:8px 0;">조건에 맞는 옵션이 없습니다.</div>' : ''));
+    const $o = sel => host.querySelector(sel);
+    $o('[data-ol="co"]') && $o('[data-ol="co"]').addEventListener('change', e => { OL.co = e.target.value; OL.edit = ''; try{ localStorage.setItem('online-co', OL.co); }catch(er){} window.onlineRender(); });
+    $o('[data-ol="filter"]') && $o('[data-ol="filter"]').addEventListener('change', e => { OL.filter = e.target.value; window.onlineRender(); });
+    $o('[data-ol="q"]') && $o('[data-ol="q"]').addEventListener('change', e => { OL.q = e.target.value; window.onlineRender(); });
+    const save = async (fn, msg) => { try{ await onlineSave(cur => { const m = cur.map[OL.co] || (cur.map[OL.co] = {}); fn(m); }); OL.edit = ''; if(msg) toast(msg); }catch(er){ toast(er.message || '저장하지 못했습니다'); } window.onlineRender(); };
+    const who = () => (window.currentUser && window.currentUser.display_name) || getStaffName() || '';
+    $o('[data-ol-okall]') && $o('[data-ol-okall]').addEventListener('click', () => save(m => Object.values(m).forEach(e => { if(e.status === 'auto' && (e.comp || []).length){ e.status = 'ok'; e.by = who(); e.at = new Date().toISOString(); } }), '자동 추정한 구성을 모두 확인했습니다'));
+    host.querySelectorAll('tr[data-ol-key]').forEach(tr => {
+      const key = tr.dataset.olKey, b = q => tr.querySelector(q);
+      b('[data-ol-ok]') && b('[data-ol-ok]').addEventListener('click', () => save(m => { if(m[key]){ m[key].status = 'ok'; m[key].by = who(); m[key].at = new Date().toISOString(); } }, '확인했습니다 — 다음 주문부터 이 구성으로 들어갑니다'));
+      b('[data-ol-edit]') && b('[data-ol-edit]').addEventListener('click', () => { OL.edit = key; window.onlineRender(); });
+      b('[data-ol-cancel]') && b('[data-ol-cancel]').addEventListener('click', () => { OL.edit = ''; window.onlineRender(); });
+      b('[data-ol-del]') && b('[data-ol-del]').addEventListener('click', () => { if(confirm('이 옵션을 목록에서 지울까요?\n(다음에 이 옵션 주문이 오면 다시 등록됩니다)')) save(m => { delete m[key]; }, '지웠습니다'); });
+      b('[data-ol-add]') && b('[data-ol-add]').addEventListener('click', () => { const box = b('[data-ol-comp]'), first = box.firstElementChild; if(!first) return; const c = first.cloneNode(true); c.querySelector('select').value = ''; c.querySelector('input').value = '1'; c.querySelector('[data-ol-rm]').addEventListener('click', () => c.remove()); box.appendChild(c); });
+      tr.querySelectorAll('[data-ol-rm]').forEach(x => x.addEventListener('click', () => { if(tr.querySelectorAll('[data-ol-comp] > div').length > 1) x.parentNode.remove(); }));
+      b('[data-ol-save]') && b('[data-ol-save]').addEventListener('click', () => {
+        const comp = [], bad = [];
+        tr.querySelectorAll('[data-ol-comp] > div').forEach(r => { const id = r.querySelector('select').value, p = parseFloat(String(r.querySelector('input').value).replace(/,/g, '')); if(!id && !(p > 0)) return; if(!id || !(p > 0)) bad.push(1); else comp.push({ itemId: id, packs: Math.round(p * 100) / 100 }); });
+        if(bad.length || !comp.length){ toast('품목과 팩 수(0보다 큰 숫자)를 모두 넣어 주세요'); return; }
+        const merged = {}; comp.forEach(c => { merged[c.itemId] = Math.round(((merged[c.itemId] || 0) + c.packs) * 100) / 100; });
+        save(m => { if(m[key]){ m[key].comp = Object.entries(merged).map(([itemId, packs]) => ({ itemId, packs })); m[key].status = 'ok'; m[key].by = who(); m[key].at = new Date().toISOString(); } }, '저장했습니다 — 다음 주문부터 이 구성으로 들어갑니다');
+      });
+    });
+  };
   // 3PL 주문 파일 한 행 → 품목 줄들 [{ itemText, itemId, qty }].
   // 옵션 관리 코드가 있으면 풀어서, 없으면 품목 열·수량 열 그대로 한 줄.
   function expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw){
@@ -8224,7 +8338,8 @@ function mnShow(id, keepScroll) {
     qty: ['주문건수','수량'],
     note: ['주문요청사항','배송시요청사항','배송메세지'],
     optionCode: ['옵션관리코드'],
-    optionInfo: ['옵션정보', '옵션명', '선택옵션', '옵션내용', '옵션']   // 매핑 화면에는 없음 — 불러올 때 자동으로
+    optionInfo: ['옵션정보', '옵션명', '선택옵션', '옵션내용', '옵션'],   // 매핑 화면에는 없음 — 불러올 때 자동으로
+    productNo: ['상품번호', '상품코드', '등록상품ID', '노출상품ID', '상품ID', '판매자상품코드', '상품관리코드']   // 기준정보 › 온라인 매칭표 키 (자동)
   };
   function headerColumnFor(key, headerRow){
     const hints = HEADER_HINTS[key];
@@ -14494,6 +14609,8 @@ function mnShow(id, keepScroll) {
     const newRows = [];
     const existingLines = orderDedupe ? existingOrderLineCounts(companyName) : null;
     // 온라인몰 옵션정보 열 ('투맛토 2팩 구성:스테비아 1팩+망고향 1팩') — 옵션 관리 코드가 비어 있는 행에 씀, 수량 열은 주문 수(세트 수)
+    const prodNoIdx = (() => { const i = headerColumnFor('productNo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.item && i !== idx.orderNo ? i : -1; })();
+    const onlineSeen = new Map();   // 이번 파일에서 본 옵션 → 기준정보 › 온라인에 기록
     const optInfoIdx = (() => { const i = headerColumnFor('optionInfo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.optionCode && i !== idx.item ? i : -1; })();
     let dupSkipped = 0;
     for(let r = startRow - 1; r < uploadedSheetData.length; r++){
@@ -14507,6 +14624,19 @@ function mnShow(id, keepScroll) {
       { const oi = !optRaw && optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '';
         if(oi){ const L = expandOptionInfo(oi, itemTextRaw, qtyRaw); if(L && L.length && L.some(l => l.itemId)) orderLines = L; } }   // 옵션정보로 품목을 찾았을 때만 (못 찾으면 예전처럼 상품명으로)
       if(!orderLines) orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw);
+      // 기준정보 › 온라인: 확인된 옵션이면 그 구성으로 (옵션 글자 읽은 결과 대신)
+      { const optText = optRaw || (optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '');
+        if(optText || prodNoIdx >= 0){
+          const prodNo = prodNoIdx >= 0 ? cleanCell(row[prodNoIdx]) : '', okey = onlineKeyOf(prodNo, itemTextRaw, optText), oe = onlineEntry(companyName, okey);
+          const setQ = parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1;
+          if(oe && oe.status === 'ok' && (oe.comp || []).some(c => c.itemId && Number(c.packs) > 0)){
+            orderLines = oe.comp.filter(c => c.itemId && Number(c.packs) > 0).map(c => ({ itemText: itemNameById(c.itemId) || itemTextRaw, itemId: c.itemId, qty: Math.round(Number(c.packs) * setQ * 100) / 100 }));
+          }
+          const sx = onlineSeen.get(okey) || { productNo: prodNo, productName: itemTextRaw, option: optText, n: 0, comp: null };
+          sx.n++;
+          if(!sx.comp && orderLines.length && orderLines.every(l => l.itemId)){ const cm = {}; orderLines.forEach(l => { cm[l.itemId] = Math.round(((cm[l.itemId] || 0) + l.qty / setQ) * 100) / 100; }); sx.comp = Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })); }
+          onlineSeen.set(okey, sx);
+        } }
       if(orderLines.length === 0) continue;
 
       const orderNo = idx.orderNo !== undefined && idx.orderNo >= 0 ? cleanCell(row[idx.orderNo]) : '';
@@ -14547,6 +14677,8 @@ function mnShow(id, keepScroll) {
       });
     }
 
+    // 기준정보 › 온라인: 이번 파일에서 본 옵션 기록 (처음 보는 옵션은 등록 → 구성 확인 안내)
+    if(onlineSeen.size) onlineRegister(companyName, onlineSeen).then(n => { if(n) setTimeout(() => toast(`처음 보는 옵션 ${n}개를 🗂 기준정보 › 온라인에 등록했습니다 — 구성이 맞는지 확인해 주세요`), 2600); try{ if(window.onlineRender) window.onlineRender(); }catch(e){} }).catch(e => console.warn('온라인 매칭표 기록 실패', e));
     if(newRows.length === 0 && dupSkipped > 0 && ofAttach(companyName, idx, startRow)) return;
     if(newRows.length === 0){
       if(dupSkipped > 0){
