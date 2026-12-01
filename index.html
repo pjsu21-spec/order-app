@@ -1589,6 +1589,11 @@
       <span style="font-size:12px;color:var(--muted);">개월 (이보다 오래된 날짜 데이터는 자동 정리됩니다)</span>
       <button class="btn-ghost small-btn" id="cleanup-now-btn">지금 정리하기</button>
     </div>
+    <div class="row" style="margin-top:8px; align-items:center;">
+      <label style="font-size:12px;color:var(--muted);">암호 걸린 주문 파일 암호 :</label>
+      <input type="text" id="order-file-pw" style="width:80px;" value="1111" autocomplete="off">
+      <span style="font-size:12px;color:var(--muted);">(네이버 스마트스토어 등에서 이 암호로 내려받으면 올릴 때 자동으로 풉니다)</span>
+    </div>
   </div>
 
   <div class="card" id="master-moved-note">
@@ -7290,6 +7295,7 @@ function mnShow(id, keepScroll) {
     }catch(e){ companyCategories = [...DEFAULT_CATEGORIES]; }
 
     try{
+      try{ const pw = await window.storage.get('order-file-password', true); if(pw && pw.value){ orderFilePw = JSON.parse(pw.value) || ORDER_FILE_PW_DEFAULT; const el = document.getElementById('order-file-pw'); if(el) el.value = orderFilePw; } }catch(e){}
       const rt = await window.storage.get('retention-months', true);
       document.getElementById('retention-months').value = rt ? (JSON.parse(rt.value) || 3) : 3;
     }catch(e){ document.getElementById('retention-months').value = 3; }
@@ -12612,18 +12618,83 @@ function mnShow(id, keepScroll) {
   }
 
   // ---------- generic file readers ----------
+
+  // ── 암호 걸린 엑셀(네이버 스마트스토어 등 '암호로 보호' = Office Agile 암호화) 풀기 ──
+  //  주문 파일 암호 규칙: 기본 1111 (kv 'order-file-password' 로 바꿀 수 있음). 그 암호로 안 풀리면 한 번 물어봄.
+  //  푼 내용은 이 화면 안에서만 씀 (파일·암호를 서버에 저장하지 않음)
+  const ORDER_FILE_PW_DEFAULT = '1111';
+  let orderFilePw = ORDER_FILE_PW_DEFAULT;
+  function isEncryptedOffice(u8){
+    if(!u8 || u8.length < 8 || u8[0] !== 0xD0 || u8[1] !== 0xCF || u8[2] !== 0x11 || u8[3] !== 0xE0) return false;
+    try{ const c = XLSX.CFB.read(u8, { type: 'array' }); return !!(XLSX.CFB.find(c, 'EncryptionInfo') && XLSX.CFB.find(c, 'EncryptedPackage')); }catch(e){ return false; }
+  }
+  async function officeDecrypt(u8, password){
+    const C = XLSX.CFB.read(u8, { type: 'array' });
+    const info = new Uint8Array(XLSX.CFB.find(C, 'EncryptionInfo').content), pkg = new Uint8Array(XLSX.CFB.find(C, 'EncryptedPackage').content);
+    if(!(info[0] === 4 && info[2] === 4)) throw new Error('unsupported');   // Agile 방식만
+    const xml = new TextDecoder('utf-8').decode(info.slice(8));
+    const attr = (tag, name) => { const m = new RegExp('<' + tag + '\\b[^>]*\\s' + name + '="([^"]*)"').exec(xml); return m ? m[1] : ''; };
+    const b64 = v => Uint8Array.from(atob(v), ch => ch.charCodeAt(0));
+    const hashName = h => ({ SHA512: 'SHA-512', SHA384: 'SHA-384', SHA256: 'SHA-256', SHA1: 'SHA-1' })[String(h).toUpperCase().replace('-', '')] || 'SHA-512';
+    const cat = (...a) => { const n = a.reduce((x, y) => x + y.length, 0), o = new Uint8Array(n); let p = 0; a.forEach(y => { o.set(y, p); p += y.length; }); return o; };
+    const u32 = i => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, i, true); return b; };
+    const subtle = crypto.subtle;
+    const H = async (alg, d) => new Uint8Array(await subtle.digest(alg, d));
+    const fit = (h, n, pad) => { if(h.length >= n) return h.slice(0, n); const o = new Uint8Array(n).fill(pad); o.set(h); return o; };
+    // AES-CBC (덧붙임 없음): 마지막 블록 뒤에 '덧붙임 블록'을 만들어 붙여 WebCrypto 로 풂
+    const aesDec = async (keyBytes, iv, data) => {
+      const key = await subtle.importKey('raw', keyBytes, 'AES-CBC', false, ['encrypt', 'decrypt']);
+      const last = data.slice(data.length - 16);
+      const padBlk = new Uint8Array(await subtle.encrypt({ name: 'AES-CBC', iv: last }, key, new Uint8Array(16).fill(16))).slice(0, 16);
+      return new Uint8Array(await subtle.decrypt({ name: 'AES-CBC', iv }, key, cat(data, padBlk)));
+    };
+    const kdAlg = hashName(attr('keyData', 'hashAlgorithm')), kdSalt = b64(attr('keyData', 'saltValue')), kdKeyBytes = (+attr('keyData', 'keyBits') || 256) / 8, kdBlock = +attr('keyData', 'blockSize') || 16;
+    const ekAlg = hashName(attr('p:encryptedKey', 'hashAlgorithm')), ekSalt = b64(attr('p:encryptedKey', 'saltValue')), spin = +attr('p:encryptedKey', 'spinCount') || 100000, ekKeyBytes = (+attr('p:encryptedKey', 'keyBits') || 256) / 8;
+    const pw = new Uint8Array(String(password).length * 2); for(let i = 0; i < String(password).length; i++){ const c = String(password).charCodeAt(i); pw[i * 2] = c & 255; pw[i * 2 + 1] = c >> 8; }
+    let h = await H(ekAlg, cat(ekSalt, pw));
+    for(let i = 0; i < spin; i++) h = await H(ekAlg, cat(u32(i), h));
+    const keyFor = async blk => fit(await H(ekAlg, cat(h, Uint8Array.from(blk))), ekKeyBytes, 0x36);
+    const vIn = await aesDec(await keyFor([0xfe, 0xa7, 0xd2, 0x76, 0x3b, 0x4b, 0x9e, 0x79]), ekSalt, b64(attr('p:encryptedKey', 'encryptedVerifierHashInput')));
+    const vVal = await aesDec(await keyFor([0xd7, 0xaa, 0x0f, 0x6d, 0x30, 0x61, 0x34, 0x4e]), ekSalt, b64(attr('p:encryptedKey', 'encryptedVerifierHashValue')));
+    const vh = await H(ekAlg, vIn.slice(0, ekSalt.length));
+    if(!vh.every((x, i) => x === vVal[i])) throw new Error('bad-password');
+    const secret = (await aesDec(await keyFor([0x14, 0x6e, 0x0b, 0xe7, 0xab, 0xac, 0xd0, 0xd6]), ekSalt, b64(attr('p:encryptedKey', 'encryptedKeyValue')))).slice(0, kdKeyBytes);
+    const size = new DataView(pkg.buffer, pkg.byteOffset, 8).getUint32(0, true), body = pkg.slice(8), out = new Uint8Array(Math.ceil(body.length / 16) * 16);
+    for(let i = 0, off = 0; off < body.length; i++, off += 4096){
+      const seg = body.slice(off, Math.min(off + 4096, body.length));
+      const iv = fit(await H(kdAlg, cat(kdSalt, u32(i))), kdBlock, 0x36);
+      out.set(await aesDec(secret, iv, seg), off);
+    }
+    return out.slice(0, size);
+  }
+  // 엑셀 읽기: 암호가 걸려 있으면 규칙 암호(1111) → 안 되면 한 번 물어봄. 실패하면 오류
+  async function xlsxReadAny(u8, opts){
+    if(isEncryptedOffice(u8)){
+      const tries = [orderFilePw, ORDER_FILE_PW_DEFAULT].filter((v, i, a) => v && a.indexOf(v) === i);
+      let plain = null;
+      for(const p of tries){ try{ plain = await officeDecrypt(u8, p); break; }catch(e){ if(e.message !== 'bad-password') throw e; } }
+      if(!plain){
+        const p = window.prompt('암호가 걸린 엑셀입니다. 정해 둔 암호(' + orderFilePw + ')로 열리지 않았습니다.\n이 파일의 암호를 입력해주세요');
+        if(!p) throw new Error('암호가 걸린 파일이라 열지 못했습니다');
+        try{ plain = await officeDecrypt(u8, p); }catch(e){ throw new Error(e.message === 'bad-password' ? '암호가 맞지 않습니다' : '암호를 풀지 못했습니다'); }
+      }
+      u8 = plain;
+    }
+    return XLSX.read(u8, Object.assign({ type: 'array' }, opts || {}));
+  }
   function readSheetFile(file, onData){
     const reader = new FileReader();
-    reader.onload = (evt)=>{
+    reader.onload = async (evt)=>{
       try{
         const data = new Uint8Array(evt.target.result);
-        const wb = XLSX.read(data, { type: 'array' });
+        if(isEncryptedOffice(data)) toast('암호 걸린 엑셀을 푸는 중입니다…');
+        const wb = await xlsxReadAny(data);
         const sheet = wb.Sheets[wb.SheetNames[0]];
         const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
         onData(aoa);
       }catch(err){
         console.error(err);
-        toast('파일을 읽지 못했습니다. xlsx/xls/csv 형식인지 확인해주세요');
+        toast(err && /암호/.test(err.message || '') ? err.message : '파일을 읽지 못했습니다. xlsx/xls/csv 형식인지 확인해주세요');
       }
     };
     reader.readAsArrayBuffer(file);
@@ -12738,7 +12809,7 @@ function mnShow(id, keepScroll) {
   const IB_ACCEPT = /\.(xlsx|xls|csv)$/i;
   const ibIsImg = x => !!x && (/^image\//.test((x.file && x.file.type) || '') || /\.(png|jpe?g|webp|gif|bmp|heic)$/i.test(x.name || ''));   // 카톡에서 공유한 발주표 이미지
   const ibTrackCache = new Map();   // 파일 키 → true/false
-  function ibAoa(file){ return new Promise(ok => { const rd = new FileReader(); rd.onload = e => { try{ const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' }); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' })); }catch(er){ ok(null); } }; rd.onerror = () => ok(null); rd.readAsArrayBuffer(file); }); }
+  function ibAoa(file){ return new Promise(ok => { const rd = new FileReader(); rd.onload = async e => { try{ const wb = await xlsxReadAny(new Uint8Array(e.target.result)); ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' })); }catch(er){ ok(null); } }; rd.onerror = () => ok(null); rd.readAsArrayBuffer(file); }); }
   // 송장 파일인지: 'saved'(저장된 송장 열 설정과 같은 머리글) | 'jm'(제이엠 송장 양식) | '' (아님). 어느 쪽이든 운송장번호가 채워진 줄이 있어야 함
   //  우리가 보내는 발주서는 운송장번호가 비어 있고, 쇼핑몰 주문 파일의 '송장번호' 칸만으로는 송장으로 보지 않음(고객주문번호까지 있어야 제이엠 양식)
   function trackingKindOfAoa(aoa){
@@ -13286,6 +13357,10 @@ function mnShow(id, keepScroll) {
   });
 
   document.getElementById('retention-months').addEventListener('change', saveRetentionMonths);
+  document.getElementById('order-file-pw').addEventListener('change', async e => {
+    const v = String(e.target.value || '').trim() || ORDER_FILE_PW_DEFAULT; e.target.value = v; orderFilePw = v;
+    try{ await window.storage.set('order-file-password', JSON.stringify(v), true); toast('주문 파일 암호를 저장했습니다'); }catch(err){ toast('저장하지 못했습니다'); }
+  });
 
   document.getElementById('cleanup-now-btn').addEventListener('click', ()=>{
     cleanupOldData(false);
