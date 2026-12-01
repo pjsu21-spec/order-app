@@ -8737,9 +8737,25 @@ function mnShow(id, keepScroll) {
   const PP_PRICE_CLASS = 'off-c-d';
   const priceClassOf = c => (c && (c.classId || (c.category === '개인구매' ? PP_PRICE_CLASS : ''))) || '';
   function classPriceOf(company, itemId){ const k = priceClassOf(company), m = k ? classPrices[k] : null; return m ? cpNum(m[itemId]) : null; }
-  function priceOfCompany(company, itemId){ if(!company) return null; const own = cpNum((company.priceMap || {})[itemId]); return own != null ? own : classPriceOf(company, itemId); }
+  // 온라인(직접입점) 업체 단가: 🗂 기준정보 › 온라인의 옵션 코드(확인됨) 중 그 품목만 든 코드의 판매가 → 팩당 → 이카운트 단위(박스입수가 있으면 박스)
+  //  1팩 코드가 있으면 그 값, 없으면 팩 수가 가장 작은 코드. (주문 줄에 마켓 판매가가 있으면 이카운트는 그 값을 먼저 씀)
+  function onlineDirectPriceMap(){
+    const best = {};
+    Object.values((typeof onlineCodes !== 'undefined' && onlineCodes.codes) || {}).forEach(e => {
+      const cs = (e.comp || []).filter(c => c.itemId && Number(c.packs) > 0);
+      if(e.status !== 'ok' || cs.length !== 1 || !(Number(e.price) > 0)) return;
+      const id = cs[0].itemId, packs = Number(cs[0].packs);
+      if(!best[id] || packs < best[id].packs) best[id] = { packs, per: Number(e.price) / packs };
+    });
+    const out = {};
+    Object.entries(best).forEach(([id, b]) => { const d = dict.find(x => x.id === id), n = d ? Number(d.boxUnitCount) || 0 : 0; out[id] = Math.round((n > 0 ? b.per * n : b.per) * 100) / 100; });
+    return out;
+  }
+  const isDirectCo = c => !!(c && c.name && typeof isOnlineDirect === 'function' && isOnlineDirect(c.name));
+  function priceOfCompany(company, itemId){ if(!company) return null; if(isDirectCo(company)){ const v = onlineDirectPriceMap()[itemId]; return v != null ? v : null; } const own = cpNum((company.priceMap || {})[itemId]); return own != null ? own : classPriceOf(company, itemId); }
   function effectivePriceMap(company){
     if(!company) return {};
+    if(isDirectCo(company)) return onlineDirectPriceMap();   // 온라인(직접입점): 기준정보 › 온라인 기준
     const out = {};
     Object.entries((priceClassOf(company) && classPrices[priceClassOf(company)]) || {}).forEach(([k, v]) => { if(cpNum(v) != null) out[k] = cpNum(v); });
     Object.entries(company.priceMap || {}).forEach(([k, v]) => { if(cpNum(v) != null) out[k] = cpNum(v); });
@@ -10937,9 +10953,16 @@ function mnShow(id, keepScroll) {
       ]);
     };
     const setP = (leafId, itemId, v) => { const m = classPrices[leafId] = classPrices[leafId] || {}; if(v == null) delete m[itemId]; else m[itemId] = v; if(!Object.keys(m).length) delete classPrices[leafId]; };
+    const nCols = Object.values(groups).reduce((a, its) => a + its.length + 1, 0) + ungrouped.length;
     leaves.forEach(l => {
       const tr = document.createElement('tr'); tr.dataset.leaf = l.id;
       tr.innerHTML = `<td class="cp-leaf" title="${escapeHtml(l.label)}">${escapeHtml(l.label)}</td><td class="cp-n">${cnt(l.id) || ''}</td>`;
+      if(l.path.some(p => /직접\s*입점/.test(String(p)))){   // 온라인(직접입점): 단가는 기준정보 › 온라인
+        const td = document.createElement('td'); td.colSpan = nCols; td.style.cssText = 'text-align:left;font-size:12.5px;color:var(--muted);background:var(--hover);';
+        td.innerHTML = '단가는 <b>🗂 기준정보 › 온라인</b>의 옵션 코드(판매가)를 씁니다 — 여기 단가는 쓰지 않습니다. <button type="button" class="btn-ghost small-btn" data-go-online>온라인으로 이동</button>';
+        td.querySelector('[data-go-online]').addEventListener('click', () => { const f = document.getElementById('online-fold'); if(f) f.open = true; });
+        tr.appendChild(td); tb.appendChild(tr); return;
+      }
       const m = classPrices[l.id] || {};
       const itemTd = d => { const td = document.createElement('td'); const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.placeholder = '단가'; inp.className = 'cp-in'; inp.dataset.item = d.id; inp.value = cpNum(m[d.id]) != null ? m[d.id] : '';
         inp.addEventListener('change', () => { const v = parseFloat(inp.value), nv = isNaN(v) || inp.value.trim() === '' ? null : v; setP(l.id, d.id, nv); commit(l.id, [d.id], nv); }); td.appendChild(inp); return td; };
@@ -11265,6 +11288,12 @@ function mnShow(id, keepScroll) {
       codeTd.className = 'price-code'; codeTd.textContent = company.code || '';
       codeTd.style.cssText = 'font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;';
       tr.appendChild(codeTd);
+      if(isDirectCo(company)){   // 온라인(직접입점): 단가는 기준정보 › 온라인
+        const td = document.createElement('td'); td.colSpan = 999; td.style.cssText = 'text-align:left;font-size:12.5px;color:var(--muted);background:var(--hover);';
+        td.innerHTML = '온라인(직접입점) — 단가는 <b>🗂 기준정보 › 온라인</b>의 옵션 코드(판매가)를 씁니다. <button type="button" class="btn-ghost small-btn" data-go-online>온라인으로 이동</button>';
+        td.querySelector('[data-go-online]').addEventListener('click', () => { const f = document.getElementById('online-fold'); if(f) f.open = true; });
+        tr.appendChild(td); tbody.appendChild(tr); return;
+      }
 
       // 그룹별 처리
       if(hasGroups){
