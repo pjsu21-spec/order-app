@@ -14960,7 +14960,7 @@ function mnShow(id, keepScroll) {
           if(setPrice > 0 && orderLines.length && orderLines.every(l => l.itemId)){
             const cm = {}; orderLines.forEach(l => { cm[l.itemId] = (cm[l.itemId] || 0) + l.qty / setQ; });
             const sp = onlineSplit(companyName, Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })), setPrice, oe && oe.status === 'ok' ? oe.weights : null);
-            if(sp) orderLines = orderLines.map(l => Object.assign({}, l, { unitPrice: sp[l.itemId] }));
+            if(sp) orderLines = orderLines.map(l => Object.assign({}, l, { unitPrice: sp[l.itemId], setPrice, setQ }));
           }
         } }
       if(orderLines.length === 0) continue;
@@ -14992,7 +14992,7 @@ function mnShow(id, keepScroll) {
             itemNameRaw: line.itemText,
             itemId: line.itemId,
             qty: boxQty,
-            ...(line.unitPrice > 0 ? { unitPrice: line.unitPrice } : {}),   // 온라인(직접입점): 마켓 판매가를 나눈 팩당 단가 → 이카운트 매출
+            ...(line.unitPrice > 0 ? { unitPrice: line.unitPrice, setPrice: line.setPrice, setQ: line.setQ } : {}),   // 온라인(직접입점): 마켓 판매가를 나눈 팩당 단가 → 이카운트 매출
             note,
             trackingNo: '',
             enteredBy: getStaffName(),
@@ -15575,7 +15575,7 @@ function mnShow(id, keepScroll) {
       const cm = {}; rows.forEach(r => { cm[r.itemId] = (cm[r.itemId] || 0) + (Number(r.qty) || 0); });
       const sp = onlineSplit(company, Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })), setPrice * setQ, null);
       if(!sp){ noPrice += rows.length; continue; }
-      rows.forEach(r => { if((force || !(Number(r.unitPrice) > 0)) && sp[r.itemId] > 0){ if(r.unitPrice !== sp[r.itemId]){ r.unitPrice = sp[r.itemId]; done++; } } });
+      rows.forEach(r => { if((force || !(Number(r.unitPrice) > 0)) && sp[r.itemId] > 0){ const ch = r.unitPrice !== sp[r.itemId] || r.setPrice !== setPrice || r.setQ !== setQ; r.unitPrice = sp[r.itemId]; r.setPrice = setPrice; r.setQ = setQ; if(ch) done++; } });
     }
     if(done) saveLineItems();
     toast(force && !done && !noFile && !noPrice ? '바뀐 판매가가 없습니다 (이미 지금 기준과 같음)' : done ? '판매가를 ' + done + '줄에 ' + (force ? '새로 계산했습니다' : '붙였습니다') + (noFile ? ' · 원본 엑셀이 없어 ' + noFile + '줄은 그대로' : '') + (noPrice ? ' · 원본에 판매가 칸이 없어 ' + noPrice + '줄은 그대로' : '') : '붙일 수 있는 판매가가 없습니다' + (noFile ? ' (원본 엑셀 없음 ' + noFile + '줄)' : '') + (noPrice ? ' (판매가 칸 없음 ' + noPrice + '줄)' : ''));
@@ -15782,28 +15782,50 @@ function mnShow(id, keepScroll) {
       // 온라인(직접입점, 무료배송): 품목마다 한 줄 — 금액 = 마켓 판매가(주문 줄에 저장한 팩당 단가 × 수량) 합에서 택배비(서비스 품목 단가 × 건수)를 품목 금액 비율로 뺀 값
       //  택배비 줄은 아래에서 지금처럼 서비스 품목 단가로. 예) 자몽2·망고2·스테비아1 × 3명 → 자몽 6 · 망고 6 · 스테비아 3 · 택배(소) 3
       //  판매가가 없는 수량(직접 수정한 수량 등)은 아래 단가표 줄로
-      const mk = {};   // 품목id → { packs, amt }
+      //  옵션(1세트 판매가)별로 줄을 나눔 — 단가 = (1세트 판매가 − 그 상자 택배비) ÷ 세트 팩 수 → 박스 단위, 적요 = 1세트 판매가
+      //  예) 9,900원 1팩 옵션: (9,900 − 극소 3,400) = 6,500/팩 → 4팩 박스 26,000 · 15,900원 2팩: 6,250/팩 → 25,000 · 23,900원 4팩: 20,500
+      //  택배비는 송장(상자)마다 서비스 품목 단가를 그 상자에 든 주문 금액 비율로 나눠 뺌 (송장 없는 주문은 안 뺌)
+      const mk = {};   // 품목id → [{ setPrice, per(팩당 순단가), packs, amt }]
       if(isOnlineDirect(companyName)){
-        lineItems.filter(r => r.company === companyName && r.itemId && Number(r.unitPrice) > 0 && !r.sampleKey).forEach(r => {
-          const g = mk[r.itemId] || (mk[r.itemId] = { packs: 0, amt: 0 }); g.packs += Number(r.qty) || 0; g.amt += Number(r.unitPrice) * (Number(r.qty) || 0);
+        const L = lineItems.filter(r => r.company === companyName && r.itemId && Number(r.unitPrice) > 0 && !r.sampleKey);
+        const ordKey = r => r.sourceBatchId != null && r.sourceRowIndex != null ? 'b|' + r.sourceBatchId + '|' + r.sourceRowIndex : r.orderNo ? 'o|' + r.orderNo : 'i|' + (r.internalOrderNo || r.id);
+        const amtOf = r => Number(r.unitPrice) * (Number(r.qty) || 0);
+        const ordAmt = new Map(), ordFee = new Map(), byT = new Map();
+        L.forEach(r => { const k = ordKey(r); ordAmt.set(k, (ordAmt.get(k) || 0) + amtOf(r)); const t = String(r.trackingNo || '').trim(); if(t){ (byT.get(t) || byT.set(t, []).get(t)).push(r); } });
+        const tMap = trackingSet[companyName] || new Map();
+        byT.forEach((rs, t) => {
+          const tk = tMap.get(t), fi = tk ? feeItemsBySize[tk.size] : null, fee = fi && fi.name && fi.price !== '' ? Number(fi.price) : 0; if(!(fee > 0)) return;
+          const tot = rs.reduce((a, r) => a + amtOf(r), 0); if(!(tot > 0)) return;
+          rs.forEach(r => { const k = ordKey(r); ordFee.set(k, (ordFee.get(k) || 0) + fee * amtOf(r) / tot); });
         });
-        Object.entries(mk).forEach(([id, g]) => { const cap = Number(orders[companyName][id]) || 0; if(g.packs > cap){ g.amt = cap > 0 ? g.amt * cap / g.packs : 0; g.packs = cap; } });   // 집계에서 줄인 수량만큼
-        const ids = Object.keys(mk).filter(id => mk[id].packs > 0), A = ids.reduce((a, id) => a + mk[id].amt, 0);
-        const F = Object.entries(feeCountByCompany[companyName] || {}).reduce((a, [size, n]) => { const fi = feeItemsBySize[size]; return a + (fi && fi.name && fi.price !== '' ? Number(fi.price) * n : 0); }, 0);   // 택배비(서비스 품목 단가, 부가세 포함 금액)
-        const net = Math.max(0, Math.round(A - F));
-        if(A > 0){ const amts = ids.map(id => Math.round(net * mk[id].amt / A)); amts[0] += net - amts.reduce((a, b) => a + b, 0); ids.forEach((id, i) => { mk[id].net = amts[i]; }); }
-        if(F > A && A > 0) console.warn('택배비가 판매가보다 큼', companyName);
+        L.forEach(r => {
+          const k = ordKey(r), A = ordAmt.get(k) || 0, ratio = A > 0 ? Math.max(0, A - (ordFee.get(k) || 0)) / A : 1;
+          const setPrice = Number(r.setPrice) > 0 ? Number(r.setPrice) : Math.round(A / (Number(r.setQ) > 0 ? Number(r.setQ) : 1));
+          const per = Math.round(Number(r.unitPrice) * ratio * 100) / 100;
+          const arr = mk[r.itemId] || (mk[r.itemId] = []);
+          let g = arr.find(x => x.setPrice === setPrice && x.per === per); if(!g){ g = { setPrice, per, packs: 0, amt: 0 }; arr.push(g); }
+          g.packs += Number(r.qty) || 0; g.amt += Number(r.unitPrice) * ratio * (Number(r.qty) || 0);
+        });
+        Object.entries(mk).forEach(([id, arr]) => {   // 집계에서 줄인 수량만큼
+          const tp = arr.reduce((a, g) => a + g.packs, 0), cap = Number(orders[companyName][id]) || 0;
+          if(tp > cap){ const k = cap > 0 ? cap / tp : 0; arr.forEach(g => { g.packs = Math.round(g.packs * k * 100) / 100; g.amt *= k; }); }
+          arr.sort((a, b) => a.setPrice - b.setPrice || b.per - a.per);
+        });
+        // 원 단위 반올림 차이는 첫 줄에서 맞춤
+        const all = Object.values(mk).flat().filter(g => g.packs > 0), exact = all.reduce((a, g) => a + g.amt, 0);
+        all.forEach(g => { g.net = Math.round(g.amt); }); if(all.length) all[0].net += Math.round(exact) - all.reduce((a, g) => a + g.net, 0);
       }
+      const mkLines = [];   // 옵션별 줄은 판매가 순서로 모아서 (품목 순서는 기준정보 순)
       dict.forEach(item=>{
         let qtyPacks = Number(orders[companyName][item.id]) || 0;
         if(qtyPacks === 0) return;
-        { const g = mk[item.id];
-          if(g && g.packs > 0){
-            const packs = Math.min(g.packs, qtyPacks); qtyPacks = Math.round((qtyPacks - packs) * 100) / 100;
-            const bu = Number(item.boxUnitCount) || 0, q = bu > 0 ? parseFloat((packs / bu).toFixed(2)) : packs, amt = g.net != null ? g.net : Math.round(g.amt);
-            companyRows.push([dateLabel, companySeq, companyCode, nameCell, manager, warehouse, tradeType, '', '', '', department,
-              item.code || '', item.name, '', q, q > 0 ? Math.round(amt / q * 100) / 100 : '', '', amt, '', (bu > 0 ? packs + '팩 · ' : '') + '마켓 판매가(택배비 뺌)', '', '']);
-          } }
+        (mk[item.id] || []).forEach(g => {
+          if(!(g.packs > 0) || !(qtyPacks > 0)) return;
+          const packs = Math.min(g.packs, qtyPacks); qtyPacks = Math.round((qtyPacks - packs) * 100) / 100;
+          const bu = Number(item.boxUnitCount) || 0, q = bu > 0 ? parseFloat((packs / bu).toFixed(2)) : packs, amt = g.net != null ? g.net : Math.round(g.amt);
+          mkLines.push({ sp: g.setPrice, per: g.per, ord: dict.indexOf(item), row: [dateLabel, companySeq, companyCode, nameCell, manager, warehouse, tradeType, '', '', '', department,
+            item.code || '', item.name, '', q, q > 0 ? Math.round(amt / q * 100) / 100 : '', '', amt, '', String(Math.round(g.setPrice)), '', ''] });
+        });
         if(!(qtyPacks > 0)) return;
         const boxUnitCount = Number(item.boxUnitCount) || 0;
         const ecountQty = boxUnitCount > 0 ? parseFloat((qtyPacks / boxUnitCount).toFixed(2)) : qtyPacks;
@@ -15817,6 +15839,7 @@ function mnShow(id, keepScroll) {
         ]);
       });
 
+      if(mkLines.length){ mkLines.sort((a, b) => a.sp - b.sp || a.ord - b.ord || b.per - a.per); companyRows.unshift(...mkLines.map(x => x.row)); }
       // SP 거래처 샘플 동봉: 단가 0원 줄 (별도 정산 내역에 샘플 수량도 같이 보이도록)
       if(encToSales(companyName) && sampleAllowed(companyName)){
         const sm = sampleOfCo(dateKey, companyName);
