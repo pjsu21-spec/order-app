@@ -8682,8 +8682,9 @@ function mnShow(id, keepScroll) {
   }
   function extrasRemove(dateKey, company){
     const d = orderExtras[dateKey];
-    if(!d || !d[company]) return false;
-    delete d[company];
+    const pk = d && company ? Object.keys(d).filter(k => k.startsWith(company + '#')) : [];   // 추가 발주(출고 건)별 샘플
+    if(!d || (!d[company] && !pk.length)) return false;
+    delete d[company]; pk.forEach(k => delete d[k]);
     if(!Object.keys(d).length) delete orderExtras[dateKey];
     return true;
   }
@@ -8714,6 +8715,37 @@ function mnShow(id, keepScroll) {
     const e = extrasGet(dateKey, company), out = {};
     if(e && e.sample) Object.keys(e.sample).forEach(id => { const q = Number(e.sample[id]) || 0; if(q > 0) out[id] = q; });
     return out;
+  }
+  // 추가 발주(출고 건)별 샘플은 orderExtras[날짜]['업체명#추가발주id'].sample 에 따로 (그 출고 건 줄·비고·거래명세서에 붙음)
+  //  업체 전체 샘플 = 첫 발주 샘플 + 추가 발주별 샘플 (생산·재고·이카운트 자가사용 합계용)
+  function sampleOfCo(dateKey, company){
+    const out = sampleOf(dateKey, company);
+    ((splitByDate[dateKey] || {})[company] || []).forEach(p => { const s = sampleOf(dateKey, company + '#' + p.id); Object.keys(s).forEach(id => { out[id] = Math.round(((out[id] || 0) + s[id]) * 100) / 100; }); });
+    return out;
+  }
+  // orderExtras 키 → 업체명 (추가 발주 키 '업체#id' 는 업체명으로, 그 밖은 그대로)
+  function sampleCoOfKey(dateKey, key){ const sp = splitPartOfKey(dateKey, key); return sp ? sp.company : key; }
+  // 발주서 만들기용 추가 발주: 그 건 수량 + 그 건 샘플 (ordersPhys 와 함께 씀 — 합계에서 먼저 떼어 그 줄로)
+  function splitsPhys(dateKey){
+    const src = splitByDate[dateKey] || {}, ex = orderExtras[dateKey];
+    if(!ex) return src;
+    let out = null;
+    Object.keys(src).forEach(co => {
+      const ps = src[co] || [];
+      if(!ps.some(p => Object.keys(sampleOf(dateKey, co + '#' + p.id)).length)) return;
+      if(!out) out = Object.assign({}, src);
+      out[co] = ps.map(p => { const sm = sampleOf(dateKey, co + '#' + p.id); if(!Object.keys(sm).length) return p; const it = Object.assign({}, p.items || {}); Object.keys(sm).forEach(id => { it[id] = Math.round(((Number(it[id]) || 0) + sm[id]) * 100) / 100; }); return Object.assign({}, p, { items: it }); });
+    });
+    return out || src;
+  }
+  // 추가 발주를 첫 발주로 합칠 때: 그 건 샘플은 첫 발주 샘플로 옮김
+  function splitPartSampleMerge(dateKey, company, part){
+    const k = company + '#' + part.id, sm = sampleOf(dateKey, k);
+    if(!Object.keys(sm).length) return;
+    const ex = extrasEnsure(dateKey, company);
+    Object.keys(sm).forEach(id => { ex.sample[id] = Math.round(((Number(ex.sample[id]) || 0) + sm[id]) * 100) / 100; });
+    if(orderExtras[dateKey]) delete orderExtras[dateKey][k];
+    saveOrderExtras();
   }
   // 수량 표기: 박스입수가 있으면 박스, 없으면 팩
   function sampleQtyText(itemId, packs){
@@ -8785,9 +8817,9 @@ function mnShow(id, keepScroll) {
     const orders = ordersByDate[dateKey] || {}, ex = orderExtras[dateKey];
     if(!ex) return orders;
     let out = null;
-    Object.keys(ex).forEach(c => {
+    [...new Set(Object.keys(ex).map(k => sampleCoOfKey(dateKey, k)))].forEach(c => {
       if(c === '_meta' || !orders[c]) return;
-      const s = sampleOf(dateKey, c), ids = Object.keys(s);
+      const s = sampleOfCo(dateKey, c), ids = Object.keys(s);
       if(!ids.length) return;
       if(!out) out = Object.assign({}, orders);
       const co = Object.assign({}, orders[c]);
@@ -11380,7 +11412,8 @@ function mnShow(id, keepScroll) {
     const dk = currentDateKey;
     const cur = sampleOf(dk, company);
     const items = dict.filter(d => skuColumnMap[d.id] || cur[d.id]);
-    const html = `<div class="pbe-hd">🎁 샘플 동봉 — ${escapeHtml(company)} <span class="sub" style="margin:0 0 0 6px;">발주 수량에 더해져 생산·적재·재고에 잡히고, 비고에 "샘플 … 포함"이 자동으로 붙습니다. 매출·거래명세서·이카운트에는 잡히지 않습니다.</span></div>
+    const spk = splitPartOfKey(dk, company), title = spk ? `${spk.company} · ${spk.part.label || '추가 발주'}` : company;   // 추가 발주 건 샘플
+    const html = `<div class="pbe-hd">🎁 샘플 동봉 — ${escapeHtml(title)} <span class="sub" style="margin:0 0 0 6px;">발주 수량에 더해져 생산·적재·재고에 잡히고, 비고에 "샘플 … 포함"이 자동으로 붙습니다. 매출·거래명세서·이카운트에는 잡히지 않습니다.</span></div>
       <div class="pbe-grid">${items.map(d => `<label class="pbe-it${cur[d.id] ? ' on' : ''}"><span>${escapeHtml(d.shortName || d.name)}</span><input type="text" inputmode="decimal" data-id="${escapeHtml(d.id)}" value="${cur[d.id] ? aggBx(d, cur[d.id]) : ''}" placeholder="0"><em>${aggUl(d)}</em></label>`).join('')}</div>
       <div class="pbe-bar"><button type="button" class="btn-ghost small-btn" data-close>닫기</button>${Object.keys(cur).length ? '<button type="button" class="btn-ghost small-btn" data-clear>샘플 모두 빼기</button>' : ''}</div>`;
     aggBoardEditorRow(body, tr, html, box => {
@@ -11482,6 +11515,7 @@ function mnShow(id, keepScroll) {
         inp.addEventListener('change', () => { const part = parts[+inp.dataset.pnote]; if(part && noteCanEdit()) Promise.resolve(unitNoteSet(dk, company + '#' + part.id, inp.value)).then(() => aggBoardRender(true)); });
       });
       box.querySelectorAll('[data-merge]').forEach(b => b.addEventListener('click', () => {
+        if(parts[+b.dataset.merge]) splitPartSampleMerge(dk, company, parts[+b.dataset.merge]);
         parts.splice(+b.dataset.merge, 1);
         if(!parts.length){ splitTidy(dk, company); aggBoardOpen = { kind: '', company: '' }; }
         saveSplitByDate(); renderAggTable(); aggBoardRender(true);
@@ -11560,13 +11594,14 @@ function mnShow(id, keepScroll) {
         const at = om.updatedAt ? new Date(om.updatedAt) : null;
         if(om.enteredBy || at) nameTd.title = `입력: ${om.enteredBy || ''}${at && !isNaN(at) ? ' ' + pad2(at.getMonth() + 1) + '/' + pad2(at.getDate()) + ' ' + pad2(at.getHours()) + ':' + pad2(at.getMinutes()) : ''}`.trim();
       }
-      if(nameTd && mt.type === 'co' && !mt.part && canOrder){
+      if(nameTd && mt.type === 'co' && canOrder && (!mt.part || splitPartOfKey(dk, mt.key))){
         if(sampleAllowed(mt.company)){
-          const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'pbe-chip' + (aggBoardOpen.kind === 'smp' && aggBoardOpen.company === mt.company ? ' on' : '');
-          const ns = Object.keys(sampleOf(dk, mt.company) || {}).length;
+          const sk = mt.part ? mt.key : mt.company;   // 추가 발주 줄은 그 출고 건 샘플
+          const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'pbe-chip' + (aggBoardOpen.kind === 'smp' && aggBoardOpen.company === sk ? ' on' : '');
+          const ns = Object.keys(sampleOf(dk, sk) || {}).length;
           sb.textContent = ns ? `🎁 샘플 ${ns}` : '＋샘플'; sb.title = '이 업체에 함께 보낼 샘플(샘플 동봉) 넣기·고치기';
           if(isProdClosed(dk)){ sb.title = '🔒 생산 마감된 날짜라 샘플 동봉을 추가·수정할 수 없습니다'; sb.style.opacity = '.45'; }
-          sb.addEventListener('click', ev => { ev.stopPropagation(); if(prodCloseBlocked(dk)) return; aggBoardOpen = aggBoardOpen.kind === 'smp' && aggBoardOpen.company === mt.company ? { kind: '', company: '' } : { kind: 'smp', company: mt.company }; aggBoardRender(true); });
+          sb.addEventListener('click', ev => { ev.stopPropagation(); if(prodCloseBlocked(dk)) return; aggBoardOpen = aggBoardOpen.kind === 'smp' && aggBoardOpen.company === sk ? { kind: '', company: '' } : { kind: 'smp', company: sk }; aggBoardRender(true); });
           nameTd.appendChild(sb);
         }
         // 추가 발주 딱지는 붙이지 않음(12/1) — 수량 나누기·첫 발주로 합치기는 예전 표의 업체 줄에서
@@ -11633,7 +11668,7 @@ function mnShow(id, keepScroll) {
       if(ix.length) aggStockEditor(body, trs[ix[0]], aggBoardOpen.company, metas[ix[0]]); else aggBoardOpen = { kind: '', company: '' };
     } else if(aggBoardOpen.company && canOrder){
       const trs = [...body.querySelectorAll('tr.pb-row')];
-      const idx = metas.map((mt, i) => mt && mt.type === 'co' && mt.company === aggBoardOpen.company ? i : -1).filter(i => i >= 0 && trs[i]);
+      const idx = metas.map((mt, i) => mt && mt.type === 'co' && (mt.part ? mt.key === aggBoardOpen.company : mt.company === aggBoardOpen.company) ? i : -1).filter(i => i >= 0 && trs[i]);
       if(!idx.length) aggBoardOpen = { kind: '', company: '' };
       else if(aggBoardOpen.kind === 'smp') aggSampleEditor(body, trs[idx[0]], aggBoardOpen.company);
       else if(aggBoardOpen.kind === 'split') aggSplitEditor(body, trs[idx[idx.length - 1]], aggBoardOpen.company);
@@ -11905,7 +11940,7 @@ function mnShow(id, keepScroll) {
         const delTd = document.createElement('td');
         const del = document.createElement('button');
         del.type = 'button'; del.className = 'btn-ghost small-btn'; del.textContent = '첫 발주로 합치기'; del.title = '이 추가 발주를 없애고 수량을 첫 발주에 합칩니다(합계는 그대로)';
-        del.addEventListener('click', ()=>{ parts.splice(pi, 1); if(!parts.length){ splitTidy(currentDateKey, company); splitOpen = ''; } saveSplitByDate(); renderAggTable(); });
+        del.addEventListener('click', ()=>{ splitPartSampleMerge(currentDateKey, company, part); parts.splice(pi, 1); if(!parts.length){ splitTidy(currentDateKey, company); splitOpen = ''; } saveSplitByDate(); renderAggTable(); });
         delTd.appendChild(del); ptr.appendChild(delTd);
         tb.appendChild(ptr);
       });
@@ -14927,8 +14962,8 @@ function mnShow(id, keepScroll) {
     });
     // 발주 입력의 샘플 동봉 (SP 거래처는 매출 엑셀에 0원으로 들어가므로 제외) — 적요 = '거래처명 샘플 동봉'
     { const ords = ordersByDate[dateKey] || {};
-      Object.keys(orderExtras[dateKey] || {}).filter(c => ords[c] && sampleAllowed(c) && !encToSales(c)).sort((a, b) => a.localeCompare(b, 'ko')).forEach(c => {
-        const sm = sampleOf(dateKey, c);
+      [...new Set(Object.keys(orderExtras[dateKey] || {}).map(k => sampleCoOfKey(dateKey, k)))].filter(c => ords[c] && sampleAllowed(c) && !encToSales(c)).sort((a, b) => a.localeCompare(b, 'ko')).forEach(c => {
+        const sm = sampleOfCo(dateKey, c);
         dict.forEach(item => { const packs = sm[item.id] || 0; if(!packs) return; if(!item.code) warn.noCode.add(item.name); rows.push([dateKey, 1, SELFUSE_CUST, '', warehouse, manager, item.code || '', item.name, '', selfUseBoxes(item, packs), 0, '', c + ' 샘플 동봉']); warn.enc++; });
       }); }
     // 품질 확인용 샘플 (생산하는 품목마다 설정 박스, 발주취합 '생산본부' 줄) — 적요 '품질 확인용 샘플(생산본부)'
@@ -15060,7 +15095,7 @@ function mnShow(id, keepScroll) {
       };
       const addSmp = sl => {   // SP 샘플 동봉: 단가 0으로 같은 전표에
         if(!encToSales(companyName) || !sampleAllowed(companyName)) return;
-        const sm = sampleOf(dateKey, companyName);
+        const sm = sampleOfCo(dateKey, companyName);
         dict.forEach(item => { const packs = sm[item.id] || 0; if(!packs) return; const ik = `${item.id}|0|smp`; const cur = sl.items.get(ik) || { item, packs: 0, price: 0, smp: true }; cur.packs += packs; sl.items.set(ik, cur); });
       };
       const disp = (dispatchByDate[dateKey] || []).filter(e => e.company === companyName && !e.pending);   // 출고 예정(수량 미정)은 매출 없음
@@ -15104,7 +15139,7 @@ function mnShow(id, keepScroll) {
 
       // SP 거래처 샘플 동봉: 단가 0원 줄 (별도 정산 내역에 샘플 수량도 같이 보이도록)
       if(encToSales(companyName) && sampleAllowed(companyName)){
-        const sm = sampleOf(dateKey, companyName);
+        const sm = sampleOfCo(dateKey, companyName);
         dict.forEach(item => {
           const packs = sm[item.id] || 0; if(!packs) return;
           const n = Number(item.boxUnitCount) || 0;
@@ -16044,6 +16079,7 @@ function mnShow(id, keepScroll) {
             const ls = [];
             dict.forEach(d => { const q = Number(u.items[d.id]) || 0; if(q > 0) ls.push(sdLine(d, q, '')); });
             if(u.isBase){ baseDone = true; dict.forEach(d => { if(smp[d.id]) ls.push(sdLine(d, smp[d.id], '샘플')); }); }
+            else { const psm = sampleOf(stmDate(), u.key); dict.forEach(d => { if(psm[d.id]) ls.push(sdLine(d, psm[d.id], '샘플')); }); }   // 추가 발주 건 샘플
             if(ls.length) out.push({ key: u.key, name, company: name, label: u.label, co, lines: ls, dates: [], kind: 'order' });
           });
           if(!baseDone && Object.keys(smp).length){
@@ -23473,7 +23509,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   async function draftBuild(dk){
     let samples = [];
     if(typeof window.getSampleRequestsForDate === 'function'){ try{ samples = await window.getSampleRequestsForDate(dk, { productionMethod: '생산본부 생산' }); }catch(e){ /* 샘플 없이 */ } }
-    return buildProductionOrderEntries({ dict, companies, orders: ordersPhys(currentDateKey), stockPacks: {}, colMap: skuColumnMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitByDate[dk] || {}, dateKey: dk });
+    return buildProductionOrderEntries({ dict, companies, orders: ordersPhys(currentDateKey), stockPacks: {}, colMap: skuColumnMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitsPhys(dk), dateKey: dk });
   }
   async function draftRenderStatus(force){
     const el = document.getElementById('po-draft-status'), clr = document.getElementById('po-draft-clear-btn');
@@ -23680,7 +23716,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(typeof window.getSampleRequestsForDate === 'function') samples = (await window.getSampleRequestsForDate(dk, { productionMethod: '생산본부 생산' })) || [];
     const colMap = {}; dict.forEach(d => { colMap[d.id] = d.id; });
     ensureCarryOver(dk);   // 계산만 하고 저장하지 않음
-    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dk), stockPacks: (previousStock[dk] && previousStock[dk].product) || {}, colMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitByDate[dk] || {}, dateKey: dk });
+    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dk), stockPacks: (previousStock[dk] && previousStock[dk].product) || {}, colMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitsPhys(dk), dateKey: dk });
     addQcSampleEntry(built, colMap);
     const e = built.entries.find(x => x.name === QC_ENTRY_NAME);
     return e ? Object.assign({}, e.colQty) : {};
@@ -23932,7 +23968,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       else if(/150\s*g/i.test(n) && /포도/.test(n)) c = 'AG';
       if(c) pgColMap[d.id] = c;
     });
-    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dateKey), stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: pgColMap, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitByDate[dateKey] || {}, dateKey });
+    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dateKey), stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: pgColMap, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitsPhys(dateKey), dateKey });
     addQcSampleEntry(built, skuColumnMap);
     try{ const snap = await draftLoad(dateKey); if(snap) draftCompare(built, snap); }catch(e){ /* 초안 비교는 부가 기능 */ }
     const plan = spPlanForFill(dateKey, sampleRows);
@@ -25022,7 +25058,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       if(ac.failed.length) add('err', '서식에 열을 추가하지 못한 품목', `${ac.failed.map(nm).join(', ')} — 서식에 열을 직접 추가하거나 다른 열을 지정해주세요`);
     }
     ensureCarryOver(dateKey);   // 점검은 저장하지 않고 화면의 값만 채워서 본다
-    const built = buildProductionOrderEntries({ dict, companies, orders: ordersToday, stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: colMapU, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitByDate[dateKey] || {}, dateKey });
+    const built = buildProductionOrderEntries({ dict, companies, orders: ordersToday, stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: colMapU, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitsPhys(dateKey), dateKey });
     if(built.entries.length === 0 && built.dispatchRows.length === 0 && built.unmapped.length === 0){ add('info', '발주 데이터 없음', '이 날짜에는 서식에 채울 주문이 없습니다'); return issues; }
     built.qcItems = addQcSampleEntry(built, colMapU);
     if(built.unmapped.length) add('err', '서식에 열이 없는 품목', `${built.unmapped.join(', ')} — 서식에 열을 추가해 다시 등록하고 열을 지정하거나, 서식의 다른 열을 지정해주세요. 안 하면 파일 맨 아래 표에만 적힙니다`);
@@ -25131,7 +25167,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       }
       if(ensureCarryOver(dateKey) && canSaveStock()) savePreviousStock();
       const stockPacks = (previousStock[dateKey] && previousStock[dateKey].product) || {};
-      const built = buildProductionOrderEntries({ dict, companies, orders: ordersToday, stockPacks, colMap: skuColumnMap, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitByDate[dateKey] || {}, dateKey });
+      const built = buildProductionOrderEntries({ dict, companies, orders: ordersToday, stockPacks, colMap: skuColumnMap, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitsPhys(dateKey), dateKey });
       if(built.entries.length === 0 && built.dispatchRows.length === 0 && built.unmapped.length === 0){ toast('발주 데이터가 없습니다'); return; }
       built.qcItems = addQcSampleEntry(built, skuColumnMap);   // 생산하는 품목의 품질 확인용 샘플
       let draftInfo = null;   // 초안 공유본과 비교해 바뀐 업체 표시
@@ -26769,12 +26805,12 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       dict.forEach(d => { const q = (r.stock || {})[d.id]; if(!q) return; const t = spRound((Number(q.d1) || 0) + (Number(q.d2) || 0)); if(t > 0) parts.push(`${spStockLabel(d)} ${t}`); });
       // 첫 발주 줄: 명일 출고 / 샘플 동봉 문구 / 업체 비고(집계 / 출고와 같은 값)
       const base = !!(ordersByDate[dk] || {})[name] && sampleAllowed(name), isPart = !base && !!splitPartOfKey(dk, name);
-      out[name] = { driver: String(r.driver || '').trim(), load: String(r.load || '').trim(), stockText: parts.join('\n'), note: [r.next ? spShipNote(dk) : '', base ? orderNoteText(dk, name) : isPart ? unitNote(dk, name) : String(r.note || '').trim()].filter(Boolean).join(' / '), next: !!r.next };
+      out[name] = { driver: String(r.driver || '').trim(), load: String(r.load || '').trim(), stockText: parts.join('\n'), note: [r.next ? spShipNote(dk) : '', base || isPart ? orderNoteText(dk, name) : String(r.note || '').trim()].filter(Boolean).join(' / '), next: !!r.next };
     });
     // 배차 입력이 없는 추가 발주(출고 건)도 발주 입력에서 적은 비고가 있으면 넣음
     Object.entries(splitByDate[dk] || {}).forEach(([company, ps]) => {
       if(!(ordersByDate[dk] || {})[company]) return;
-      (ps || []).forEach(p => { const k = company + '#' + p.id, t = String((p && p.note) || '').trim(); if(t && !out[k]) out[k] = { driver: '', load: '', stockText: '', note: t, next: false }; });
+      (ps || []).forEach(p => { const k = company + '#' + p.id, t = orderNoteText(dk, k); if(t && !out[k]) out[k] = { driver: '', load: '', stockText: '', note: t, next: false }; });
     });
     // 배차 입력이 없는 업체도 샘플 동봉 문구·예전 집계표 비고가 있으면 넣음
     Object.keys(orderExtras[dk] || {}).forEach(company => {
@@ -26917,7 +26953,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     let cm = colMap, remap = L => L;
     if(need.length){ const ac = poAddItemColumns(ctx, need, colMap); cm = ac.colMap; remap = ac.remap; }
     ensureCarryOver(dateKey);   // 현황판은 읽기만 하므로 저장하지 않고 계산값을 채워서 표시
-    const built = buildProductionOrderEntries({ dict, companies, orders, stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: cm, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitByDate[dateKey] || {}, dateKey });
+    const built = buildProductionOrderEntries({ dict, companies, orders, stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: cm, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitsPhys(dateKey), dateKey });
     addQcSampleEntry(built, cm);
     let draftInfo = null;   // 초안 공유본과 비교해 수정·추가된 업체를 노란색으로 표시 (발주취합 파일과 같은 기준)
     { const snap = await draftLoad(dateKey); if(snap) draftInfo = Object.assign(draftCompare(built, snap), { at: snap.at, by: snap.by }); }
@@ -29477,7 +29513,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     let samples = [];
     if(typeof window.getSampleRequestsForDate === 'function'){ try{ samples = (await window.getSampleRequestsForDate(dk, { productionMethod: '생산본부 생산' })) || []; }catch(e){ warns.push('샘플 신청을 불러오지 못해 샘플 출고가 빠졌습니다'); } }
     const colMap = {}; dict.forEach(d => { colMap[d.id] = d.id; });
-    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dk), stockPacks: {}, colMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitByDate[dk] || {}, dateKey: dk });
+    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dk), stockPacks: {}, colMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitsPhys(dk), dateKey: dk });
     const qc = addQcSampleEntry(built, colMap);
     const boxes = {};
     built.entries.forEach(e => Object.entries(e.colQty).forEach(([c, q]) => { boxes[c] = (boxes[c] || 0) + q; }));
