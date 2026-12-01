@@ -2812,6 +2812,7 @@
       <span id="ecount-date-warn" style="font-size:12px;color:var(--warn);"></span>
     </div>
     <div class="sub" id="ecount-group-note" style="margin:4px 0 0;"></div>
+    <div id="ec-mkprice-note" style="display:none;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:#fff7e6;font-size:12.5px;"></div>
     <div id="ec-send-box" style="margin-top:12px;border-top:1px dashed var(--line,#e5e7eb);padding-top:10px;">
       <div class="row" style="margin-top:0;align-items:center;">
         <button class="btn-primary small-btn" id="ec-send-btn" style="background:#0f766e;border-color:#0f766e;">⚡ 이카운트로 바로 보내기</button>
@@ -15425,7 +15426,51 @@ function mnShow(id, keepScroll) {
     document.getElementById('export-ecount-btn').textContent = `${ecountDateText(key)} 매출 엑셀 다운로드`;
     { const b = document.getElementById('export-selfuse-btn'); if(b) b.textContent = `${ecountDateText(key)} 이카운트 자가사용 엑셀 다운로드`; }
     try{ window.__ecJobs && window.__ecJobs(); }catch(e){}
+    try{ renderMkPriceNote(); }catch(e){ console.warn(e); }
     document.getElementById('ecount-date-warn').textContent = n === 0 ? '※ 이 일자에는 집계된 발주가 없습니다' : (key !== currentDateKey ? '※ 과거 일자 — 현재 설정된 단가·택배비로 계산됩니다' : '');
+  }
+  // 온라인(직접입점) 주문 중 마켓 판매가가 없는 줄(판매가 기능 전에 올린 주문 등) → 보관한 원본 엑셀에서 판매가를 다시 붙임 (수량·송장은 그대로)
+  function mkPriceMissing(dk){
+    return (thirdPartyLineItems[dk] || []).filter(r => r.itemId && !(Number(r.unitPrice) > 0) && !r.sampleKey && isOnlineDirect(r.company));
+  }
+  function renderMkPriceNote(){
+    const el = document.getElementById('ec-mkprice-note'); if(!el) return;
+    const dk = ecountDateKey(), miss = mkPriceMissing(dk);
+    if(!miss.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    const cos = [...new Set(miss.map(r => r.company))];
+    el.style.display = '';
+    el.innerHTML = '⚠ 온라인(직접입점) 주문 ' + miss.length + '줄에 마켓 판매가가 없습니다 (' + cos.map(escapeHtml).join(', ') + ') — 이대로 받으면 단가표 금액에 택배비가 따로 더해집니다. ' +
+      (window.accessLevel && window.accessLevel('order') === 'full' ? '<button type="button" class="btn-primary small-btn" id="ec-mkprice-btn">원본 엑셀에서 판매가 다시 붙이기</button>' : '');
+    const b = document.getElementById('ec-mkprice-btn'); if(b) b.addEventListener('click', () => mkPriceReattach(dk));
+  }
+  async function mkPriceReattach(dk){
+    const miss = mkPriceMissing(dk); if(!miss.length){ renderMkPriceNote(); return; }
+    let done = 0, noFile = 0, noPrice = 0;
+    const byRow = new Map();   // 원본 묶음+행 → 그 행에서 나온 주문 줄들 (판매가가 없는 줄만이 아니라 같은 행 전체로 배분)
+    (thirdPartyLineItems[dk] || []).forEach(r => { if(!r.itemId || r.sampleKey || !r.sourceBatchId || r.sourceRowIndex == null || !isOnlineDirect(r.company)) return; const k = r.company + '|' + r.sourceBatchId + '|' + r.sourceRowIndex; (byRow.get(k) || byRow.set(k, []).get(k)).push(r); });
+    for(const [k, rows] of byRow){
+      if(!rows.some(r => !(Number(r.unitPrice) > 0))) continue;
+      const [company, batchId] = k.split('|');
+      const b = (ofArr(((uploadedOriginalFiles[dk] || {})[company])) || []).find(x => x && x.batchId === batchId);
+      if(!b){ noFile += rows.length; continue; }
+      await ofEnsureAoa(b);
+      if(!Array.isArray(b.aoa)){ noFile += rows.length; continue; }
+      const hdr = b.aoa[findHeaderRowIdx(b.aoa, b.startRow || 2)] || [], row = b.aoa[rows[0].sourceRowIndex] || [];
+      const ui = headerColumnFor('unitPrice', hdr), oi = headerColumnFor('optionPrice', hdr);
+      const co = companies.find(c => c.name === company), m = (co && co.uploadMapping) || {};
+      const qi = m.qty ? letterToIndex(m.qty) : headerColumnFor('qty', hdr);
+      const num = v => { const n = parseFloat(String(v ?? '').replace(/[,원s]/g, '')); return isFinite(n) ? n : 0; };
+      const setPrice = ui >= 0 ? num(row[ui]) + (oi >= 0 ? num(row[oi]) : 0) : 0, setQ = qi >= 0 && num(row[qi]) > 0 ? num(row[qi]) : 1;
+      if(!(setPrice > 0)){ noPrice += rows.length; continue; }
+      // 행 전체 구성으로 (판매가 × 세트 수)를 나눔 → 팩당 단가
+      const cm = {}; rows.forEach(r => { cm[r.itemId] = (cm[r.itemId] || 0) + (Number(r.qty) || 0); });
+      const sp = onlineSplit(company, Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })), setPrice * setQ, null);
+      if(!sp){ noPrice += rows.length; continue; }
+      rows.forEach(r => { if(!(Number(r.unitPrice) > 0) && sp[r.itemId] > 0){ r.unitPrice = sp[r.itemId]; done++; } });
+    }
+    if(done) saveLineItems();
+    toast(done ? '판매가를 ' + done + '줄에 붙였습니다' + (noFile ? ' · 원본 엑셀이 없어 ' + noFile + '줄은 그대로' : '') + (noPrice ? ' · 원본에 판매가 칸이 없어 ' + noPrice + '줄은 그대로' : '') : '붙일 수 있는 판매가가 없습니다' + (noFile ? ' (원본 엑셀 없음 ' + noFile + '줄)' : '') + (noPrice ? ' (판매가 칸 없음 ' + noPrice + '줄)' : ''));
+    renderMkPriceNote();
   }
   document.getElementById('ecount-date-select').addEventListener('mousedown', renderEcountDateSelect);
   document.getElementById('ecount-date-select').addEventListener('change', renderEcountDateSelect);
