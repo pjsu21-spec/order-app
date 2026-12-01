@@ -8290,8 +8290,8 @@ function mnShow(id, keepScroll) {
       '</div>' +
       (ed && rows.length ? '<div class="row" data-oc-bulk style="margin:0 0 8px;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 10px;background:var(--hover);border-radius:8px;">' +
         '<b style="font-size:12.5px;">판매가 일괄 수정</b><span class="sub" style="margin:0;">' + (nSel ? '고른 ' + nSel + '개 코드' : '지금 보이는 ' + rows.length + '개 코드' + (OL.cpacks ? ' (' + OL.cpacks + '팩)' : '')) + '</span>' +
-        '<select data-oc-bmode><option value="set">판매가를</option><option value="add">판매가에 더하기(빼려면 -)</option></select>' +
-        '<input type="text" inputmode="numeric" data-oc-bval placeholder="예: 15900" style="width:90px;">원 <button type="button" class="btn-primary small-btn" data-oc-bapply>일괄 수정</button>' +
+        '<span style="font-size:12.5px;">판매가를</span>' +
+        '<input type="text" inputmode="numeric" data-oc-bval placeholder="예: 15900" style="width:90px;">원으로 <button type="button" class="btn-primary small-btn" data-oc-bapply>일괄 수정</button>' +
         '<span class="sub" style="margin:0;font-size:11px;">품목별 금액을 직접 정한 코드는 그 비율 그대로 새 판매가를 나눕니다</span></div>' : '') +
       (OL.cedit === '__new__' ? form({ comp: [] }, true) : '') +
       (!all.length ? '<div class="sub" style="margin:8px 0;">등록된 옵션 코드가 없습니다. [+ 새 옵션 코드]로 만들거나, 주문 파일의 옵션 관리 코드 칸에 코드가 있으면 자동으로 등록됩니다.</div>' :
@@ -8334,14 +8334,11 @@ function mnShow(id, keepScroll) {
     host.querySelectorAll('[data-oc-sel]').forEach(cb => cb.addEventListener('change', () => { const c = cb.closest('tr').dataset.ocRow; if(cb.checked) OL.csel.add(c); else OL.csel.delete(c); window.onlineRender(); }));
     const ba = host.querySelector('[data-oc-bapply]');
     if(ba) ba.addEventListener('click', () => {
-      const mode = host.querySelector('[data-oc-bmode]').value, v = parseFloat(String(host.querySelector('[data-oc-bval]').value || '').replace(/[,원\s]/g, ''));
-      if(!isFinite(v) || (mode === 'set' && !(v > 0)) || (mode === 'add' && v === 0)){ toast(mode === 'set' ? '판매가를 0보다 큰 숫자로 넣어 주세요' : '더할 금액을 넣어 주세요 (빼려면 -)'); return; }
+      const v = parseFloat(String(host.querySelector('[data-oc-bval]').value || '').replace(/[,원\s]/g, ''));
+      if(!(v > 0)){ toast('판매가를 0보다 큰 숫자로 넣어 주세요'); return; }
       const codes = OL.csel.size ? [...OL.csel] : visCodes(); if(!codes.length) return;
-      const after = c => { const p = Number((onlineCodes.codes[c] || {}).price) || 0; return mode === 'set' ? v : p + v; };
-      const bad = codes.filter(c => !(after(c) > 0));
-      if(bad.length){ toast('판매가가 0원 이하가 되는 코드가 있습니다: ' + bad.slice(0, 5).join(', ')); return; }
-      if(!confirm(codes.length + '개 코드의 판매가를 ' + (mode === 'set' ? v.toLocaleString() + '원으로' : (v > 0 ? '+' : '') + v.toLocaleString() + '원') + ' 바꿀까요?\n' + codes.slice(0, 8).join(', ') + (codes.length > 8 ? ' 외 ' + (codes.length - 8) + '개' : ''))) return;
-      save(cur => { codes.forEach(c => { const e = cur.codes[c]; if(!e) return; const p = Number(e.price) || 0; e.price = Math.round(mode === 'set' ? v : p + v); e.by = who(); e.at = new Date().toISOString(); }); }, codes.length + '개 코드의 판매가를 수정했습니다');
+      if(!confirm(codes.length + '개 코드의 판매가를 ' + v.toLocaleString() + '원으로 바꿀까요?\n' + codes.slice(0, 8).join(', ') + (codes.length > 8 ? ' 외 ' + (codes.length - 8) + '개' : ''))) return;
+      save(cur => { codes.forEach(c => { const e = cur.codes[c]; if(!e) return; e.price = Math.round(v); e.by = who(); e.at = new Date().toISOString(); }); }, codes.length + '개 코드의 판매가를 수정했습니다');
       OL.csel.clear();
     });
     host.querySelectorAll('[data-oc-form]').forEach(box => {
