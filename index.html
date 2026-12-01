@@ -1720,6 +1720,7 @@
     <div id="dispatch-list" style="display:none; margin-top:12px;"></div>
 
     <div id="agg-3pl-wrap" style="display:none;">
+      <div id="opt-unparsed-note" style="display:none;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:#fff7e6;border:1px solid #fcd34d;font-size:13px;line-height:1.6;"></div>
       <h3>품목별 합계</h3>
       <div id="agg-3pl-check" style="display:none;"></div>
       <div id="agg-3pl-summary-wrap" style="overflow-x:auto;"></div>
@@ -8531,7 +8532,7 @@ function mnShow(id, keepScroll) {
       if(lines && (lines.every(l => l.itemId) || !/[:：]/.test(optRaw))) return lines;
       { const l2 = /[:：]/.test(optRaw) ? expandOptionInfo(optRaw, itemTextRaw, qtyRaw) : null; if(l2) return l2; if(lines) return lines; }
       // 해석 불가: 코드 그대로 한 줄로 남겨 미매칭이면 직접 지정하게 함
-      return [{ itemText: optRaw, itemId: /[+＋]/.test(optRaw) ? null : matchItem(optRaw), qty: qty > 0 ? qty : 1 }];
+      return [{ itemText: optRaw, itemId: /[+＋]/.test(optRaw) ? null : matchItem(optRaw), qty: qty > 0 ? qty : 1, unparsed: true }];
     }
     if(!itemTextRaw || isNaN(qty) || qty <= 0) return [];
     return [{ itemText: itemTextRaw, itemId: matchItem(itemTextRaw), qty }];
@@ -14927,6 +14928,7 @@ function mnShow(id, keepScroll) {
     const numCell = v => { const n = parseFloat(String(v ?? '').replace(/[,원\s]/g, '')); return isFinite(n) ? n : 0; };
     const optInfoIdx = (() => { const i = headerColumnFor('optionInfo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.optionCode && i !== idx.item ? i : -1; })();
     let dupSkipped = 0;
+    const optMiss = [];   // 옵션을 못 읽은 행
     for(let r = startRow - 1; r < uploadedSheetData.length; r++){
       const row = uploadedSheetData[r] || [];
       if(row.every(v=> v == null || v.toString().trim() === '')) continue;
@@ -14937,10 +14939,10 @@ function mnShow(id, keepScroll) {
       const codeVal = onDirect ? ([optCell, sellerCodeIdx >= 0 ? cleanCell(row[sellerCodeIdx]) : ''].find(isOptCode) || '').trim() : '';   // 코드는 대문자로 맞춰 찾음
       const optRaw = codeVal && codeVal === optCell.trim() ? '' : optCell;
       // 옵션 관리 코드가 있으면 "품목 N팩 + 품목 N팩"을 품목별 줄로 풀고, 수량은 주문건수(세트 수)만큼 곱함
-      let orderLines = null;
+      let orderLines = null, lineSrc = '';   // lineSrc: oi(옵션정보) · opt(옵션 칸) · unparsed(옵션 칸을 못 읽음) · name(상품명+수량) · conf(확인된 옵션·코드)
       { const oi = !optRaw && optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '';
-        if(oi){ const L = expandOptionInfo(oi, itemTextRaw, qtyRaw); if(L && L.length && L.some(l => l.itemId)) orderLines = L; } }   // 옵션정보로 품목을 찾았을 때만 (못 찾으면 예전처럼 상품명으로)
-      if(!orderLines) orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw);
+        if(oi){ const L = expandOptionInfo(oi, itemTextRaw, qtyRaw); if(L && L.length && L.some(l => l.itemId)){ orderLines = L; lineSrc = 'oi'; } } }   // 옵션정보로 품목을 찾았을 때만 (못 찾으면 예전처럼 상품명으로)
+      if(!orderLines){ orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw); lineSrc = optRaw ? (orderLines.some(l => l.unparsed) ? 'unparsed' : 'opt') : 'name'; }
       // 기준정보 › 온라인: 확인된 옵션이면 그 구성으로 (옵션 글자 읽은 결과 대신)
       { const optText = optRaw || (optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '');
         if(onDirect && (codeVal || optText || prodNoIdx >= 0)){
@@ -14948,6 +14950,7 @@ function mnShow(id, keepScroll) {
           const setQ = parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1;
           if(oe && oe.status === 'ok' && (oe.comp || []).some(c => c.itemId && Number(c.packs) > 0)){
             orderLines = oe.comp.filter(c => c.itemId && Number(c.packs) > 0).map(c => ({ itemText: itemNameById(c.itemId) || itemTextRaw, itemId: c.itemId, qty: Math.round(Number(c.packs) * setQ * 100) / 100 }));
+            lineSrc = 'conf';
           }
           const rowPrice = mkRowSetPrice(companyName, hdrRow, row, setQ);   // 1세트 금액 = 업체별 매출 금액 기준 (기본: 할인 후 정산 금액)
           const setPrice = rowPrice > 0 ? rowPrice : (oe && Number(oe.price) > 0 ? Number(oe.price) : 0);
@@ -14963,6 +14966,9 @@ function mnShow(id, keepScroll) {
             if(sp) orderLines = orderLines.map(l => Object.assign({}, l, { unitPrice: sp[l.itemId], setPrice, setQ }));
           }
         } }
+      // 옵션(코드·옵션 글자)이 있는데 읽지 못해 수량만큼 1팩으로 들어간 행 → 불러온 뒤 경고
+      { const optAll = optRaw || (optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '');
+        if(orderLines.length && (lineSrc === 'unparsed' || (lineSrc === 'name' && (codeVal || optAll)))) optMiss.push({ text: codeVal ? codeVal + (optAll ? ' / ' + optAll : '') : optAll, item: itemTextRaw, qty: parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1, row: r + 1 }); }
       if(orderLines.length === 0) continue;
 
       const orderNo = idx.orderNo !== undefined && idx.orderNo >= 0 ? cleanCell(row[idx.orderNo]) : '';
@@ -15055,7 +15061,24 @@ function mnShow(id, keepScroll) {
     renderAggTable(); renderThirdPartyAggTable(); renderThirdPartyLineItems();
     document.getElementById('tab-3pl-btn').click();
     toast(`${newRows.length}건의 3PL 주문이 추가되었습니다${splitCount > 0 ? ` (${splitCount}건은 박스 분리됨)` : ''}${dupSkipped > 0 ? ` · 이미 불러온 ${dupSkipped}줄 제외` : ''}`);
+    if(optMiss.length){ optMissShow(companyName, optMiss); setTimeout(() => toast(`⚠ ${companyName}: 옵션을 못 읽은 주문 ${optMiss.length}건은 수량만큼 1팩으로 넣었습니다 — 3PL 출고 집계 위 안내를 확인해 주세요`), 1800); }
   });
+  // 옵션을 못 읽은 주문 경고 (3PL 출고 집계 위, [닫기] 전까지 업체별로 모아 둠)
+  const optMissByCo = {};
+  function optMissShow(company, list){
+    if(company && list) optMissByCo[company] = (optMissByCo[company] || []).concat(list);
+    const el = document.getElementById('opt-unparsed-note'); if(!el) return;
+    const cos = Object.keys(optMissByCo).filter(c => optMissByCo[c].length);
+    if(!cos.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = '';
+    el.innerHTML = cos.map(c => {
+      const L = optMissByCo[c], g = new Map();
+      L.forEach(x => { const k = x.text || x.item; const v = g.get(k) || { n: 0, q: 0, item: x.item, rows: [] }; v.n++; v.q += x.q; v.rows.push(x.row); g.set(k, v); });
+      return `<div style="margin:2px 0;"><b>⚠ ${escapeHtml(c)} — 옵션을 못 읽은 주문 ${L.length}건</b>: 옵션 대신 상품명으로 찾아 <b>수량(주문 건수)만큼 1팩</b>으로 넣었습니다. 2팩·4팩 옵션이면 실제보다 적게 잡혔을 수 있습니다.
+        <div style="margin:3px 0 0 14px;font-size:12px;">${[...g.entries()].slice(0, 8).map(([k, v]) => `· ${escapeHtml(k)} <span class="sub" style="margin:0;">— ${v.n}건 · 엑셀 ${v.rows.slice(0, 5).join(', ')}${v.rows.length > 5 ? '…' : ''}행</span>`).join('<br>')}${g.size > 8 ? `<br>· 외 ${g.size - 8}가지` : ''}</div></div>`;
+    }).join('') + '<div class="sub" style="margin:4px 0 0;">🗂 기준정보 › 온라인에서 이 옵션(또는 옵션 코드)의 품목 구성을 정한 뒤, 이 업체 주문을 삭제하고 다시 불러오면 정확히 들어갑니다. 아래 개별 주문 리스트에서 수량을 직접 수정해도 됩니다. <button type="button" class="btn-ghost small-btn" id="opt-unparsed-close">닫기</button></div>';
+    document.getElementById('opt-unparsed-close').addEventListener('click', () => { Object.keys(optMissByCo).forEach(k => delete optMissByCo[k]); optMissShow(); });
+  }
 
   setupDropzone(
     document.getElementById('tracking-dropzone'),
