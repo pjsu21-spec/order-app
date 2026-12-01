@@ -6640,7 +6640,7 @@ const HOME_TILES = [
   { key: 'files', icon: '📁', img: 'assets/ic-files.png?v=20261130', name: '공유폴더', desc: '파일 공유', href: 'files.html', self: true, show: (u, admin) => admin || u.access_files === true },
   { key: 'shop', icon: '🛒', img: 'assets/ic-shop.png?v=20261130', name: '다름달음 특가몰', desc: 'QR 행사몰', href: 'https://shop.dareumdaleum.com/shop.html' },   // 누구나, 새 창
   { key: 'shop-admin', icon: '🛍', img: 'assets/ic-shop-admin.png?v=20261130', name: '특가몰 관리', desc: 'QR 행사몰 관리자 페이지', href: 'https://shop.dareumdaleum.com/admin.html', handoff: true, show: (u, admin) => admin || (u && u.access_shop === true) },   // 관리자 또는 특가몰 관리 권한, 새 창 (로그인된 채로 열림)
-  { key: 'lunch', icon: '🍱', img: 'assets/ic-lunch.png?v=20261130', name: '식사취합', desc: '식사 신청 · 취합', href: 'https://pjsu21-spec.github.io/lunch-checkin/lunch-checkin.html?v=20261130b' },
+  { key: 'lunch', icon: '🍱', img: 'assets/ic-lunch.png?v=20261130', name: '식사취합', desc: '식사 신청 · 취합', href: 'https://pjsu21-spec.github.io/lunch-checkin/lunch-checkin.html?v=20261201a' },
   { key: 'manual', icon: '📖', img: 'assets/ic-manual.png?v=20261130', name: '사용설명서', desc: '화면별 사용 방법 · 자주 묻는 질문', nav: '#main-nav-btn-manual' },   // 권한과 무관하게 누구나
 ];
 let homeOrder = null;       // 저장된 순서 (타일 key 배열)
