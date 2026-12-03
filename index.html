@@ -2093,10 +2093,10 @@
       <summary><span class="pp-fold-t">🧪 용액 사용관리대장</span> <span class="badge">투맛토 생산 · 월별</span></summary>
       <div style="margin-top:10px;">
         <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">
-          생산본부 엑셀 <b>용액사용관리</b>와 같은 양식입니다. 품목(스테비아·망고·자몽·복숭아 …)마다 <b>1~5회차</b>, 날짜마다 <b>원물 · 푸 · 향 · 연</b>을 적으면 <b>소계</b>와 오른쪽 <b>월 사용량</b>이 자동으로 더해집니다.<br>
+          생산본부 엑셀 <b>용액사용관리</b>와 같은 양식입니다. 품목(스테비아·망고·자몽·복숭아 …)마다 <b>1~5회차</b>, 날짜마다 <b>원물 · 푸(푸드프로세서 — 회사 비법 용액) · 향(향료) · 연(연구실에서 가지고 있는 향료 원액)</b>을 적으면 <b>소계</b>와 오른쪽 <b>월 사용량</b>이 자동으로 더해집니다.<br>
           칸을 누르면 적을 수 있습니다 — <b>Enter</b> 저장 후 아래 칸 · <b>Tab</b> 오른쪽 칸 · <b>Esc</b> 취소. 숫자가 아닌 글(예: 용액교체)도 적을 수 있고 합계에는 빠집니다. 비우고 저장하면 지워집니다.<br>
           아래 <b>원료 (kg)</b>: 현 재고 = 전달재고분 + 입고 − 사용량(⚙ 설정의 차감 기준). 전달재고분을 비워 두면 <b>지난달 현 재고</b>를 씁니다(회색). 차감 기준이 '직접 입력'인 원료는 현 재고를 직접 적습니다.<br>
-          <b>📤 엑셀 불러오기</b>로 지금 쓰는 엑셀을 고른 달에 그대로 넣을 수 있고, <b>📥 엑셀</b>은 같은 양식으로 내려받습니다. 생산/물류 권한이 있는 직원이 적을 수 있고, 같이 적어도 서로 덮어쓰지 않습니다. 지금은 손으로 적는 표이고, 나중에 생산실적·원자재 수불과 연결합니다.
+          <b>📤 엑셀 불러오기</b>로 지금 쓰는 엑셀을 고른 달에 그대로 넣을 수 있고, <b>📥 엑셀</b>은 같은 양식으로 내려받습니다(📁 내려받기 저장 위치에서 공유폴더로 바로 저장하게 할 수 있음). 생산/물류 권한이 있는 직원이 적을 수 있고, 같이 적어도 서로 덮어쓰지 않습니다. 지금은 손으로 적는 표이고, 나중에 생산실적·원자재 수불과 연결합니다.
         </div></details>
         <div class="row" style="margin:6px 0;align-items:center;">
           <span class="sub" style="margin:0;">월</span><input type="month" id="sv-month">
@@ -2175,6 +2175,15 @@
           <span class="sub" id="lg-meta" style="margin:0;"></span>
         </div>
         <div id="lg-body"></div>
+      </div>
+    </details>
+  </div>
+  <div class="card" id="out-card">
+    <details id="out-fold" class="pp-fold">
+      <summary><span class="pp-fold-t">📁 내려받기 저장 위치</span> <span class="badge">공유폴더에 바로 저장</span></summary>
+      <div style="margin-top:10px;">
+        <div class="sub" style="margin:0 0 8px;">생산 쪽에서 받는 파일을 <b>공유폴더에 바로 저장</b>합니다. 파일마다 받는 방법과 폴더를 고르세요(모든 직원에게 같이 적용). 올리는 사람에게 그 폴더 <b>올리기 권한</b>이 있어야 하고, 안 되면 이 PC로 내려받습니다. 같은 이름 파일이 있으면 예전 파일은 휴지통으로 옮기고 새로 올립니다(남이 올린 파일이면 '이름 (2)'로 저장).</div>
+        <div id="out-body"></div>
       </div>
     </details>
   </div>
@@ -25735,7 +25744,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     try{ await pgEnsure(); }catch(e){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
     if(typeof JSZip === 'undefined'){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
     const blob = await window.PoSheet.toXlsx(rsGrid(d, dk), '운행표');
-    pgDownloadBlob(blob, d.drv.replace(/[\\/:*?"<>|\s]+/g, '') + '운행표_' + dk.slice(2).replace(/-/g, '') + '.xlsx');
+    await outSave('run_sheet', blob, d.drv.replace(/[\\/:*?"<>|\s]+/g, '') + '운행표_' + dk.slice(2).replace(/-/g, '') + '.xlsx', dk);
   }
   // 그날 기사님 전부를 한 파일로 — 기사님마다 탭(시트) 하나
   async function rsXlsxAll(m, drvs, dk){
@@ -25743,8 +25752,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(typeof JSZip === 'undefined'){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
     const sheets = drvs.map(x => ({ grid: rsGrid(rsBuild(m, x), dk), name: x }));
     const blob = await window.PoSheet.toXlsx(sheets);
-    pgDownloadBlob(blob, '운행표_전체_' + dk.slice(2).replace(/-/g, '') + '.xlsx');
-    toast(`기사님 ${drvs.length}명 운행표를 한 파일(탭 ${drvs.length}개)로 받았습니다`);
+    await outSave('run_sheet', blob, '운행표_전체_' + dk.slice(2).replace(/-/g, '') + '.xlsx', dk);
+    if(((outCfg || {}).run_sheet || {}).mode !== 'share') toast(`기사님 ${drvs.length}명 운행표를 한 파일(탭 ${drvs.length}개)로 받았습니다`);
   }
   // 운행표 창: 기사님 고르기 → 미리보기 · 공유용 이미지 · 엑셀 · 인쇄 · 동선 순서
   async function rsOpen(dkArg){
@@ -26103,7 +26112,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const order = await pgRenderPng(h.html, h.width, '');
       const blob = await pcBuildPptx(pcB64ToBuf(tpl.b64), { report, order });
       const [y, mo, d] = dk.split('-');
-      pgDownloadBlob(blob, `${y.slice(2)}.${mo}.${d} 생산일보.pptx`);
+      await outSave('prod_close_ppt', blob, `${y.slice(2)}.${mo}.${d} 생산일보.pptx`, dk);
       try{ await writeLog('prod_close_ppt', `생산 마감 PPT 다운로드 ${dk}`); }catch(e){}
     }catch(e){ console.error(e); toast('PPT를 만들지 못했습니다: ' + (e.message || e)); }
     finally{ if(btn) btn.disabled = false; }
@@ -29122,7 +29131,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       put(r, W, x.total == null ? '' : x.total, Object.assign({ h: 'right', nf, b: 1, fill: '#FAFAFA' }, base));
     });
     const blob = await window.PoSheet.toXlsx(g, '토마토');
-    pgDownloadBlob(blob, `생산 수불장 ${String(yy).slice(2)}${String(mo).padStart(2, '0')}.xlsx`);
+    await outSave('prod_ledger', blob, `생산 수불장 ${String(yy).slice(2)}${String(mo).padStart(2, '0')}.xlsx`, B.m + '-01');
     writeLog('prod_ledger', `월간 생산 수불장 엑셀 ${B.m}`).catch(() => {});
   }
 
@@ -29155,6 +29164,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   const SV = { month: '', doc: null, prev: null, busy: false, err: '', chain: Promise.resolve(), focus: null, pending: 0 };
   const SV_SUB = [['w', '원물'], ['p', '푸'], ['f', '향'], ['y', '연']];
   const SV_ROUNDS = 5;
+  const SV_SUB_T = { w: '원물', p: '푸드프로세서 (회사 비법 용액)', f: '향료', y: '연구실에서 가지고 있는 향료 원액' };
   const SV_DEF_PRODS = [{ id: 'tm_stv', g: '토마토', n: '스테비아' }, { id: 'tm_mng', g: '토마토', n: '망고' }, { id: 'tm_grp', g: '토마토', n: '자몽' }, { id: 'tm_pch', g: '토마토', n: '복숭아' }, { id: 'gp_mng', g: '포도', n: '망고' }, { id: 'dg_mng', g: '용과', n: '망고' }];
   // 차감 기준은 지금 엑셀 식 그대로 (푸 = 토마토·포도의 푸 / 망고향 = 토마토의 향 / 자몽향 = 토마토·포도의 연 / 연구소 자몽 = 용과의 연) — ⚙ 설정에서 바꿀 수 있음
   const SV_DEF_MATS = [
@@ -29220,10 +29230,10 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const today = getTodayKey(), tday = today.slice(0, 7) === m ? Number(today.slice(8)) : 0;
     const hol = d => (window.krHolName ? window.krHolName(lgDk(m, d)) : '') || '';
     const dcls = d => { const w = new Date(yy, mo - 1, d).getDay(); return (w === 0 || hol(d) ? ' sun' : w === 6 ? ' sat' : '') + (d === tday ? ' today' : ''); };
-    let h = '<div class="sv-wrap" id="sv-wrap"><table class="sv-tbl"><thead><tr><th class="sv-c0" rowspan="2">구분</th><th class="sv-c1" rowspan="2">품목</th><th class="sv-c2" rowspan="2">회차</th>';
+    let h = '<div class="sub" style="margin:0 0 4px;"><b>푸</b> = 푸드프로세서(회사 비법 용액) · <b>향</b> = 향료 · <b>연</b> = 연구실에서 가지고 있는 향료 원액</div><div class="sv-wrap" id="sv-wrap"><table class="sv-tbl"><thead><tr><th class="sv-c0" rowspan="2">구분</th><th class="sv-c1" rowspan="2">품목</th><th class="sv-c2" rowspan="2">회차</th>';
     days.forEach(d => { h += `<th colspan="4" class="dw${dcls(d)}" data-day="${d}" title="${escapeHtml(hol(d))}">${d}일 <span class="lg-sm">${WD[new Date(yy, mo - 1, d).getDay()]}</span></th>`; });
     h += `<th colspan="4" class="sv-tot dw">${mo}월 사용량</th></tr><tr>`;
-    days.forEach(d => SV_SUB.forEach(([, t], i) => { h += `<th class="${i === 0 ? 'dw' : ''}${d === tday ? ' today' : ''}">${t}</th>`; }));
+    days.forEach(d => SV_SUB.forEach(([s, t], i) => { h += `<th class="${i === 0 ? 'dw' : ''}${d === tday ? ' today' : ''}" title="${SV_SUB_T[s]}">${t}</th>`; }));
     h += '<th class="sv-tot dw">원물합계</th><th class="sv-tot">푸</th><th class="sv-tot">향</th><th class="sv-tot">연</th></tr></thead><tbody>';
     // 같은 구분이 이어지는 품목은 구분 칸을 합침 (엑셀처럼)
     const gSpan = {};
@@ -29343,7 +29353,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const rid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const draw = () => {
       const pRows = prods.map((p, i) => `<tr><td><input data-pg="${i}" value="${escapeHtml(p.g)}" placeholder="구분" style="width:70px;"></td><td><input data-pn="${i}" value="${escapeHtml(p.n)}" placeholder="품목" style="width:90px;"></td><td style="white-space:nowrap;text-align:left;"><button class="btn-ghost small-btn" data-pup="${i}" ${i ? '' : 'disabled'}>▲</button> <button class="btn-ghost small-btn" data-pdn="${i}" ${i < prods.length - 1 ? '' : 'disabled'}>▼</button> <button class="btn-ghost small-btn" data-pdel="${i}">삭제</button></td></tr>`).join('');
-      const mRows = mats.map((x, i) => `<tr><td><input data-mn="${i}" value="${escapeHtml(x.n)}" placeholder="원료 이름" style="width:110px;"></td><td><select data-mu="${i}"><option value="">직접 입력</option>${SV_SUB.slice(1).map(([s, t]) => `<option value="${s}" ${x.use === s ? 'selected' : ''}>${t} 사용량 차감</option>`).join('')}</select></td><td style="text-align:left;white-space:normal;">${x.use ? prods.map(p => `<label style="font-size:12px;white-space:nowrap;margin-right:8px;"><input type="checkbox" data-ms="${i}" value="${p.id}" ${(x.scope || []).includes(p.id) ? 'checked' : ''}> ${escapeHtml(p.g + ' ' + p.n)}</label>`).join(' ') : '<span class="lg-sm">현 재고를 직접 적음</span>'}</td><td><button class="btn-ghost small-btn" data-mdel="${i}">삭제</button></td></tr>`).join('');
+      const mRows = mats.map((x, i) => `<tr><td><input data-mn="${i}" value="${escapeHtml(x.n)}" placeholder="원료 이름" style="width:110px;"></td><td><select data-mu="${i}"><option value="">직접 입력</option>${SV_SUB.slice(1).map(([s, t]) => `<option value="${s}" ${x.use === s ? 'selected' : ''}>${t}(${SV_SUB_T[s]}) 사용량 차감</option>`).join('')}</select></td><td style="text-align:left;white-space:normal;">${x.use ? prods.map(p => `<label style="font-size:12px;white-space:nowrap;margin-right:8px;"><input type="checkbox" data-ms="${i}" value="${p.id}" ${(x.scope || []).includes(p.id) ? 'checked' : ''}> ${escapeHtml(p.g + ' ' + p.n)}</label>`).join(' ') : '<span class="lg-sm">현 재고를 직접 적음</span>'}</td><td><button class="btn-ghost small-btn" data-mdel="${i}">삭제</button></td></tr>`).join('');
       ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:12px;max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;"><b>⚙ 품목·원료 설정 <span class="lg-sm">(${SV.month.replace('-', '년 ')}월)</span></b><button class="btn-ghost small-btn" data-x>닫기</button></div>
         <p class="sub" style="margin:6px 0;">이 달의 구성을 바꿉니다. 다음 달은 이 구성을 이어 씁니다. 품목을 삭제하면 그 품목에 적은 칸도 함께 지워집니다.</p>
@@ -29492,7 +29502,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const memo = (SV.doc.memo || '').trim();
     if(memo){ r += 2; put(r, 1, '메모', { b: 1, bd: ['', '', '', ''], h: 'left' }); memo.split('\n').forEach(t => { r++; put(r, 1, t, { bd: ['', '', '', ''], h: 'left' }); }); }
     const blob = await window.PoSheet.toXlsx(g, `${mo}월`);
-    pgDownloadBlob(blob, `${mo}월 용액사용관리.xlsx`);
+    await outSave('solution', blob, `${mo}월 용액사용관리.xlsx`, m + '-01');
     writeLog('prod_solution', `용액 사용관리대장 엑셀 ${m}`).catch(() => {});
   }
   async function svOpen(){
@@ -29517,6 +29527,143 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const sb = document.getElementById('sv-set'); if(sb) sb.addEventListener('click', svSettings);
     const ib = document.getElementById('sv-import'), fi = document.getElementById('sv-file');
     if(ib && fi){ ib.addEventListener('click', () => fi.click()); fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; fi.value = ''; if(f) svImport(f).catch(e => toast('불러오지 못했습니다: ' + (e.message || e))); }); }
+  })();
+
+  // ══════════════════ 📁 내려받기 → 공유폴더 바로 저장 ══════════════════
+  //  생산 쪽에서 받는 파일(마감 PPT · 수불장 · 용액 사용관리대장 · 운행표)을 정해 둔 공유폴더에 바로 올림
+  //  설정: kv 'prod-plan-save-targets' = { 종류: { mode: 'pc'|'share'|'both', folderId(null=맨 위), path, monthly } } — 관리자·생산/물류 권한자가 📁 내려받기 저장 위치 카드에서 정함
+  //  올리기는 공유폴더 서버(dareum-files Worker)의 /api/upload — 그 폴더에 '편집' 권한이 있는 사람만 됨. 안 되면 이 PC로 내려받음
+  //  같은 이름 파일이 있으면 예전 파일은 휴지통으로 옮기고 새로 올림(올린 사람·관리자만 가능 — 안 되면 '이름 (2)'로 저장)
+  const FILES_URL = 'https://dareum-files.dareumdaleum-co.workers.dev';
+  const OUT_KEY = 'prod-plan-save-targets';
+  const OUT_KINDS = [
+    ['prod_close_ppt', '생산 마감 PPT', '생산일보.pptx'],
+    ['prod_ledger', '월간 생산 수불장', '엑셀'],
+    ['solution', '용액 사용관리대장', '엑셀'],
+    ['run_sheet', '기사님 운행표', '엑셀'],
+  ];
+  const OUT_MODES = [['pc', '이 PC로만 (지금처럼)'], ['share', '공유폴더에만'], ['both', '공유폴더 + 이 PC']];
+  let outCfg = null;
+  async function outCfgLoad(force){
+    if(outCfg && !force) return outCfg;
+    try{ const r = await window.storage.get(OUT_KEY, true); outCfg = r && r.value ? JSON.parse(r.value) : {}; }catch(e){ outCfg = outCfg || {}; }
+    return outCfg;
+  }
+  const outCan = () => !!(window.currentUser && window.currentUser.role === 'admin') || window.sectionLevel('plan') === 'full';
+  const outTok = () => (window.currentUser && window.currentUser.token) || localStorage.getItem('auth_token') || '';
+  async function filesApi(path, opt){
+    let res;
+    try{ res = await fetch(FILES_URL + path, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + outTok() }, (opt && typeof opt.body === 'string') ? { 'Content-Type': 'application/json' } : {}) })); }
+    catch(e){ throw new Error('공유폴더 서버에 연결할 수 없습니다'); }
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.error || ('오류 ' + res.status));
+    return data;
+  }
+  const outMime = (blob, name) => blob.type || (/\.pptx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : /\.xlsx$/i.test(name) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/octet-stream');
+  async function outUpload(c, blob, name, dk){
+    const list = await filesApi('/api/list'), items = list.items || [];
+    let parent = c.folderId || null, path = c.path || '공유폴더';
+    if(parent && !items.some(x => x.id === parent && x.is_folder)) throw new Error('저장 폴더를 찾을 수 없습니다(삭제됐거나 권한 없음) — 저장 위치를 다시 골라 주세요');
+    if(c.monthly){
+      const mk = String(dk || getTodayKey()).slice(0, 7);
+      let f = items.find(x => x.is_folder && (x.parent_id || null) === parent && x.name === mk);
+      if(!f) f = (await filesApi('/api/folder', { method: 'POST', body: JSON.stringify({ parent_id: parent || 'root', name: mk }) })).item;
+      parent = f.id; path += ' › ' + mk;
+    }
+    const old = items.find(x => !x.is_folder && (x.parent_id || null) === parent && x.name === name);
+    if(old){ try{ await filesApi('/api/delete', { method: 'POST', body: JSON.stringify({ id: old.id }) }); }catch(e){ /* 못 지우면 새 이름으로 저장됨 */ } }
+    const qs = `?parent=${encodeURIComponent(parent || 'root')}&name=${encodeURIComponent(name)}&type=${encodeURIComponent(outMime(blob, name))}`;
+    const r = await filesApi('/api/upload' + qs, { method: 'PUT', body: blob });
+    return path + (r.item && r.item.name !== name ? ` (${r.item.name}로 저장)` : '');
+  }
+  // 파일 내보내기: 저장 위치 설정에 따라 공유폴더 / 이 PC
+  async function outSave(kind, blob, name, dk){
+    const c = (await outCfgLoad())[kind] || {}, mode = c.mode || 'pc';
+    if(mode === 'pc'){ pgDownloadBlob(blob, name); return; }
+    if(window.TEST_MODE){ toast('테스트 모드라 공유폴더에 올리지 않고 이 PC로 내려받습니다'); pgDownloadBlob(blob, name); return; }
+    try{
+      toast('📁 공유폴더에 저장하는 중…');
+      const where = await outUpload(c, blob, name, dk);
+      toast(`📁 공유폴더 「${where}」에 저장했습니다`);
+      if(mode === 'both') pgDownloadBlob(blob, name);
+      writeLog('file_out', `공유폴더 바로 저장: ${name} → ${where}`).catch(() => {});
+    }catch(e){
+      console.error(e);
+      toast(`⚠ 공유폴더에 저장하지 못해 이 PC로 내려받습니다 — ${e.message}`, { error: true });
+      pgDownloadBlob(blob, name);
+    }
+  }
+  // 📁 내려받기 저장 위치 카드
+  async function outRender(force){
+    const box = document.getElementById('out-body'); if(!box) return;
+    const cfg = await outCfgLoad(force), can = outCan();
+    box.innerHTML = `<table class="sv-inv"><thead><tr><th>파일</th><th>받는 방법</th><th>저장할 공유폴더</th><th>월별 폴더</th></tr></thead><tbody>${OUT_KINDS.map(([k, t, ext]) => {
+      const c = cfg[k] || {}, mode = c.mode || 'pc', sh = mode !== 'pc';
+      return `<tr><th>${escapeHtml(t)} <span class="lg-sm">${escapeHtml(ext)}</span></th>`
+        + `<td style="text-align:left;"><select data-out-mode="${k}" ${can ? '' : 'disabled'}>${OUT_MODES.map(([v, l]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>`
+        + `<td style="text-align:left;white-space:normal;${sh ? '' : 'color:#aaa;'}">📁 ${escapeHtml(c.path || '공유폴더 (맨 위)')} ${can ? `<button type="button" class="btn-ghost small-btn" data-out-pick="${k}">폴더 고르기</button>` : ''}</td>`
+        + `<td><label style="font-size:12px;"><input type="checkbox" data-out-month="${k}" ${c.monthly ? 'checked' : ''} ${can ? '' : 'disabled'}> 2026-12처럼 달마다 폴더</label></td></tr>`;
+    }).join('')}</tbody></table>${can ? '' : '<div class="sub" style="margin-top:6px;">관리자·생산/물류 권한자만 바꿀 수 있습니다.</div>'}`;
+    if(!can) return;
+    box.querySelectorAll('[data-out-mode]').forEach(s => s.addEventListener('change', () => outSet(s.dataset.outMode, { mode: s.value })));
+    box.querySelectorAll('[data-out-month]').forEach(s => s.addEventListener('change', () => outSet(s.dataset.outMonth, { monthly: s.checked })));
+    box.querySelectorAll('[data-out-pick]').forEach(b => b.addEventListener('click', () => outPick(b.dataset.outPick)));
+  }
+  async function outSet(kind, patch){
+    if(!outCan()){ toast('관리자·생산/물류 권한자만 바꿀 수 있습니다'); return; }
+    let cur;
+    try{ const r = await window.storage.get(OUT_KEY, true); cur = r && r.value ? JSON.parse(r.value) : {}; }
+    catch(e){ toast('설정을 불러오지 못했습니다. 인터넷 연결을 확인해주세요', { error: true }); return; }
+    cur[kind] = Object.assign({}, cur[kind] || {}, patch);
+    try{ await window.storage.set(OUT_KEY, JSON.stringify(cur), true); }
+    catch(e){ toast('저장하지 못했습니다: ' + ((e && e.message) || e), { error: true }); return; }
+    outCfg = cur; outRender();
+    const t = (OUT_KINDS.find(x => x[0] === kind) || [])[1] || kind;
+    toast(`✅ ${t} 저장 위치를 바꿨습니다`);
+    writeLog('file_out', `내려받기 저장 위치: ${t} → ${JSON.stringify(cur[kind])}`).catch(() => {});
+  }
+  // 폴더 고르기: 내가 '편집' 권한이 있는 폴더만 고를 수 있음
+  async function outPick(kind){
+    let data;
+    try{ data = await filesApi('/api/list'); }
+    catch(e){ toast('공유폴더 목록을 불러오지 못했습니다: ' + e.message + (/(로그인|권한|401|403)/.test(e.message) ? ' (공유폴더 권한이 있어야 합니다)' : ''), { error: true }); return; }
+    const items = data.items || [], folders = items.filter(x => x.is_folder);
+    const kids = new Map(); folders.forEach(f => { const p = f.parent_id || ''; if(!kids.has(p)) kids.set(p, []); kids.get(p).push(f); });
+    kids.forEach(a => a.sort((x, y) => x.name.localeCompare(y.name, 'ko')));
+    const byId = new Map(folders.map(f => [f.id, f]));
+    const pathOf = id => { const a = []; let f = byId.get(id), n = 0; while(f && n++ < 50){ a.unshift(f.name); f = byId.get(f.parent_id); } return a.join(' › '); };
+    const cur = ((outCfg || {})[kind] || {}).folderId || '';
+    const rows = [];
+    const walk = (pid, depth) => (kids.get(pid) || []).forEach(f => { rows.push({ f, depth }); walk(f.id, depth + 1); });
+    walk('', 0);
+    const rootOk = data.rootLvl === 'edit';
+    let ov = document.getElementById('out-pick-ov'); if(ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'out-pick-ov';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const t = (OUT_KINDS.find(x => x[0] === kind) || [])[1] || kind;
+    ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:12px;max-width:480px;width:100%;max-height:85vh;overflow:auto;padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><b>📁 ${escapeHtml(t)} 저장 폴더</b><button class="btn-ghost small-btn" data-x>닫기</button></div>
+      <p class="sub" style="margin:6px 0 10px;">회색 폴더는 내게 올리기 권한이 없는 폴더입니다. 새 폴더는 공유폴더 화면에서 먼저 만들어 주세요.</p>
+      <div style="font-size:13.5px;line-height:1.9;">
+        <label style="display:block;${rootOk ? '' : 'color:#aaa;'}"><input type="radio" name="out-f" value="" ${cur ? '' : 'checked'} ${rootOk ? '' : 'disabled'}> 📁 공유폴더 (맨 위)</label>
+        ${rows.map(({ f, depth }) => { const ok = f.lvl === 'edit'; return `<label style="display:block;padding-left:${(depth + 1) * 18}px;${ok ? '' : 'color:#aaa;'}"><input type="radio" name="out-f" value="${f.id}" ${cur === f.id ? 'checked' : ''} ${ok ? '' : 'disabled'}> 📁 ${escapeHtml(f.name)}</label>`; }).join('')}
+        ${rows.length ? '' : '<div class="sub">폴더가 없습니다.</div>'}
+      </div>
+      <div style="margin-top:12px;text-align:right;"><button class="btn-primary" data-ok>이 폴더로</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => {
+      if(e.target === ov || e.target.closest('[data-x]')){ ov.remove(); return; }
+      if(e.target.closest('[data-ok]')){
+        const sel = ov.querySelector('input[name="out-f"]:checked'); if(!sel){ toast('폴더를 골라 주세요'); return; }
+        const id = sel.value || null;
+        ov.remove();
+        outSet(kind, { folderId: id, path: id ? '공유폴더 › ' + pathOf(id) : '공유폴더 (맨 위)', mode: ((outCfg || {})[kind] || {}).mode && outCfg[kind].mode !== 'pc' ? outCfg[kind].mode : 'share' });
+      }
+    });
+  }
+  (function wireOut(){
+    const fold = document.getElementById('out-fold'); if(!fold) return;
+    fold.addEventListener('toggle', () => { if(fold.open) outRender(true); });
   })();
 
   // ══════════════════ 폐기 사진 (원물 제조 폐기 · 자재 사용/로스) ══════════════════
