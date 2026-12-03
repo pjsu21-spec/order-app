@@ -1239,6 +1239,7 @@
   .sample-pill.ok{ background:#e3f3e9; color:#2f7d4f; }
   .sample-pill.wait{ background:#fff3d6; color:#9a6a00; }
   .sample-pill.off{ background:#eee; color:#777; }
+  .sample-pill.lab-lock{ background:#e8e4f7; color:#5b3fa8; margin-left:4px; }
   .sample-who{ font-size:13px; color:var(--muted); margin-top:6px; }
   .sample-prod{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:5px; font-size:13px; color:var(--muted); }
   .sample-prod b{ color:var(--ink); }
@@ -3171,7 +3172,7 @@
         <b>🧪 샘플 신청</b>에서 품목의 생산 방식을 <b>연구실 생산</b>으로 고른 신청이 여기에 모입니다. 따로 연락하지 않아도 됩니다.
         아직 접수하지 않은 의뢰가 있으면 홈 화면 <b>연구소</b> 타일에 빨간 숫자가 뜹니다.
         처음 화면은 <b>📅 캘린더</b>(출고일 = 요구 기한 기준 한 달, 색: 빨강 미접수 · 노랑 접수·제작 중 · 초록 제작 완료)이고, 위의 <b>📋 목록</b>을 누르면 기간·상태로 거르는 표로 바뀝니다. 캘린더에서 날짜를 누르면 그날 의뢰가 아래에 표로 나옵니다.
-        의뢰를 확인하면 <b>접수</b>, 다 만들면 <b>제작 완료</b>를 누르세요 (누가 언제 눌렀는지 남습니다). 신청 내용을 수정하거나 취소하는 것은 샘플 신청 탭에서 합니다.
+        의뢰를 확인하면 <b>접수</b>, 샘플을 전달한 뒤 마지막에 <b>제작 완료</b>를 누르세요 (누가 언제 눌렀는지 남습니다). 신청 내용을 수정하거나 취소하는 것은 샘플 신청 탭에서 하며, <b>제작 완료된 신청은 🔒 잠겨 수정·취소할 수 없습니다</b> (바꿔야 하면 여기서 「제작 중으로」 되돌리기).
         이 탭은 권한이 있는 직원에게만 보입니다. 권한(보기 · 담당 · 연구소 관리자)은 아래 <b>👥 연구소 권한</b>(연구소 관리자) 또는 <b>🛠 관리자 → 사용자 권한</b>의 '연구소' 칸에서 줍니다.
       </div></details>
       <div id="lab-body"></div>
@@ -19052,6 +19053,25 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   // 신청 전체 요약값: 모두 같으면 그 방식, 섞여 있으면 '혼합' (목록 정렬·예전 화면 호환용)
   const sampleSummaryPm = items => { const s = [...new Set(items.map(i => i.production_method).filter(Boolean))]; return s.length === 1 ? s[0] : (s.length > 1 ? '혼합' : ''); };
   let sampleRows = [], sampleUsers = [], sampleInited = false, sampleEditId = null, sampleItems = [], sampleLoadErr = '';
+  // 연구소에서 '제작 완료'(샘플 전달 후 최종)로 표시한 신청: { [신청 id]: {st:'done', by, at} } — kv 'lab-state'. 이 신청은 수정·취소·확인 취소를 막음
+  //  (연구소 탭에서 '제작 중으로' 되돌리면 다시 수정 가능)
+  let sampleLabDone = {};
+  const sampleLabLocked = r => !!(r && sampleLabDone[String(r.id)]);
+  async function sampleLabLoad(){
+    try{ const s = await window.storage.get('lab-state', true); const v = s && s.value ? JSON.parse(s.value) : null; const m = {};
+      if(v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(id => { if(v[id] && v[id].st === 'done') m[id] = v[id]; });
+      sampleLabDone = m; }catch(e){ /* 못 읽으면 그대로 (화면 잠금만 영향) */ }
+  }
+  // 저장 직전에 서버의 최신 상태로 한 번 더 확인 (다른 사람이 화면을 연 사이 제작 완료를 눌렀을 수 있음)
+  async function sampleLabGuard(id){
+    await sampleLabLoad();
+    if(!sampleLabDone[String(id)]) return false;
+    toast('연구소에서 제작 완료 처리된 신청이라 수정할 수 없습니다 (바꿔야 하면 연구소에 「제작 중으로」 되돌려 달라고 요청하세요)');
+    return true;
+  }
+  const sampleLabPill = r => { const x = sampleLabDone[String(r.id)]; if(!x) return '';
+    const at = x.at ? new Date(x.at) : null, t = at && !isNaN(at) ? ` ${at.getMonth() + 1}/${at.getDate()}` : '';
+    return `<span class="sample-pill lab-lock" title="연구소 제작 완료${x.by ? ' · ' + escapeHtml(x.by) : ''}${t} — 수정·취소할 수 없습니다. 바꿔야 하면 연구소 탭에서 '제작 중으로' 되돌리세요">🔒 제작 완료</span>`; };
   const sEl = id => document.getElementById(id);
   const sampleMe = () => window.currentUser || {};
   function sampleLevel(){
@@ -19076,6 +19096,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     sampleLoadErr = '';
     try{
       sampleRows = await sbQuery('sample_requests', '?order=ship_at.desc&limit=1000');
+      await sampleLabLoad();
       if(!sampleUsers.length){
         // 대리 신청 목록(주문 취합)과 부서 자동 입력·부서 목록에 쓴다
         sampleUsers = (await apiUsersBasic()).filter(x => x.is_active !== false);
@@ -19361,6 +19382,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
         const cd = [...new Set([...sampleClosedDays(newR), ...sampleClosedDays(oldR)])].sort();
         if(cd.length){ toast(sampleClosedMsg(cd)); return; }
       } }
+    if(sampleEditId && await sampleLabGuard(sampleEditId)) return;
     const btn = sEl('sample-submit'); btn.disabled = true;
     try{
       if(sampleEditId){
@@ -19443,6 +19465,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   // ── 신청 내역 ──
   function sampleCanEditRow(r){
     if(r.status === '취소') return false;
+    if(sampleLabLocked(r)) return false;   // 연구소 제작 완료 → 아무도 수정·취소 못 함
     if(sampleCan('collect')) return true;
     const me = sampleMe();
     return sampleCan('request') && r.status === '신청' && (r.requester_id === me.id || r.created_by_id === me.id);
@@ -19539,6 +19562,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   }
   async function sampleSetStatus(r, patch, logMsg, okMsg){
     if(patch && patch.status === '취소'){ const cd = sampleClosedDays(r); if(cd.length){ toast(sampleClosedMsg(cd)); return; } }
+    if(patch && patch.status !== '확인' && await sampleLabGuard(r.id)){ sampleRenderList(); return; }
     try{
       const out = await samplePatch(r.id, patch);
       if(!out.length){ toast('처리하지 못했습니다. 새로고침 후 다시 시도해주세요'); }
@@ -19553,7 +19577,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(sampleCan('collect') && r.status === '신청') a.push({ label: '확인 처리', short: '확인', cls: 'btn-primary', fn: () => sampleSetStatus(r,
       { status: '확인', confirmed_by_id: me.id, confirmed_by_name: me.display_name, confirmed_at: new Date().toISOString() },
       `샘플 신청 확인: ${r.requester_name} ${sampleFmtShip(r.ship_at)}`, '확인 처리했습니다') });
-    if(sampleCan('collect') && r.status === '확인') a.push({ label: '확인 취소', short: '확인취소', cls: 'btn-ghost', fn: () => sampleSetStatus(r,
+    if(sampleCan('collect') && r.status === '확인' && !sampleLabLocked(r)) a.push({ label: '확인 취소', short: '확인취소', cls: 'btn-ghost', fn: () => sampleSetStatus(r,
       { status: '신청', confirmed_by_id: null, confirmed_by_name: null, confirmed_at: null },
       `샘플 신청 확인 취소: ${r.requester_name} ${sampleFmtShip(r.ship_at)}`, '확인을 취소했습니다') });
     if(sampleCanEditRow(r)) a.push({ label: '수정', short: '수정', cls: 'btn-ghost', fn: () => sampleStartEdit(r) });
@@ -19574,6 +19598,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day || '')){ toast('발주서 반영일을 선택해주세요'); return false; }
     if(day > shipDay){ toast('발주서 반영일은 출고일보다 늦을 수 없습니다'); return false; }
     if(day < sampleAddDays(shipDay, -SAMPLE_PROD_DAYS_BACK)){ toast(`발주서 반영일은 출고일 ${SAMPLE_PROD_DAYS_BACK}일 전까지만 지정할 수 있습니다`); return false; }
+    if(await sampleLabGuard(r.id)){ sampleRenderList(); return false; }
     const items = (r.items || []).map(i => { const o = Object.assign({}, i); if(day === shipDay) delete o.production_date; else o.production_date = day; return o; });
     let done = false;
     try{
@@ -19592,6 +19617,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   // 신청 전체를 '재고 출고'로 표시/해제 — 표시하면 출고 전날 생산(생산일 = 출고일 −1, 이미 앞날로 정해 뒀으면 그대로) + 출고일 발주서에 (재고 사용) 줄
   //  해제하면 출고일 당일 생산으로 되돌림. 생산일을 출고일로 바꾸면 '생산 없이 있는 재고로 출고'
   async function sampleSetFromStock(r, on){
+    if(await sampleLabGuard(r.id)){ sampleRenderList(); return false; }
     const shipDay = sampleDayKey(r.ship_at), prevDay = sampleAddDays(shipDay, -1);
     const items = (r.items || []).map(i => {
       const o = Object.assign({}, i);
@@ -19752,7 +19778,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
         <td class="nw">${samplePmCell(r)}</td>
         <td class="items">${sampleItemsText(r)}</td>
         <td class="note">${r.note ? escapeHtml(r.note).replace(/\n/g, '<br>') : ''}</td>
-        <td class="status">${pill}</td>
+        <td class="status">${pill}${sampleLabPill(r)}</td>
         <td class="nw confirmer">${r.status === '확인' ? `<b>${escapeHtml(r.confirmed_by_name || '')}</b><div class="sub-line">${escapeHtml(r.confirmed_at ? sampleFmtAt(r.confirmed_at) : '')}</div>` : ''}</td>
         <td class="acts"></td>`;
       if(r.status !== '취소') tr.querySelector('td.pd').appendChild(sampleProdDayControl(r));
@@ -19777,7 +19803,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       const card = document.createElement('div');
       card.className = 'sample-card ' + (r.status === '확인' ? 'confirmed' : r.status === '취소' ? 'canceled' : '');
       card.innerHTML = `
-        <div class="sample-card-head"><div class="when">${escapeHtml(sampleFmtShip(r.ship_at))}<span class="meth">${escapeHtml(r.ship_method || '')}</span></div>${pill}</div>
+        <div class="sample-card-head"><div class="when">${escapeHtml(sampleFmtShip(r.ship_at))}<span class="meth">${escapeHtml(r.ship_method || '')}</span></div><div>${pill}${sampleLabPill(r)}</div></div>
         <div class="sample-who">신청자 <b>${escapeHtml(r.requester_name || '')}</b>${proxy ? ` <small>(${escapeHtml(r.created_by_name || '')} 대리 신청)</small>` : ''} · 신청 ${escapeHtml(sampleFmtAt(r.created_at))}</div>
         ${(r.requester_dept || r.production_method) ? `<div class="sample-prod">${r.requester_dept ? `<span>요청 부서 <b>${escapeHtml(r.requester_dept)}</b></span>` : ''}${r.production_method ? `<span class="pm">${escapeHtml(r.production_method)}</span>` : ''}</div>` : ''}
         <div class="sample-pdrow"></div>
