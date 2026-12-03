@@ -5,6 +5,8 @@
 //  · 품목 목록: 'mkt-report-settings' = { items: [{ key, name, l, m, s }] } (없으면 기본: 대추방울토마토 · 찰토마토 · 딸기 · 스테비아토마토)
 //  · 매일 아침 pg_cron 이 { action: 'cron' } 으로 부름 (시세리포트_자동실행_SQL.sql) → 어제(한국 시간) 자료를 받음. 로그인 없이 부르면 30분에 한 번만 실제로 받음
 //  · 화면(관리자 로그인 토큰 x-app-token)에서 { action: 'run', date, only? } → 그날 자료를 바로 다시 받음 (only: 품목 key 목록이면 그 품목만 받아 끼워 넣음) / { action: 'goods', q } → 품목 코드 찾기 (품목 추가용)
+//  · 공휴일: 같은 키로 '한국천문연구원_특일 정보'(getRestDeInfo)에서 올해·내년 공휴일을 받아 'kr-holidays' = { updatedAt, years, days:{ 'YYYY-MM-DD': 이름 } } 에 저장
+//    (매일 아침 cron 때 7일 지났으면 다시 받음 / 화면 관리자 { action: 'holidays' } → 바로 다시 받음). 화면은 출고일·주간 계획 휴무에 씀
 //  필요한 비밀값(Supabase → Edge Functions → Secrets): DATA_GO_KR_KEY (공공데이터포털 일반 인증키)
 //  자동으로 있는 값: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (저장용)
 //  배포할 때 'JWT 확인(Verify JWT)'은 끔 — 이 시스템은 자체 로그인 토큰을 씀.
@@ -24,6 +26,8 @@ export const DEFAULT_ITEMS = [
 ];
 const FIELDS = 'whsl_mrkt_nm,gds_sclsf_nm,grd_nm,sz_nm,plor_nm,unit_nm,unit_qty,unit_tot_qty,totprc,lwprc,hgprc,pkg_nm,trd_se';
 const KEEP_DAYS = 180;   // 요약(index)에 남길 날짜 수
+const HOL_API = 'https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo';
+const HOL_REFRESH_MS = 7 * 86400e3;
 
 const p2 = n => String(n).padStart(2, '0');
 export function kstDay(offset = 0, now = Date.now()) {
@@ -203,6 +207,33 @@ export function indexWith(idx, rep) {
   return { ...(idx || {}), dates: Object.fromEntries(keep.map(d => [d, dates[d]])) };
 }
 
+// 공휴일: 해마다 12달을 한 달씩 받음 (solYear만 주면 일부 달만 오는 경우가 있어 달마다). isHoliday 'Y'만. 같은 날 두 개면 '·'로 이음
+export async function fetchHolidays(key, fetchFn, years) {
+  const days = {};
+  for (const y of years) {
+    for (let m = 1; m <= 12; m++) {
+      const url = `${HOL_API}?serviceKey=${encodeURIComponent(key)}&solYear=${y}&solMonth=${p2(m)}&numOfRows=50&_type=json`;
+      const r = await fetchFn(url);
+      const t = await r.text();
+      let j = null;
+      try { j = JSON.parse(t); } catch (e) { throw new Error('공휴일 정보 응답 오류: ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)); }
+      const h = j && j.response && j.response.header;
+      if (h && h.resultCode && String(h.resultCode) !== '00') throw new Error(`공휴일 정보 오류 ${h.resultCode} ${h.resultMsg || ''}`.trim());
+      let it = j && j.response && j.response.body && j.response.body.items ? j.response.body.items.item : null;
+      if (!it) continue;
+      if (!Array.isArray(it)) it = [it];
+      it.forEach(x => {
+        if (String(x.isHoliday) !== 'Y') return;
+        const d = String(x.locdate);
+        if (!/^\d{8}$/.test(d)) return;
+        const k = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, nm = String(x.dateName || '공휴일').trim();
+        days[k] = days[k] && !days[k].split('·').includes(nm) ? days[k] + '·' + nm : (days[k] || nm);
+      });
+    }
+  }
+  return days;
+}
+
 // deps: { env(name), fetch, waitUntil?(promise), now?() } — 시험할 때 바꿔 끼움
 export async function handle(req, deps) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -247,7 +278,23 @@ export async function handle(req, deps) {
   const denied = async () => (await loggedIn()) ? json({ ok: false, error: '관리자만 할 수 있습니다' }, 403) : json({ ok: false, error: 'login required' }, 401);
 
   const call = makeApi(key, deps.fetch);
+  // 올해·내년 공휴일을 받아 저장. 올해 공휴일이 0개면(응답 이상) 저장하지 않음 — 지금 값을 지우지 않게
+  const refreshHolidays = async () => {
+    const y = Number(kstDay(0, now).slice(0, 4));
+    const got = await fetchHolidays(key, deps.fetch, [y, y + 1]);
+    if (!Object.keys(got).some(k => k.startsWith(y + '-'))) throw new Error(`${y}년 공휴일을 받지 못했습니다 (특일 정보 활용 신청 직후라면 1~2시간 뒤 다시)`);
+    const prev = await kvGet('kr-holidays').catch(() => null);
+    const days = {};
+    Object.entries((prev && prev.days) || {}).forEach(([k, v]) => { const ky = Number(k.slice(0, 4)); if (ky >= y - 1 && ky < y) days[k] = v; });   // 작년 것은 남김
+    Object.assign(days, got);
+    await kvSet('kr-holidays', { updatedAt: new Date(now).toISOString(), years: [y, y + 1], days });
+    return { count: Object.keys(got).length, next: Object.keys(got).sort().filter(k => k >= kstDay(0, now)).slice(0, 3).map(k => ({ date: k, name: got[k] })) };
+  };
   try {
+    if (action === 'holidays') {
+      if (!(await isAdmin())) return denied();
+      return json({ ok: true, ...(await refreshHolidays()) });
+    }
     if (action === 'goods') {
       if (!(await isAdmin())) return denied();
       const q = String(body.q || '').trim();
@@ -295,7 +342,12 @@ export async function handle(req, deps) {
     if (now - lastAt < 30 * 60e3 && !(await loggedIn())) return json({ ok: true, skipped: 'recent' });
     const day = kstDay(-1, now);
     await kvSet('mkt-report-index', { ...(idx || {}), lastRunAt: new Date(now).toISOString() });   // 실행 중 표시 (겹쳐 부르지 않게)
-    const job = run(day).catch(e => console.error('market-report', e));
+    const job = (async () => {
+      await run(day).catch(e => console.error('market-report', e));
+      // 공휴일은 7일에 한 번 (실패해도 시세 리포트와 무관)
+      const hol = await kvGet('kr-holidays').catch(() => null);
+      if (!hol || !hol.updatedAt || now - Date.parse(hol.updatedAt) > HOL_REFRESH_MS) await refreshHolidays().catch(e => console.error('holidays', e));
+    })();
     if (deps.waitUntil) { deps.waitUntil(job); return json({ ok: true, started: day }); }
     await job;
     return json({ ok: true, done: day });

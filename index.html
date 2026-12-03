@@ -1591,6 +1591,11 @@
       <button class="btn-ghost small-btn" id="cleanup-now-btn">지금 정리하기</button>
     </div>
     <div class="row" style="margin-top:8px; align-items:center;">
+      <label style="font-size:12px;color:var(--muted);">🎌 공휴일 :</label>
+      <span id="kr-hol-info" style="font-size:12px;color:var(--muted);"></span>
+      <button class="btn-ghost small-btn" id="kr-hol-btn">공휴일 보기·근무일 지정</button>
+    </div>
+    <div class="row" style="margin-top:8px; align-items:center;">
       <label style="font-size:12px;color:var(--muted);">암호 걸린 주문 파일 암호 :</label>
       <input type="text" id="order-file-pw" style="width:80px;" value="1111" autocomplete="off">
       <span style="font-size:12px;color:var(--muted);">(네이버 스마트스토어 등에서 이 암호로 내려받으면 올릴 때 자동으로 풉니다)</span>
@@ -7231,7 +7236,7 @@ function mnShow(id, keepScroll) {
   const LOAD_STATE_KEYS = ['dictionary', 'companies', 'delivery-date', 'orders-by-date', 'thirdparty-lineitems', 'raw-materials', 'previous-stock',
     'raw-material-usage', 'company-categories', 'retention-months', 'internal-order-counters', 'uploaded-original-files', 'sender-info',
     'production-template-b64', 'sku-group-map', 'sku-column-map', 'tracking-col-mappings', 'ecount-settings', 'sales-by-date', 'delivery-fee-items',
-    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'online-option-codes', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close'];
+    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'online-option-codes', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close', 'kr-holidays', 'kr-holidays-work'];
   // soft=true (화면에서 '새로고침'을 누른 경우): 서버 연결에 실패하면 예외를 던지고 화면의 현재 내용을 그대로 둠
   async function loadState(soft){
     if(window.storage.prefetch){
@@ -7248,6 +7253,7 @@ function mnShow(id, keepScroll) {
       const parsed = c ? JSON.parse(c.value) : [];
       companies = parsed.map(item => typeof item === 'string' ? { name: item, isThirdParty: false } : item);
     }catch(e){ companies = []; }
+    await krHolLoad();
 
     try{
       const staff = await window.storage.get('staff-name');
@@ -7950,7 +7956,11 @@ function mnShow(id, keepScroll) {
     // 상단 빨간 바의 납품일 (발주취합 어느 탭에서든 보이고 바꿀 수 있음)
     const ti = document.getElementById('topbar-date-input'), tw = document.getElementById('topbar-date-wd');
     if(ti && document.activeElement !== ti) ti.value = currentDateKey || '';
-    if(tw) tw.textContent = currentDateKey ? '(' + '일월화수목금토'[new Date(currentDateKey + 'T00:00:00').getDay()] + ')' : '';
+    if(tw){
+      const hn = currentDateKey ? krHolName(currentDateKey) : '';
+      tw.textContent = currentDateKey ? '(' + '일월화수목금토'[new Date(currentDateKey + 'T00:00:00').getDay()] + ')' + (hn ? ' 🎌' + hn + (krHolOff(currentDateKey) ? '' : '(근무)') : '') : '';
+    }
+    try{ krHolInfo(); }catch(e){ /* 공휴일 안내는 부가 */ }
     try{ prodCloseUi(); }catch(e){ /* 마감 표시는 부가 */ }
   }
 
@@ -8762,13 +8772,70 @@ function mnShow(id, keepScroll) {
   }
   const fmtDateKey = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   function dowLabel(k){ const d = parseDateKey(k); return d ? DOW_KO[d.getDay()] : ''; }
-  // 기본 출고일: 생산일 다음날. 토요일은 생산 휴무(토요일 출고분은 금요일에 함께 출고)라 토·일요일이면 다음 월요일로
+  // ── 공휴일 ──
+  //  kv 'kr-holidays' = { updatedAt, years, days:{ 'YYYY-MM-DD': 이름 } } — 서버 함수 market-report가 공공데이터포털 특일 정보에서 매주 받음
+  //  kv 'kr-holidays-work' = { 'YYYY-MM-DD': true } — 공휴일이지만 회사는 근무하는 날 (관리자가 지정). 나머지 공휴일은 휴무로 봄
+  let krHol = {}, krHolWork = {}, krHolAt = '';
+  async function krHolLoad(){
+    try{ const v = await kvReadJson('kr-holidays'); krHol = (v && v.days && typeof v.days === 'object') ? v.days : {}; krHolAt = (v && v.updatedAt) || ''; }catch(e){ /* 없으면 주말만 */ }
+    try{ const w = await kvReadJson('kr-holidays-work'); krHolWork = (w && typeof w === 'object' && !Array.isArray(w)) ? w : {}; }catch(e){ /* 없으면 전부 휴무 */ }
+  }
+  const krHolName = k => krHol[k] || '';
+  const krHolOff = k => !!krHol[k] && !krHolWork[k];   // 공휴일이고 근무 지정이 없으면 휴무
+  window.krHolName = krHolName; window.krHolOff = krHolOff;
+  // 기본 출고일: 생산일 다음날. 토요일은 생산 휴무(토요일 출고분은 금요일에 함께 출고)라 토·일요일이면 다음 월요일로. 휴무 공휴일도 건너뜀
   function nextShipDate(dateKey){
     const d = parseDateKey(dateKey);
     if(!d) return '';
     d.setDate(d.getDate() + 1);
-    while(d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+    for(let n = 0; n < 14 && (d.getDay() === 0 || d.getDay() === 6 || krHolOff(fmtDateKey(d))); n++) d.setDate(d.getDate() + 1);
     return fmtDateKey(d);
+  }
+  // 공휴일 보기·근무일 지정 (발주취합 › 날짜 설정 줄의 버튼)
+  function krHolInfo(){
+    const el = document.getElementById('kr-hol-info'); if(!el) return;
+    const today = getTodayKey(), next = Object.keys(krHol).sort().filter(k => k >= today && krHolOff(k)).slice(0, 2);
+    el.textContent = Object.keys(krHol).length ? (next.length ? '다음 휴무: ' + next.map(k => `${Number(k.slice(5, 7))}/${Number(k.slice(8))} ${krHol[k]}`).join(', ') : '앞으로 휴무 공휴일 없음') : '아직 받지 않음 (매일 아침 시세 리포트 때 자동으로 받음)';
+  }
+  function krHolOpen(){
+    const admin = !!(window.currentUser && window.currentUser.role === 'admin');
+    const today = getTodayKey(), keys = Object.keys(krHol).sort().filter(k => k >= today);
+    let ov = document.getElementById('kr-hol-ov'); if(ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'kr-hol-ov';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const rows = keys.map(k => `<tr><td style="padding:4px 8px;white-space:nowrap;">${Number(k.slice(5, 7))}/${Number(k.slice(8))} (${dowLabel(k)})${k.slice(0, 4) !== today.slice(0, 4) ? ' <span style="color:var(--muted);font-size:11px;">' + k.slice(0, 4) + '</span>' : ''}</td><td style="padding:4px 8px;">${escapeHtmlSimple(krHol[k])}</td><td style="padding:4px 8px;text-align:center;"><label style="font-size:12px;"><input type="checkbox" data-kr-work="${k}" ${krHolWork[k] ? 'checked' : ''} ${admin ? '' : 'disabled'}> 근무</label></td></tr>`).join('');
+    ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:12px;max-width:440px;width:100%;max-height:85vh;overflow:auto;padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>🎌 공휴일</b><button class="btn-ghost small-btn" data-kr-close>닫기</button></div>
+      <p style="font-size:12px;color:var(--muted);margin:6px 0 10px;">공휴일은 휴무로 봐서 <b>기본 출고일</b>과 <b>새 주간 계획의 휴무</b>에서 건너뜁니다. 회사가 일하는 날은 「근무」에 체크하세요${admin ? '' : ' (관리자만 바꿀 수 있음)'}.${krHolAt ? ' · 받은 시각 ' + new Date(krHolAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+      ${keys.length ? `<table style="width:100%;border-collapse:collapse;font-size:13px;">${rows}</table>` : '<p style="font-size:13px;">아직 받은 공휴일이 없습니다.</p>'}
+      ${admin ? '<div style="margin-top:10px;"><button class="btn-ghost small-btn" data-kr-refresh>지금 다시 받기</button> <span data-kr-msg style="font-size:12px;color:var(--muted);"></span></div>' : ''}
+    </div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', async ev => {
+      if(ev.target === ov || ev.target.closest('[data-kr-close]')){ ov.remove(); return; }
+      if(ev.target.closest('[data-kr-refresh]')){
+        const msg = ov.querySelector('[data-kr-msg]'), btn = ev.target.closest('[data-kr-refresh]');
+        btn.disabled = true; msg.textContent = '받는 중…';
+        try{
+          const tok = (window.currentUser && window.currentUser.token) || localStorage.getItem('auth_token') || '';
+          const res = await fetch(`${SB_URL}/functions/v1/market-report`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY, 'x-app-token': tok }, body: JSON.stringify({ action: 'holidays' }) });
+          let j = null; try{ j = await res.json(); }catch(e){}
+          if(!res.ok || !j || j.ok === false) throw new Error((j && j.error) || `서버 함수 응답 ${res.status}`);
+          await krHolLoad(); krHolInfo(); updateCurrentDateBadge(); krHolOpen(); toast(`공휴일 ${j.count}일을 받았습니다`);
+        }catch(e){ btn.disabled = false; msg.textContent = '⚠ ' + e.message; }
+      }
+    });
+    ov.addEventListener('change', async ev => {
+      const cb = ev.target.closest('[data-kr-work]'); if(!cb || !admin) return;
+      const k = cb.getAttribute('data-kr-work');
+      try{
+        const w = (await kvReadJson('kr-holidays-work').catch(() => null)) || {};   // 서버 최신본에 이 날짜만 반영
+        if(cb.checked) w[k] = true; else delete w[k];
+        Object.keys(w).forEach(d => { if(d < today) delete w[d]; });   // 지난 날짜는 정리
+        await window.storage.set('kr-holidays-work', JSON.stringify(w), true);
+        krHolWork = w; krHolInfo(); updateCurrentDateBadge();
+      }catch(e){ cb.checked = !cb.checked; toast('저장하지 못했습니다: ' + e.message, { error: true }); }
+    });
   }
   // ── 한 거래처의 출고 건 나누기 ──
   // 같은 날 한 거래처가 두 가지 방식으로 나가는 경우(예: 오전 직접 픽업 / 오후 우리 쪽 배차)를 위해, 합계는 발주(ordersByDate)에 그대로 두고
@@ -13937,6 +14004,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('cleanup-now-btn').addEventListener('click', ()=>{
     cleanupOldData(false);
   });
+  document.getElementById('kr-hol-btn').addEventListener('click', krHolOpen);
 
   document.getElementById('parse-btn').addEventListener('click', ()=>{
     const text = document.getElementById('msg-input').value;
@@ -27408,7 +27476,10 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(!force && wpLoaded === wpMonday) return;
     const mk = wpMonday;
     for(const K of WP_KINDS){
-      try{ const r = await window.storage.get(K.key + mk, true); wpData[K.k] = wpNorm(r ? JSON.parse(r.value) : null); }
+      try{
+        const r = await window.storage.get(K.key + mk, true); wpData[K.k] = wpNorm(r ? JSON.parse(r.value) : null);
+        if(!r) for(let i = 0; i < 7; i++) if(window.krHolOff && window.krHolOff(sampleAddDays(mk, i))) wpData[K.k].off[i] = true;   // 새 주: 휴무 공휴일은 휴무로 시작
+      }
       catch(e){ wpData[K.k] = wpNorm(null); wpData[K.k]._err = true; }
     }
     if(!wpCost) wpCost = await costSpecLoad();
@@ -27468,7 +27539,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     let hh = '<thead><tr><th>품목</th>';
     for(let i = 0; i < 7; i++){
       const day = wpDay(i);
-      hh += `<th class="${d.off[i] ? 'wp-off' : ''}">${WP_DOW[i]}<span class="wp-dlabel">${Number(day.slice(5, 7))}/${Number(day.slice(8))}</span><label class="wp-offl"><input type="checkbox" class="wp-off-cb" data-i="${i}" ${d.off[i] ? 'checked' : ''} ${can && !d._err ? '' : 'disabled'}>휴무</label></th>`;
+      hh += `<th class="${d.off[i] ? 'wp-off' : ''}">${WP_DOW[i]}<span class="wp-dlabel">${Number(day.slice(5, 7))}/${Number(day.slice(8))}</span>${window.krHolName && window.krHolName(day) ? `<span class="wp-dlabel" style="color:#C0392B;">🎌${escapeHtmlSimple(window.krHolName(day))}</span>` : ''}<label class="wp-offl"><input type="checkbox" class="wp-off-cb" data-i="${i}" ${d.off[i] ? 'checked' : ''} ${can && !d._err ? '' : 'disabled'}>휴무</label></th>`;
     }
     hh += '<th>합계</th><th></th></tr></thead>';
     t.innerHTML = hh;
@@ -27559,7 +27630,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const off = i => P.items.length ? P.off[i] : S.off[i];
     const q = (d, id, i) => d.off[i] ? 0 : Number((d.qty[id] || {})[i]) || 0;
     let h = `<div class="wpb" id="wp-board-inner"><h4>🗓 ${Number(wpMonday.slice(5, 7))}/${Number(wpMonday.slice(8))} 주간 계획 — 생산 (영업)</h4><table><thead><tr><th>품목</th>`;
-    for(let i = 0; i < 7; i++){ const day = wpDay(i); h += `<th class="${off(i) ? 'off' : ''}">${WP_DOW[i]} ${Number(day.slice(5, 7))}/${Number(day.slice(8))}${off(i) ? '<br>휴무' : ''}</th>`; }
+    for(let i = 0; i < 7; i++){ const day = wpDay(i); h += `<th class="${off(i) ? 'off' : ''}">${WP_DOW[i]} ${Number(day.slice(5, 7))}/${Number(day.slice(8))}${off(i) ? '<br>' + (window.krHolName && window.krHolName(day) ? escapeHtmlSimple(window.krHolName(day)) : '휴무') : ''}</th>`; }
     h += '<th>합계</th></tr></thead><tbody>';
     const tp = [0, 0, 0, 0, 0, 0, 0], ts = [0, 0, 0, 0, 0, 0, 0];
     ids.forEach(id => {
