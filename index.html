@@ -13029,8 +13029,18 @@ function mnShow(id, keepScroll) {
       const delBtn = document.createElement('button');
       delBtn.className = 'btn-danger small-btn';
       delBtn.textContent = '삭제';
+      delBtn.title = '한 번 누르면 확인 표시, 3초 안에 한 번 더 누르면 삭제';
+      let delArmT = 0;
       delBtn.addEventListener('click', ()=>{
         if(prodCloseBlocked(currentDateKey)) return;
+        // 실수 방지: 첫 번째 클릭은 '한 번 더 누르면 삭제'로 바꾸기만 하고, 3초 안에 다시 누르면 삭제
+        if(!delArmT){
+          delBtn.textContent = '한 번 더 누르면 삭제';
+          delBtn.style.cssText = 'background:var(--danger,#c0392b); color:#fff; border-color:var(--danger,#c0392b);';
+          delArmT = setTimeout(() => { delArmT = 0; delBtn.textContent = '삭제'; delBtn.style.cssText = ''; }, 3000);
+          return;
+        }
+        clearTimeout(delArmT); delArmT = 0;
         const orders = currentOrders();
         if(r.itemId && orders[r.company]){
           orders[r.company][r.itemId] = (orders[r.company][r.itemId] || 0) - r.qty;
