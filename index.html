@@ -1384,6 +1384,23 @@
   }
   .date-chip{ background:#fff; color:var(--ink); border:1px solid var(--line); font-size:12px; font-weight:600; padding:5px 10px; border-radius:100px; cursor:pointer; }
   .date-chip.active{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .sd-fold{ width:100%; }
+  .sd-fold > summary{ cursor:pointer; font-size:13px; font-weight:700; padding:4px 0; list-style-position:inside; }
+  .sd-fold .sd-sum{ font-weight:600; color:var(--ink); } .sd-fold .sd-hint{ font-size:11px; font-weight:500; color:var(--muted); margin-left:4px; }
+  .sd-scroll{ overflow-x:auto; margin-top:6px; }
+  .sd-grid{ border-collapse:collapse; font-size:11px; background:#fff; }
+  .sd-grid th, .sd-grid td{ border:1px solid #d9dde3; width:22px; min-width:22px; height:22px; text-align:center; padding:0; }
+  .sd-grid thead th{ background:#f3f4f6; color:var(--muted); font-weight:600; }
+  .sd-grid th.sd-mh{ width:auto; min-width:72px; padding:0 6px; background:#f3f4f6; text-align:left; white-space:nowrap; font-weight:700; color:var(--ink); }
+  .sd-grid .sd-n{ font-size:10px; color:var(--muted); font-weight:500; }
+  .sd-grid td.sd-na{ background:#eceef1; }
+  .sd-grid td.sd-has{ cursor:pointer; color:var(--accent); background:#fff4f4; font-size:10px; }
+  .sd-grid td.sd-has:hover{ background:#ffe1e1; }
+  .sd-grid td.sd-sun{ color:#C0392B; } .sd-grid td.sd-sat{ color:#1F5FBF; }
+  .sd-grid td.sd-cur{ background:var(--accent); color:#fff; }
+  .sd-grid td.sd-today{ outline:2px solid #333; outline-offset:-2px; }
+  .sd-legend{ font-size:11px; color:var(--muted); margin-top:4px; }
+  .sd-lg-cur{ background:var(--accent); color:#fff; padding:0 4px; border-radius:3px; } .sd-lg-today{ outline:2px solid #333; outline-offset:-1px; padding:0 3px; }
   .dropzone{
     border:2px dashed var(--line);
     border-radius:10px;
@@ -1585,20 +1602,9 @@
     </div>
     <div class="row" id="saved-dates-wrap" style="margin-top:10px;"></div>
     <div class="row" style="margin-top:10px; align-items:center; border-top:1px solid var(--line); padding-top:10px;">
-      <label style="font-size:12px;color:var(--muted);">3PL 주문·업체 원본 엑셀 보관 기간 :</label>
-      <input type="number" id="retention-months" min="1" style="width:55px;" value="3">
-      <span style="font-size:12px;color:var(--muted);">개월 (고객 주소가 들어 있어 짧게 · 발주·재고·출고 자료는 12개월 보관)</span>
-      <button class="btn-ghost small-btn" id="cleanup-now-btn">지금 정리하기</button>
-    </div>
-    <div class="row" style="margin-top:8px; align-items:center;">
       <label style="font-size:12px;color:var(--muted);">🎌 공휴일 :</label>
       <span id="kr-hol-info" style="font-size:12px;color:var(--muted);"></span>
       <button class="btn-ghost small-btn" id="kr-hol-btn">공휴일 보기·근무일 지정</button>
-    </div>
-    <div class="row" style="margin-top:8px; align-items:center;">
-      <label style="font-size:12px;color:var(--muted);">암호 걸린 주문 파일 암호 :</label>
-      <input type="text" id="order-file-pw" style="width:80px;" value="1111" autocomplete="off">
-      <span style="font-size:12px;color:var(--muted);">(네이버 스마트스토어 등에서 이 암호로 내려받으면 올릴 때 자동으로 풉니다)</span>
     </div>
   </div>
 
@@ -1692,6 +1698,21 @@
     <div class="row">
       <button class="btn-primary" id="confirm-btn">✓ 집계표에 확정 추가</button>
       <button class="btn-ghost" id="cancel-preview-btn">취소</button>
+    </div>
+  </div>
+
+  <div class="card" id="order-misc-settings">
+    <h3 style="margin:0 0 4px;font-size:14px;">⚙ 발주 입력 기타 설정</h3>
+    <div class="row" style="margin-top:6px; align-items:center;">
+      <label style="font-size:12px;color:var(--muted);">3PL 주문·업체 원본 엑셀 보관 기간 :</label>
+      <input type="number" id="retention-months" min="1" style="width:55px;" value="3">
+      <span style="font-size:12px;color:var(--muted);">개월 (고객 주소가 들어 있어 짧게 · 발주·재고·출고 자료는 12개월 보관)</span>
+      <button class="btn-ghost small-btn" id="cleanup-now-btn">지금 정리하기</button>
+    </div>
+    <div class="row" style="margin-top:8px; align-items:center;">
+      <label style="font-size:12px;color:var(--muted);">암호 걸린 주문 파일 암호 :</label>
+      <input type="text" id="order-file-pw" style="width:80px;" value="1111" autocomplete="off">
+      <span style="font-size:12px;color:var(--muted);">(네이버 스마트스토어 등에서 이 암호로 내려받으면 올릴 때 자동으로 풉니다)</span>
     </div>
   </div>
 
@@ -7983,45 +8004,45 @@ function mnShow(id, keepScroll) {
 
   // 저장된 날짜: 월 버튼으로 나눠서 보여줌 (기본은 납품일이 속한 월, 날짜는 최신순). 월 버튼에는 그 달 저장 일수가 표시됨
   let savedDatesMonth = '';
+  // 저장된 날짜: 엑셀처럼 월(행) × 1~31일(열) 표. 자료가 있는 날을 누르면 그 날짜로. 접기/펼치기는 내 브라우저에 기억
   function renderSavedDatesBar(){
     const wrap = document.getElementById('saved-dates-wrap');
     const keys = new Set([...Object.keys(ordersByDate), ...Object.keys(thirdPartyLineItems), ...Object.keys(previousStock)]);
     keys.add(currentDateKey);
-    // YYYY-MM-DD 형식만 표시 (사내관리번호 등 이상한 키 제외)
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    const sorted = Array.from(keys).filter(k=> dateRegex.test(k)).sort();
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;   // YYYY-MM-DD 형식만 (사내관리번호 등 이상한 키 제외)
+    const sorted = Array.from(keys).filter(k => dateRegex.test(k)).sort();
+    const prevOpen = wrap.querySelector('details.sd-fold');
     wrap.innerHTML = '';
     if(sorted.length === 0) return;
-    const months = [...new Set(sorted.map(k => k.slice(0, 7)))].sort().reverse();   // 최신 월이 앞
-    const curMonth = dateRegex.test(currentDateKey || '') ? currentDateKey.slice(0, 7) : months[0];
-    const show = months.includes(savedDatesMonth) ? savedDatesMonth : (months.includes(curMonth) ? curMonth : months[0]);
+    const has = new Set(sorted), today = getTodayKey();
+    const months = [...new Set(sorted.map(k => k.slice(0, 7)))].sort().reverse();   // 최신 월이 위
     const multiYear = new Set(months.map(m => m.slice(0, 4))).size > 1;
-    const mkLabel = (txt, title) => { const l = document.createElement('span'); l.style.cssText = 'font-size:12px;color:var(--muted);'; l.textContent = txt; if(title) l.title = title; return l; };
-    const line1 = document.createElement('div');
-    line1.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;';
-    line1.appendChild(mkLabel('저장된 날짜:'));
+    let open = false; try{ open = localStorage.getItem('sd-fold') === '1'; }catch(e){}
+    if(prevOpen) open = prevOpen.open;
+    const cur = dateRegex.test(currentDateKey || '') ? currentDateKey : '';
+    let h = '<summary>📅 저장된 날짜 <span class="sd-sum">' + months.length + '개월 · ' + sorted.length + '일' + (cur ? ' · 지금 ' + Number(cur.slice(5, 7)) + '/' + Number(cur.slice(8)) + '(' + dowLabel(cur) + ')' : '') + '</span> <span class="sd-hint">눌러서 ' + (open ? '접기' : '펼치기') + '</span></summary>';
+    h += '<div class="sd-scroll"><table class="sd-grid"><thead><tr><th class="sd-mh">월</th>';
+    for(let d = 1; d <= 31; d++) h += '<th>' + d + '</th>';
+    h += '</tr></thead><tbody>';
     months.forEach(m => {
+      const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)), dim = new Date(y, mo, 0).getDate();
       const n = sorted.filter(k => k.startsWith(m)).length;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'date-chip' + (m === show ? ' active' : '');
-      b.textContent = `${multiYear ? m.slice(2, 4) + '년 ' : ''}${Number(m.slice(5))}월 (${n})`;
-      b.title = `${m} 저장된 날짜 ${n}일`;
-      b.addEventListener('click', () => { savedDatesMonth = m; renderSavedDatesBar(); });
-      line1.appendChild(b);
+      h += '<tr><th class="sd-mh">' + (multiYear ? String(y).slice(2) + '년 ' : '') + mo + '월 <span class="sd-n">' + n + '</span></th>';
+      for(let d = 1; d <= 31; d++){
+        if(d > dim){ h += '<td class="sd-na"></td>'; continue; }
+        const k = m + '-' + pad2(d), wd = new Date(y, mo - 1, d).getDay(), hn = krHolName(k);
+        const cls = [has.has(k) ? 'sd-has' : '', k === cur ? 'sd-cur' : '', k === today ? 'sd-today' : '', (wd === 0 || hn) ? 'sd-sun' : (wd === 6 ? 'sd-sat' : '')].filter(Boolean).join(' ');
+        const tip = k + ' (' + DOW_KO[wd] + ')' + (hn ? ' ' + hn : '') + (has.has(k) ? '' : ' · 자료 없음');
+        h += '<td class="' + cls + '"' + (has.has(k) ? ' data-k="' + k + '"' : '') + ' title="' + escapeHtmlSimple(tip) + '">' + (has.has(k) ? '●' : '') + '</td>';
+      }
+      h += '</tr>';
     });
-    wrap.appendChild(line1);
-    const line2 = document.createElement('div');
-    line2.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;';
-    sorted.filter(k => k.startsWith(show)).reverse().forEach(k => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'date-chip' + (k === currentDateKey ? ' active' : '');
-      chip.textContent = k;
-      chip.addEventListener('click', () => switchToDateKey(k));
-      line2.appendChild(chip);
-    });
-    wrap.appendChild(line2);
+    h += '</tbody></table></div><div class="sd-legend">● 자료 있는 날 (누르면 그 날짜로) · <span class="sd-lg-cur">빨간 칸</span> 지금 보는 날짜 · <span class="sd-lg-today">테두리</span> 오늘 · 빨간 글자 일요일·공휴일</div>';
+    const det = document.createElement('details');
+    det.className = 'sd-fold'; det.open = open; det.innerHTML = h;
+    det.addEventListener('toggle', () => { try{ localStorage.setItem('sd-fold', det.open ? '1' : '0'); }catch(e){} const hn = det.querySelector('.sd-hint'); if(hn) hn.textContent = '눌러서 ' + (det.open ? '접기' : '펼치기'); });
+    det.addEventListener('click', ev => { const td = ev.target.closest('td[data-k]'); if(td) switchToDateKey(td.getAttribute('data-k')); });
+    wrap.appendChild(det);
   }
 
   function switchToDateKey(dateKey){
