@@ -1744,7 +1744,7 @@
         <button class="btn-ghost small-btn" id="export-courier-selected-btn">선택 건만 발주서 다운로드</button>
         <button class="btn-ghost small-btn" id="share-courier-form-btn" title="제이엠로지스 발주서(.xls)를 휴대폰·PC 공유 창으로 보냅니다 → 카카오톡 선택. 개별 주문 리스트에 체크한 건이 있으면 그 건만 보낼지 묻습니다">📤 발주서 카톡 공유</button>
       </div>
-      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스당 팩 수를 적으세요(같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
+      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스마다 들어갈 팩 수를 적으세요("박스당 N팩씩 채우기"·"N박스로 고르게 나누기" 도우미, 같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
 
       <h3>운송장번호 업로드</h3>
       <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">택배사에서 발급된 운송장번호 파일을 업로드하면 개별 주문과 자동 매칭됩니다. 휴대폰에서는 카톡으로 받은 송장 파일을 <b>공유 → 다름달음 오더</b>로 보내면 이 칸으로 바로 열리고, PC는 발주 입력의 <b>📂 카톡 받은 파일 폴더</b>를 연결해 두면 아래 <b>받은 송장 파일</b>에 뜹니다.</div></details>
@@ -13088,24 +13088,78 @@ function mnShow(id, keepScroll) {
     const r2 = n => Math.round(n * 100) / 100;
     const total = r2(group.reduce((s, x) => s + (Number(x.qty) || 0), 0));
     const itemNm = r.itemId ? itemNameById(r.itemId) : r.itemNameRaw;
-    const cur = Math.max(...group.map(x => Number(x.qty) || 0));
-    const ans = prompt(`${r.recipientName || ''} · ${itemNm} ${total}팩 (지금 ${group.length}박스)\n\n박스당 몇 팩씩 나눌까요? (1 ~ ${BOX_CAPACITY})`, String(cur > 0 && cur <= BOX_CAPACITY ? cur : BOX_CAPACITY));
-    if(ans == null) return;
-    const per = Number(String(ans).trim());
-    if(!(per > 0) || per > BOX_CAPACITY || Math.round(per * 100) !== per * 100){ toast(`박스당 팩 수는 1 ~ ${BOX_CAPACITY} 사이 숫자로 적어 주세요`); return; }
-    const qtys = []; let left = total;
-    while(left > 0.0001){ const q = r2(Math.min(per, left)); qtys.push(q); left = r2(left - q); }
-    if(qtys.length > 300){ toast(`박스가 ${qtys.length}개가 됩니다 — 박스당 팩 수를 다시 확인해 주세요`); return; }
-    if(qtys.length === group.length && qtys.every((q, i) => q === Number(group[i].qty))){ toast('지금과 같게 나뉘어 있습니다'); return; }
-    if(qtys.length > 1 && !confirm(`${r.recipientName || ''} · ${itemNm} ${total}팩을\n${per}팩씩 ${qtys.length}박스${qtys[qtys.length - 1] !== per ? ` (마지막 박스 ${qtys[qtys.length - 1]}팩)` : ''}로 나눌까요?\n\n택배비도 ${qtys.length}건으로 잡힙니다.`)) return;
-    const base = group[0], pos = bucket.indexOf(base);
-    const fresh = qtys.map((q, i) => Object.assign({}, base, { id: cryptoId(), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '', boxPer: per }));
-    for(let i = bucket.length - 1; i >= 0; i--) if(same(bucket[i])) bucket.splice(i, 1);
-    bucket.splice(Math.min(pos, bucket.length), 0, ...fresh);
-    saveLineItems();
-    renderThirdPartyAggTable(); renderThirdPartyLineItems();
-    try{ writeLog('order_edit', `${dk} ${r.company} 3PL ${r.recipientName || ''} ${itemNm} ${total}팩 박스 나누기: ${group.length}박스 → ${per}팩씩 ${qtys.length}박스`); }catch(e){}
-    toast(`${itemNm} ${total}팩을 ${per}팩씩 ${qtys.length}박스로 나눴습니다`);
+    tplBoxSplitDialog({ title: `${r.recipientName || ''} · ${itemNm}`, total, current: group.map(x => Number(x.qty) || 0) }, qtys => {
+      if(prodCloseBlocked(dk)) return false;
+      if(qtys.length === group.length && qtys.every((q, i) => q === Number(group[i].qty))){ toast('지금과 같게 나뉘어 있습니다'); return true; }
+      const base = group[0], pos = bucket.indexOf(base);
+      const fresh = qtys.map((q, i) => { const o = Object.assign({}, base, { id: cryptoId(), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '' }); delete o.boxPer; return o; });
+      for(let i = bucket.length - 1; i >= 0; i--) if(same(bucket[i])) bucket.splice(i, 1);
+      bucket.splice(Math.min(pos, bucket.length), 0, ...fresh);
+      saveLineItems();
+      renderThirdPartyAggTable(); renderThirdPartyLineItems();
+      const desc = tplBoxDesc(qtys);
+      try{ writeLog('order_edit', `${dk} ${r.company} 3PL ${r.recipientName || ''} ${itemNm} ${total}팩 박스 나누기: ${group.length}박스 → ${qtys.length}박스 (${desc})`); }catch(e){}
+      toast(`${itemNm} ${total}팩을 ${qtys.length}박스로 나눴습니다 (${desc})`);
+      return true;
+    });
+  }
+  // 박스별 팩 수 요약: [4,4,4,2] → '4팩×3 + 2팩'
+  function tplBoxDesc(qtys){
+    const parts = []; qtys.forEach(q => { const p = parts[parts.length - 1]; if(p && p.q === q) p.n++; else parts.push({ q, n: 1 }); });
+    return parts.map(p => p.n > 1 ? `${p.q}팩×${p.n}` : `${p.q}팩`).join(' + ');
+  }
+  // 박스 나누기 창: 박스마다 팩 수를 직접 적음 (박스당 N팩씩 채우기 · 박스 수로 고르게 나누기 도우미)
+  //  onOk(qtys) → true면 창을 닫음
+  function tplBoxSplitDialog(o, onOk){
+    const r2 = n => Math.round(n * 100) / 100, cap = BOX_CAPACITY, total = o.total;
+    let boxes = o.current.slice();
+    const bg = document.createElement('div');
+    bg.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px;';
+    bg.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff; border-radius:14px; width:min(560px,100%); max-height:calc(100vh - 32px); display:flex; flex-direction:column; box-shadow:0 18px 50px rgba(0,0,0,.3);">
+      <div style="padding:14px 16px 8px; border-bottom:1px solid var(--line,#e5e5e5);">
+        <div style="font-weight:800; font-size:16px;">📦 박스 나누기</div>
+        <div class="sub" style="margin:2px 0 0;">${escapeHtml(o.title)} · 총 <b>${total}팩</b> — 박스마다 들어갈 팩 수를 적으세요 (박스당 최대 ${cap}팩)</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px; font-size:13px;">
+          <span>박스당 <input data-bs="per" type="text" inputmode="decimal" style="width:44px; text-align:center;">팩씩</span><button type="button" class="btn-ghost small-btn" data-bs="fill">채우기</button>
+          <span style="margin-left:8px;"><input data-bs="cnt" type="text" inputmode="numeric" style="width:44px; text-align:center;">박스로</span><button type="button" class="btn-ghost small-btn" data-bs="even">고르게 나누기</button>
+        </div>
+      </div>
+      <div data-bs="list" style="padding:10px 16px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:6px;"></div>
+      <div style="padding:10px 16px 14px; border-top:1px solid var(--line,#e5e5e5); display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <button type="button" class="btn-ghost small-btn" data-bs="add">＋ 박스 추가</button>
+        <span data-bs="sum" style="font-size:13px; font-weight:700;"></span>
+        <span style="margin-left:auto; display:flex; gap:6px;"><button type="button" class="btn-ghost" data-bs="cancel">취소</button><button type="button" class="btn-primary" data-bs="ok">나누기</button></span>
+      </div></div>`;
+    const $ = k => bg.querySelector(`[data-bs="${k}"]`);
+    const list = $('list'), sumEl = $('sum'), okBtn = $('ok');
+    const check = () => {
+      const s = r2(boxes.reduce((a, b) => a + (Number(b) || 0), 0));
+      const bad = boxes.some(b => !(Number(b) > 0) || Number(b) > cap);
+      const ok = !bad && s === total && boxes.length > 0;
+      sumEl.textContent = `${boxes.length}박스 · 합계 ${s} / ${total}팩` + (bad ? ` — 박스마다 1~${cap}팩` : s !== total ? ` — ${s < total ? r2(total - s) + '팩 모자람' : r2(s - total) + '팩 넘침'}` : ' ✓');
+      sumEl.style.color = ok ? 'var(--ok,#1a7f37)' : 'var(--danger,#c0392b)';
+      okBtn.disabled = !ok;
+      return ok;
+    };
+    const draw = () => {
+      list.innerHTML = boxes.map((b, i) => `<label style="display:flex; align-items:center; gap:3px; border:1px solid var(--line,#e5e5e5); border-radius:8px; padding:4px 6px; font-size:12px;"><span style="color:var(--muted,#888); min-width:22px;">${i + 1}</span><input data-i="${i}" type="text" inputmode="decimal" value="${b}" style="width:38px; text-align:center; padding:2px;">팩<button type="button" data-del="${i}" title="이 박스 빼기" style="margin-left:auto; border:0; background:none; color:var(--muted,#888); cursor:pointer; padding:0 2px;">✕</button></label>`).join('');
+      check();
+    };
+    list.addEventListener('input', e => { const i = e.target.dataset.i; if(i == null) return; boxes[+i] = Number(String(e.target.value).trim()) || 0; check(); });
+    list.addEventListener('click', e => { const i = e.target.dataset.del; if(i == null) return; boxes.splice(+i, 1); draw(); });
+    $('add').addEventListener('click', () => { const s = r2(boxes.reduce((a, b) => a + (Number(b) || 0), 0)); boxes.push(Math.max(1, Math.min(cap, r2(total - s)) || 1)); draw(); const ins = list.querySelectorAll('input'); ins[ins.length - 1] && ins[ins.length - 1].focus(); });
+    $('fill').addEventListener('click', () => { const per = Number(String($('per').value).trim()); if(!(per > 0) || per > cap){ toast(`박스당 팩 수는 1 ~ ${cap} 사이로 적어 주세요`); return; } const q = []; let left = total; while(left > 0.0001 && q.length < 300){ const x = r2(Math.min(per, left)); q.push(x); left = r2(left - x); } boxes = q; draw(); });
+    $('even').addEventListener('click', () => { const n = Math.round(Number(String($('cnt').value).trim())); if(!(n > 0) || n > 300){ toast('박스 수를 1 이상으로 적어 주세요'); return; } if(total / n > cap){ toast(`${n}박스로는 박스당 ${cap}팩을 넘습니다 — 박스 수를 늘려 주세요`); return; } const unit = Number.isInteger(total) ? 1 : 0.01, units = Math.round(total / unit), base = Math.floor(units / n), extra = units - base * n; boxes = Array.from({ length: n }, (_, i) => r2((base + (i < extra ? 1 : 0)) * unit)).filter(x => x > 0); draw(); });
+    const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); };
+    const onKey = e => { if(e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    $('cancel').addEventListener('click', close);
+    bg.addEventListener('click', e => { if(e.target === bg) close(); });
+    okBtn.addEventListener('click', () => { if(!check()) return; const q = boxes.map(b => r2(Number(b))); if(q.length > 1 && !confirm(`${q.length}박스로 나눌까요? (${tplBoxDesc(q)})\n\n택배비도 ${q.length}건으로 잡힙니다.`)) return; if(onOk(q) !== false) close(); });
+    document.body.appendChild(bg);
+    draw();
+    $('per').value = String(Math.max(...boxes) || cap);
+    $('cnt').value = String(boxes.length);
   }
 
   function escapeHtml(s){
