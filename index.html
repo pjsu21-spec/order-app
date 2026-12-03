@@ -354,6 +354,42 @@
   .lg-tbl td.neg{ color:#c0392b; }
   .lg-tbl .lg-in{ width:64px; font-size:11.5px; padding:1px 3px; text-align:right; }
   .lg-sm{ font-size:10px; color:var(--muted); font-weight:400; }
+  /* 🧪 용액 사용관리대장 */
+  .sv-wrap{ overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:8px; }
+  .sv-tbl{ border-collapse:separate; border-spacing:0; font-size:11.5px; }
+  .sv-tbl th, .sv-tbl td{ border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:1px 3px; min-width:34px; height:22px; box-sizing:border-box; text-align:right; white-space:nowrap; background:#fff; }
+  .sv-tbl thead th{ position:sticky; z-index:3; background:#f3eeea; text-align:center; font-weight:700; }
+  .sv-tbl thead tr:first-child th{ top:0; height:24px; }
+  .sv-tbl thead tr:nth-child(2) th{ top:24px; font-weight:600; font-size:10.5px; }
+  .sv-tbl thead th.sun{ color:#c0392b; } .sv-tbl thead th.sat{ color:#1f5fbf; }
+  .sv-tbl thead th.today{ background:#ffe8a3; }
+  .sv-tbl td.today{ background:#fffbea; }
+  .sv-tbl .dw{ border-left:2px solid #cfc2b8; }
+  .sv-tbl .sv-c0, .sv-tbl .sv-c1, .sv-tbl .sv-c2{ position:sticky; z-index:2; text-align:center; font-weight:600; background:#fff; }
+  .sv-tbl thead .sv-c0, .sv-tbl thead .sv-c1, .sv-tbl thead .sv-c2{ z-index:4; background:#f3eeea; }
+  .sv-tbl .sv-c0{ left:0; min-width:40px; max-width:40px; line-height:1.25; }
+  .sv-tbl .sv-c1{ left:40px; min-width:64px; max-width:64px; white-space:normal; }
+  .sv-tbl .sv-c2{ left:104px; min-width:48px; max-width:48px; font-weight:500; box-shadow:2px 0 0 var(--line); }
+  .sv-tbl tr.sv-sub td, .sv-tbl tr.sv-sub th.sv-c2{ background:#f5f1ed; font-weight:700; }
+  .sv-tbl tr.sv-g1 > *{ border-top:2px solid #b9aaa0; }
+  .sv-tbl tr.sv-p1 > td, .sv-tbl tr.sv-p1 > th{ border-top:1px solid #d9cdc4; }
+  .sv-tbl .sv-tot{ background:#faf6f2; font-weight:700; }
+  .sv-tbl thead .sv-tot{ background:#efe6de; }
+  .sv-tbl td.ed{ cursor:pointer; }
+  .sv-tbl td.ed:hover{ outline:2px solid var(--accent-soft); outline-offset:-2px; }
+  .sv-tbl td.txt{ color:#9a6b00; font-size:10px; text-align:center; max-width:34px; overflow:hidden; text-overflow:ellipsis; }
+  .sv-in{ width:46px; font-size:11.5px; padding:1px 2px; text-align:right; }
+  .sv-in.wide{ width:240px; text-align:left; }
+  .sv-inv{ border-collapse:collapse; font-size:12.5px; }
+  .sv-inv th, .sv-inv td{ border:1px solid var(--line); padding:3px 8px; text-align:right; white-space:nowrap; min-width:70px; height:26px; }
+  .sv-inv thead th{ background:#f3eeea; text-align:center; }
+  .sv-inv tbody th{ background:#faf6f2; text-align:left; }
+  .sv-inv td.ed{ cursor:pointer; } .sv-inv td.ed:hover{ outline:2px solid var(--accent-soft); outline-offset:-2px; }
+  .sv-inv td.auto{ color:#999; }
+  .sv-inv td.calc{ font-weight:700; background:#fbf8f5; }
+  .sv-inv td.neg{ color:#c0392b; }
+  .sv-inv td.basis{ text-align:left; color:#555; font-size:12px; }
+  .sv-inv td.note{ text-align:left; min-width:180px; white-space:normal; }
   /* 출고 예정 (수량 미정) */
   #dispatch-list tr.disp-pending td{ background:#fff8e6; color:#7a5a00; }
   .disp-pend-form{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px; margin:0 0 8px; border:1px dashed #e0b84a; border-radius:8px; background:#fffbef; font-size:12.5px; }
@@ -2050,6 +2086,28 @@
     <div id="pr-waste"></div>
     <h3 style="margin:14px 0 4px;">⑤ 기준 안내 <span class="sub" style="font-weight:400;margin:0;">(현황판 오른쪽 아래 상자 · 매일 같은 내용 · 첫 줄이 제목)</span></h3>
     <textarea id="pr-std" rows="5" style="width:100%;max-width:420px;"></textarea>
+    </details>
+  </div>
+  <div class="card" id="sv-card">
+    <details id="sv-fold" class="pp-fold">
+      <summary><span class="pp-fold-t">🧪 용액 사용관리대장</span> <span class="badge">투맛토 생산 · 월별</span></summary>
+      <div style="margin-top:10px;">
+        <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">
+          생산본부 엑셀 <b>용액사용관리</b>와 같은 양식입니다. 품목(스테비아·망고·자몽·복숭아 …)마다 <b>1~5회차</b>, 날짜마다 <b>원물 · 푸 · 향 · 연</b>을 적으면 <b>소계</b>와 오른쪽 <b>월 사용량</b>이 자동으로 더해집니다.<br>
+          칸을 누르면 적을 수 있습니다 — <b>Enter</b> 저장 후 아래 칸 · <b>Tab</b> 오른쪽 칸 · <b>Esc</b> 취소. 숫자가 아닌 글(예: 용액교체)도 적을 수 있고 합계에는 빠집니다. 비우고 저장하면 지워집니다.<br>
+          아래 <b>원료 (kg)</b>: 현 재고 = 전달재고분 + 입고 − 사용량(⚙ 설정의 차감 기준). 전달재고분을 비워 두면 <b>지난달 현 재고</b>를 씁니다(회색). 차감 기준이 '직접 입력'인 원료는 현 재고를 직접 적습니다.<br>
+          <b>📤 엑셀 불러오기</b>로 지금 쓰는 엑셀을 고른 달에 그대로 넣을 수 있고, <b>📥 엑셀</b>은 같은 양식으로 내려받습니다. 생산/물류 권한이 있는 직원이 적을 수 있고, 같이 적어도 서로 덮어쓰지 않습니다. 지금은 손으로 적는 표이고, 나중에 생산실적·원자재 수불과 연결합니다.
+        </div></details>
+        <div class="row" style="margin:6px 0;align-items:center;">
+          <span class="sub" style="margin:0;">월</span><input type="month" id="sv-month">
+          <button type="button" class="btn-ghost small-btn" id="sv-reload">↻ 새로고침</button>
+          <button type="button" class="btn-ghost small-btn" id="sv-xlsx">📥 엑셀</button>
+          <button type="button" class="btn-ghost small-btn" id="sv-import">📤 엑셀 불러오기</button><input type="file" id="sv-file" accept=".xlsx,.xls" style="display:none;">
+          <button type="button" class="btn-ghost small-btn" id="sv-set">⚙ 품목·원료 설정</button>
+          <span class="sub" id="sv-meta" style="margin:0;"></span>
+        </div>
+        <div id="sv-body"></div>
+      </div>
     </details>
   </div>
   <div class="card" id="ship-plan-card">
@@ -29085,6 +29143,380 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(mi) mi.addEventListener('change', () => { if(/^\d{4}-\d{2}$/.test(mi.value)){ LG.month = mi.value; lgOpen(); } });
     const rf = document.getElementById('lg-reload'); if(rf) rf.addEventListener('click', () => lgOpen(true));
     const xb = document.getElementById('lg-xlsx'); if(xb) xb.addEventListener('click', () => lgXlsx().catch(e => toast('엑셀을 만들지 못했습니다: ' + (e.message || e))));
+  })();
+
+  // ══════════════════ 🧪 용액 사용관리대장 (생산본부 엑셀 '용액사용관리'와 같은 양식 · 지금은 수기 입력) ══════════════════
+  //  표: 구분(토마토·포도·용과) › 품목(스테비아·망고…) › 1~5회차 + 소계. 열 = 그 달 1~말일 × [원물 · 푸 · 향 · 연] + 월 사용량(원물합계 · 푸 · 향 · 연)
+  //  아래: 원료(kg) — 전달재고분(비우면 지난달 현 재고) · 입고 · 현 재고(= 전달 + 입고 − 차감 기준 사용량. 차감 없음이면 직접 입력) · 비고, 그리고 메모
+  //  저장: kv 'prod-plan-solution-YYYY-MM' = { v:1, prods:[{id,g,n}], mats:[{id,n,use:'p'|'f'|'y'|'',scope:[품목 id]}],
+  //        cells:{ '품목id|회차|일|w·p·f·y': 숫자 또는 글('용액교체' 등) }, inv:{ 원료id: { prev, in, cur, note } }, memo, at, by }
+  //  'prod-plan-' 키라 생산/물류 권한으로 저장. 칸 하나 저장할 때 서버 최신본을 읽어 그 칸만 바꿈(같이 적어도 덮어쓰지 않음)
+  //  나중에 생산실적·원자재 재고 수불과 연결 예정 — 지금은 손으로 적는 표
+  const SV = { month: '', doc: null, prev: null, busy: false, err: '', chain: Promise.resolve(), focus: null, pending: 0 };
+  const SV_SUB = [['w', '원물'], ['p', '푸'], ['f', '향'], ['y', '연']];
+  const SV_ROUNDS = 5;
+  const SV_DEF_PRODS = [{ id: 'tm_stv', g: '토마토', n: '스테비아' }, { id: 'tm_mng', g: '토마토', n: '망고' }, { id: 'tm_grp', g: '토마토', n: '자몽' }, { id: 'tm_pch', g: '토마토', n: '복숭아' }, { id: 'gp_mng', g: '포도', n: '망고' }, { id: 'dg_mng', g: '용과', n: '망고' }];
+  // 차감 기준은 지금 엑셀 식 그대로 (푸 = 토마토·포도의 푸 / 망고향 = 토마토의 향 / 자몽향 = 토마토·포도의 연 / 연구소 자몽 = 용과의 연) — ⚙ 설정에서 바꿀 수 있음
+  const SV_DEF_MATS = [
+    { id: 'pu', n: '푸', use: 'p', scope: ['tm_stv', 'tm_mng', 'tm_grp', 'tm_pch', 'gp_mng'] },
+    { id: 'mf', n: '망고향', use: 'f', scope: ['tm_stv', 'tm_mng', 'tm_grp', 'tm_pch'] },
+    { id: 'gf', n: '자몽향', use: 'y', scope: ['tm_stv', 'tm_mng', 'tm_grp', 'tm_pch', 'gp_mng'] },
+    { id: 'lgf', n: '연구소 자몽', use: 'y', scope: ['dg_mng'] },
+    { id: 'pgl', n: '프로필렌글리콜', use: '', scope: [] }, { id: 'eth', n: '주정', use: '', scope: [] },
+    { id: 'gly', n: '글리세린', use: '', scope: [] }, { id: 'salt', n: '소금', use: '', scope: [] }];
+  const svKey = m => 'prod-plan-solution-' + m;
+  const svCan = () => window.sectionLevel('plan') === 'full';
+  const svPrevM = m => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const svIsNum = v => (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v)));
+  const svN = v => svIsNum(v) ? Number(v) : 0;
+  const svR = v => Math.round(Number(v) * 1e6) / 1e6;
+  const svFmt = v => { if(v == null || v === '') return ''; if(svIsNum(v)) return svR(v).toLocaleString('ko-KR', { maximumFractionDigits: 3 }); return String(v); };
+  const svCk = (p, r, d, s) => `${p}|${r}|${d}|${s}`;
+  const svStruct = (doc, prev) => ({ prods: (doc && doc.prods) || (prev && prev.prods) || SV_DEF_PRODS, mats: (doc && doc.mats) || (prev && prev.mats) || SV_DEF_MATS });
+  const svWho = () => (window.currentUser && (window.currentUser.display_name || window.currentUser.username)) || '';
+  // 합계·원료 재고 계산. prevCalc = 지난달 계산 결과(전달재고분 기본값)
+  function svCalc(doc, m, prevCalc){
+    const n = lgDays(m), { prods, mats } = svStruct(doc, prevCalc && prevCalc.doc), cells = (doc && doc.cells) || {}, inv = (doc && doc.inv) || {};
+    const rowTot = {}, sub = {}, subTot = {};
+    prods.forEach(p => {
+      sub[p.id] = {}; subTot[p.id] = { w: 0, p: 0, f: 0, y: 0 };
+      for(let r = 1; r <= SV_ROUNDS; r++) rowTot[p.id + '|' + r] = { w: 0, p: 0, f: 0, y: 0 };
+      for(let d = 1; d <= n; d++){
+        const t = sub[p.id][d] = { w: 0, p: 0, f: 0, y: 0 };
+        for(let r = 1; r <= SV_ROUNDS; r++) SV_SUB.forEach(([s]) => { const v = svN(cells[svCk(p.id, r, d, s)]); t[s] += v; rowTot[p.id + '|' + r][s] += v; subTot[p.id][s] += v; });
+      }
+    });
+    const stock = {};
+    mats.forEach(x => {
+      const e = inv[x.id] || {}, hasPrev = e.prev !== undefined && e.prev !== '';
+      const pc = prevCalc && prevCalc.stock[x.id];
+      const prev = hasPrev ? svN(e.prev) : (pc && svIsNum(pc.cur) ? svR(pc.cur) : '');
+      const used = x.use ? (x.scope || []).reduce((t, pid) => t + ((subTot[pid] || {})[x.use] || 0), 0) : null;
+      const cur = x.use ? svR(svN(prev) + svN(e.in) - used) : (e.cur === undefined ? '' : e.cur);
+      stock[x.id] = { prev, prevAuto: !hasPrev && prev !== '', in: e.in === undefined ? '' : e.in, used, cur, note: e.note || '' };
+    });
+    return { doc, m, n, prods, mats, rowTot, sub, subTot, stock };
+  }
+  async function svLoad(){
+    const m = SV.month; SV.err = '';
+    try{
+      const [a, b] = await Promise.all([window.storage.get(svKey(m), true), window.storage.get(svKey(svPrevM(m)), true)]);
+      SV.doc = a && a.value ? JSON.parse(a.value) : { v: 1, cells: {} };
+      SV.prev = b && b.value ? JSON.parse(b.value) : null;
+    }catch(e){ SV.err = (e && e.message) || String(e); if(!SV.doc) SV.doc = { v: 1, cells: {} }; }
+  }
+  function svMatUseLbl(x, C){
+    if(!x.use) return '직접 입력';
+    const sn = (SV_SUB.find(s => s[0] === x.use) || [])[1];
+    const names = (x.scope || []).map(pid => { const p = C.prods.find(q => q.id === pid); return p ? (p.g + ' ' + p.n) : null; }).filter(Boolean);
+    return `${names.join('·') || '대상 없음'}의 ${sn} 사용량`;
+  }
+  function svRender(){
+    const box = document.getElementById('sv-body'); if(!box) return;
+    if(SV.busy || !SV.doc){ box.innerHTML = '<div class="sub">불러오는 중…</div>'; return; }
+    const m = SV.month, P = SV.prev ? svCalc(SV.prev, svPrevM(m), null) : null, C = svCalc(SV.doc, m, P);
+    const can = svCan(), cells = SV.doc.cells || {}, WD = ['일', '월', '화', '수', '목', '금', '토'];
+    const [yy, mo] = m.split('-').map(Number), days = Array.from({ length: C.n }, (_, i) => i + 1);
+    const today = getTodayKey(), tday = today.slice(0, 7) === m ? Number(today.slice(8)) : 0;
+    const hol = d => (window.krHolName ? window.krHolName(lgDk(m, d)) : '') || '';
+    const dcls = d => { const w = new Date(yy, mo - 1, d).getDay(); return (w === 0 || hol(d) ? ' sun' : w === 6 ? ' sat' : '') + (d === tday ? ' today' : ''); };
+    let h = '<div class="sv-wrap" id="sv-wrap"><table class="sv-tbl"><thead><tr><th class="sv-c0" rowspan="2">구분</th><th class="sv-c1" rowspan="2">품목</th><th class="sv-c2" rowspan="2">회차</th>';
+    days.forEach(d => { h += `<th colspan="4" class="dw${dcls(d)}" data-day="${d}" title="${escapeHtml(hol(d))}">${d}일 <span class="lg-sm">${WD[new Date(yy, mo - 1, d).getDay()]}</span></th>`; });
+    h += `<th colspan="4" class="sv-tot dw">${mo}월 사용량</th></tr><tr>`;
+    days.forEach(d => SV_SUB.forEach(([, t], i) => { h += `<th class="${i === 0 ? 'dw' : ''}${d === tday ? ' today' : ''}">${t}</th>`; }));
+    h += '<th class="sv-tot dw">원물합계</th><th class="sv-tot">푸</th><th class="sv-tot">향</th><th class="sv-tot">연</th></tr></thead><tbody>';
+    // 같은 구분이 이어지는 품목은 구분 칸을 합침 (엑셀처럼)
+    const gSpan = {};
+    C.prods.forEach((p, i) => { if(i && C.prods[i - 1].g === p.g) return; let k = i; while(k < C.prods.length && C.prods[k].g === p.g) k++; gSpan[i] = (k - i) * (SV_ROUNDS + 1); });
+    C.prods.forEach((p, pi) => {
+      for(let r = 1; r <= SV_ROUNDS + 1; r++){
+        const isSub = r > SV_ROUNDS;
+        h += `<tr class="${isSub ? 'sv-sub' : ''}${r === 1 ? (gSpan[pi] ? ' sv-g1' : ' sv-p1') : ''}">`;
+        if(r === 1 && gSpan[pi]) h += `<th class="sv-c0" rowspan="${gSpan[pi]}">${Array.from(p.g || '').map(escapeHtml).join('<br>')}</th>`;
+        if(r === 1) h += `<th class="sv-c1" rowspan="${SV_ROUNDS + 1}">${escapeHtml(p.n)}</th>`;
+        h += `<th class="sv-c2">${isSub ? '소계' : r + '회차'}</th>`;
+        days.forEach(d => SV_SUB.forEach(([s], i) => {
+          const cl = (i === 0 ? ' dw' : '') + (d === tday ? ' today' : '');
+          if(isSub){ const v = C.sub[p.id][d][s]; h += `<td class="${cl}">${v ? svFmt(v) : ''}</td>`; return; }
+          const v = cells[svCk(p.id, r, d, s)], txt = v != null && v !== '' && !svIsNum(v);
+          h += `<td class="${can ? 'ed' : ''}${cl}${txt ? ' txt' : ''}" data-p="${p.id}" data-r="${r}" data-d="${d}" data-s="${s}"${txt ? ` title="${escapeHtml(v)}"` : ''}>${escapeHtml(svFmt(v))}</td>`;
+        }));
+        const t = isSub ? C.subTot[p.id] : C.rowTot[p.id + '|' + r];
+        SV_SUB.forEach(([s], i) => { h += `<td class="sv-tot${i === 0 ? ' dw' : ''}">${t[s] ? svFmt(t[s]) : (isSub ? '0' : '')}</td>`; });
+        h += '</tr>';
+      }
+    });
+    h += '</tbody></table></div>';
+    // 원료 재고
+    h += '<h3 style="margin:14px 0 4px;">원료 (kg)</h3><div style="overflow-x:auto;"><table class="sv-inv"><thead><tr><th>구분</th><th>전달재고분</th><th>입고</th><th>현 재고</th><th>차감 기준</th><th>비고</th></tr></thead><tbody>';
+    C.mats.forEach(x => {
+      const s = C.stock[x.id], neg = svIsNum(s.cur) && Number(s.cur) < 0;
+      h += `<tr><th>${escapeHtml(x.n)}</th>`
+        + `<td class="${can ? 'ed' : ''}${s.prevAuto ? ' auto' : ''}" data-inv="${x.id}" data-f="prev" title="${s.prevAuto ? '지난달 현 재고 — 눌러서 수정' : ''}">${svFmt(s.prev)}</td>`
+        + `<td class="${can ? 'ed' : ''}" data-inv="${x.id}" data-f="in">${svFmt(s.in)}</td>`
+        + (x.use ? `<td class="calc${neg ? ' neg' : ''}" title="전달재고분 + 입고 − 사용량">${svFmt(s.cur)}</td>` : `<td class="${can ? 'ed' : ''}" data-inv="${x.id}" data-f="cur">${svFmt(s.cur)}</td>`)
+        + `<td class="basis">${x.use ? `− ${svFmt(s.used) || 0} <span class="lg-sm">(${escapeHtml(svMatUseLbl(x, C))})</span>` : '<span class="lg-sm">직접 입력</span>'}</td>`
+        + `<td class="${can ? 'ed ' : ''}note" data-inv="${x.id}" data-f="note">${escapeHtml(s.note)}</td></tr>`;
+    });
+    h += `</tbody></table></div><h3 style="margin:14px 0 4px;">메모 <span class="sub" style="font-weight:400;margin:0;">(향·콩크 추가 기준 등)</span></h3><textarea id="sv-memo" rows="3" style="width:100%;max-width:640px;" ${can ? '' : 'readonly'} placeholder="예) 향추가 - 시작 시 / 시작 후 3회 생산시">${escapeHtml(SV.doc.memo || '')}</textarea>`;
+    const old = document.getElementById('sv-wrap'), keepX = old ? old.scrollLeft : null, keepY = old ? old.scrollTop : null;
+    box.innerHTML = h;
+    const wrap = document.getElementById('sv-wrap');
+    if(keepX != null){ wrap.scrollLeft = keepX; wrap.scrollTop = keepY; }
+    else if(tday > 3){ const th = wrap.querySelector(`th[data-day="${tday - 2}"]`), c2 = wrap.querySelector('thead .sv-c2'); if(th && c2) wrap.scrollLeft = Math.max(0, th.offsetLeft - (c2.offsetLeft + c2.offsetWidth)); }
+    if(can){
+      box.querySelectorAll('td.ed').forEach(td => td.addEventListener('click', () => svEdit(td)));
+      const memo = document.getElementById('sv-memo');
+      memo.addEventListener('change', () => { const v = memo.value; SV.doc.memo = v; svSave(cur => { cur.memo = v; }); });
+    }
+    if(SV.focus){ const f = SV.focus; SV.focus = null; const td = box.querySelector(f); if(td) svEdit(td); }
+  }
+  // 칸 수정: 숫자는 숫자로, 그 밖의 글('용액교체' 등)은 글로 저장. Enter = 저장 후 아래 칸, Tab = 오른쪽 칸, Esc = 취소
+  function svEdit(td){
+    if(td.querySelector('input')) return;
+    const isInv = !!td.dataset.inv, cells = SV.doc.cells || {};
+    const cur = isInv ? ((SV.doc.inv || {})[td.dataset.inv] || {})[td.dataset.f] : cells[svCk(td.dataset.p, td.dataset.r, td.dataset.d, td.dataset.s)];
+    const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'sv-in' + (td.dataset.f === 'note' ? ' wide' : ''); inp.value = cur == null ? '' : String(cur);
+    td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
+    let done = false;
+    const sel = x => x ? (x.dataset.inv ? `td[data-inv="${x.dataset.inv}"][data-f="${x.dataset.f}"]` : `td[data-p="${x.dataset.p}"][data-r="${x.dataset.r}"][data-d="${x.dataset.d}"][data-s="${x.dataset.s}"]`) : null;
+    const finish = (save, move) => {
+      if(done) return; done = true;
+      let next = null;
+      if(move){
+        const all = [...document.querySelectorAll('#sv-body td.ed')];
+        if(move === 'down'){ const col = isInv ? all.filter(x => x.dataset.inv && x.dataset.f === td.dataset.f) : all.filter(x => x.dataset.d === td.dataset.d && x.dataset.s === td.dataset.s); next = col[col.indexOf(td) + 1]; }
+        else next = all[all.indexOf(td) + (move === 'prev' ? -1 : 1)];
+      }
+      SV.focus = sel(next);
+      const raw = inp.value.trim(), isText = isInv && td.dataset.f === 'note', num = Number(raw.replace(/,/g, ''));
+      const v = raw === '' ? '' : (isText ? raw : (isFinite(num) ? num : raw));
+      if(isInv && !isText && v !== '' && typeof v !== 'number'){ toast('숫자를 넣어주세요'); SV.focus = null; svRender(); return; }
+      if(!save || String(cur == null ? '' : cur) === String(v)){ svRender(); return; }
+      // 화면에 먼저 반영하고 서버에는 차례로 저장
+      const apply = doc => {
+        if(isInv){ doc.inv = doc.inv || {}; const e = doc.inv[td.dataset.inv] = doc.inv[td.dataset.inv] || {}; if(v === '') delete e[td.dataset.f]; else e[td.dataset.f] = v; if(!Object.keys(e).length) delete doc.inv[td.dataset.inv]; }
+        else { doc.cells = doc.cells || {}; const k = svCk(td.dataset.p, td.dataset.r, td.dataset.d, td.dataset.s); if(v === '') delete doc.cells[k]; else doc.cells[k] = v; }
+      };
+      apply(SV.doc); svRender(); svSave(apply);
+    };
+    inp.addEventListener('keydown', e => {
+      if(e.isComposing) return;
+      if(e.key === 'Enter'){ e.preventDefault(); finish(true, 'down'); }
+      else if(e.key === 'Escape'){ finish(false); }
+      else if(e.key === 'Tab'){ e.preventDefault(); finish(true, e.shiftKey ? 'prev' : 'next'); }
+    });
+    inp.addEventListener('blur', () => finish(true));
+  }
+  // 저장: 서버 최신본을 읽어 바꾼 부분만 적용해 씀. 이 달에 품목·원료 구성이 아직 없으면 지금 화면의 구성을 같이 저장(달마다 구성 고정)
+  function svSave(mut){
+    if(!svCan()){ toast('용액 사용관리대장은 생산/물류 권한이 있어야 수정할 수 있습니다'); return Promise.resolve(); }
+    const m = SV.month, key = svKey(m), st = svStruct(SV.doc, SV.prev);
+    const run = async () => {
+      let cur, ok = false;
+      try{
+        const r = await window.storage.get(key, true); cur = r && r.value ? JSON.parse(r.value) : null;
+        cur = (cur && typeof cur === 'object') ? cur : { v: 1, cells: {} };
+        if(!cur.cells) cur.cells = {};
+        if(!cur.prods) cur.prods = JSON.parse(JSON.stringify(st.prods));
+        if(!cur.mats) cur.mats = JSON.parse(JSON.stringify(st.mats));
+        mut(cur);
+        cur.at = Date.now(); cur.by = svWho();
+        await window.storage.set(key, JSON.stringify(cur), true); ok = true;
+      }catch(e){ toast('용액 사용관리대장을 저장하지 못했습니다: ' + ((e && e.message) || e) + ' — 새로고침 후 다시 적어주세요', { error: true }); }
+      SV.pending = Math.max(0, SV.pending - 1);
+      if(SV.month !== m) return;
+      // 대기 중인 저장이 없을 때만 화면을 서버본(다른 직원이 적은 칸 포함)으로 바꿈
+      if(ok && !SV.pending){ SV.doc = cur; if(!document.querySelector('#sv-body input.sv-in, #sv-memo:focus')) svRender(); }
+      const meta = document.getElementById('sv-meta'); if(meta && ok) meta.textContent = `저장됨 ${new Date().toTimeString().slice(0, 5)}`;
+    };
+    SV.pending++;
+    return (SV.chain = SV.chain.then(run, run));
+  }
+  // ⚙ 품목·원료 설정
+  function svSettings(){
+    if(!svCan()){ toast('생산/물류 권한이 있어야 바꿀 수 있습니다'); return; }
+    const st = svStruct(SV.doc, SV.prev), prods = JSON.parse(JSON.stringify(st.prods)), mats = JSON.parse(JSON.stringify(st.mats));
+    let ov = document.getElementById('sv-set-ov'); if(ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'sv-set-ov';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const rid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const draw = () => {
+      const pRows = prods.map((p, i) => `<tr><td><input data-pg="${i}" value="${escapeHtml(p.g)}" placeholder="구분" style="width:70px;"></td><td><input data-pn="${i}" value="${escapeHtml(p.n)}" placeholder="품목" style="width:90px;"></td><td style="white-space:nowrap;text-align:left;"><button class="btn-ghost small-btn" data-pup="${i}" ${i ? '' : 'disabled'}>▲</button> <button class="btn-ghost small-btn" data-pdn="${i}" ${i < prods.length - 1 ? '' : 'disabled'}>▼</button> <button class="btn-ghost small-btn" data-pdel="${i}">삭제</button></td></tr>`).join('');
+      const mRows = mats.map((x, i) => `<tr><td><input data-mn="${i}" value="${escapeHtml(x.n)}" placeholder="원료 이름" style="width:110px;"></td><td><select data-mu="${i}"><option value="">직접 입력</option>${SV_SUB.slice(1).map(([s, t]) => `<option value="${s}" ${x.use === s ? 'selected' : ''}>${t} 사용량 차감</option>`).join('')}</select></td><td style="text-align:left;white-space:normal;">${x.use ? prods.map(p => `<label style="font-size:12px;white-space:nowrap;margin-right:8px;"><input type="checkbox" data-ms="${i}" value="${p.id}" ${(x.scope || []).includes(p.id) ? 'checked' : ''}> ${escapeHtml(p.g + ' ' + p.n)}</label>`).join(' ') : '<span class="lg-sm">현 재고를 직접 적음</span>'}</td><td><button class="btn-ghost small-btn" data-mdel="${i}">삭제</button></td></tr>`).join('');
+      ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:12px;max-width:780px;width:100%;max-height:88vh;overflow:auto;padding:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;"><b>⚙ 품목·원료 설정 <span class="lg-sm">(${SV.month.replace('-', '년 ')}월)</span></b><button class="btn-ghost small-btn" data-x>닫기</button></div>
+        <p class="sub" style="margin:6px 0;">이 달의 구성을 바꿉니다. 다음 달은 이 구성을 이어 씁니다. 품목을 삭제하면 그 품목에 적은 칸도 함께 지워집니다.</p>
+        <h4 style="margin:10px 0 4px;">품목 (구분 · 품목) — 회차는 1~${SV_ROUNDS}회차</h4><table class="sv-inv"><tbody>${pRows}</tbody></table><button class="btn-ghost small-btn" data-padd style="margin-top:4px;">+ 품목 추가</button>
+        <h4 style="margin:14px 0 4px;">원료 — 현 재고 = 전달재고분 + 입고 − (고른 품목들의 사용량)</h4><table class="sv-inv"><tbody>${mRows}</tbody></table><button class="btn-ghost small-btn" data-madd style="margin-top:4px;">+ 원료 추가</button>
+        <div style="margin-top:14px;text-align:right;"><button class="btn-primary" data-save>저장</button></div></div>`;
+    };
+    const sync = () => {
+      ov.querySelectorAll('[data-pg]').forEach(e => { prods[+e.dataset.pg].g = e.value.trim(); });
+      ov.querySelectorAll('[data-pn]').forEach(e => { prods[+e.dataset.pn].n = e.value.trim(); });
+      ov.querySelectorAll('[data-mn]').forEach(e => { mats[+e.dataset.mn].n = e.value.trim(); });
+      mats.forEach((x, i) => { const boxes = ov.querySelectorAll(`[data-ms="${i}"]`); if(boxes.length) x.scope = [...boxes].filter(b => b.checked).map(b => b.value); });
+      ov.querySelectorAll('[data-mu]').forEach(e => { mats[+e.dataset.mu].use = e.value; });
+    };
+    draw(); document.body.appendChild(ov);
+    ov.addEventListener('change', e => { if(e.target.matches('[data-mu]')){ sync(); draw(); } });
+    ov.addEventListener('click', async e => {
+      const t = e.target;
+      if(t === ov || t.closest('[data-x]')){ ov.remove(); return; }
+      const b = t.closest('button'); if(!b) return;
+      sync();
+      if(b.dataset.padd != null){ prods.push({ id: rid(), g: prods.length ? prods[prods.length - 1].g : '', n: '' }); draw(); }
+      else if(b.dataset.madd != null){ mats.push({ id: rid(), n: '', use: '', scope: [] }); draw(); }
+      else if(b.dataset.pup != null){ const i = +b.dataset.pup; [prods[i - 1], prods[i]] = [prods[i], prods[i - 1]]; draw(); }
+      else if(b.dataset.pdn != null){ const i = +b.dataset.pdn; [prods[i + 1], prods[i]] = [prods[i], prods[i + 1]]; draw(); }
+      else if(b.dataset.pdel != null){
+        const i = +b.dataset.pdel, p = prods[i];
+        const has = Object.keys(SV.doc.cells || {}).some(k => k.startsWith(p.id + '|'));
+        if(has && !confirm(`${p.g} ${p.n}에 적은 칸이 있습니다. 삭제하면 그 칸도 지워집니다. 삭제할까요?`)) return;
+        prods.splice(i, 1); mats.forEach(x => { x.scope = (x.scope || []).filter(id => id !== p.id); }); draw();
+      }
+      else if(b.dataset.mdel != null){ mats.splice(+b.dataset.mdel, 1); draw(); }
+      else if(b.dataset.save != null){
+        if(!prods.length || prods.some(p => !p.n) || mats.some(x => !x.n)){ toast('이름이 빈 품목·원료가 있습니다'); return; }
+        const keep = new Set(prods.map(p => p.id)), mk = new Set(mats.map(x => x.id));
+        const P2 = JSON.parse(JSON.stringify(prods)), M2 = JSON.parse(JSON.stringify(mats));
+        const apply = doc => { doc.prods = JSON.parse(JSON.stringify(P2)); doc.mats = JSON.parse(JSON.stringify(M2)); Object.keys(doc.cells || {}).forEach(k => { if(!keep.has(k.split('|')[0])) delete doc.cells[k]; }); Object.keys(doc.inv || {}).forEach(k => { if(!mk.has(k)) delete doc.inv[k]; }); };
+        apply(SV.doc); ov.remove(); svRender(); await svSave(apply);
+        writeLog('prod_solution', `용액 사용관리대장 품목·원료 설정 ${SV.month}`).catch(() => {});
+      }
+    });
+  }
+  // 📤 엑셀 불러오기: 생산본부 '용액사용관리' 엑셀(머리글 'N일' 줄 + 원물/푸/향/연 줄, A 구분 · B 품목 · C 회차, 아래 '원료 (kg)' 표)을 고른 달에 넣음
+  async function svImport(file){
+    if(!svCan()){ toast('생산/물류 권한이 있어야 불러올 수 있습니다'); return; }
+    let aoa;
+    try{ const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }); aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true }); }
+    catch(e){ toast('엑셀 파일을 읽지 못했습니다'); return; }
+    const S = v => String(v == null ? '' : v).replace(/\s+/g, '');
+    const hr = aoa.findIndex(r => (r || []).some(v => /^1일$/.test(S(v))));
+    if(hr < 0){ toast('1일·2일… 머리글을 찾지 못했습니다 (용액사용관리 양식인지 확인해주세요)'); return; }
+    const subMap = { '원물': 'w', '푸': 'p', '향': 'f', '연': 'y' }, dayCols = [];
+    aoa[hr].forEach((v, c) => { const mm = /^(\d{1,2})일$/.exec(S(v)); if(mm) for(let k = 0; k < 4; k++){ const s = subMap[S((aoa[hr + 1] || [])[c + k])]; if(s) dayCols.push({ c: c + k, d: Number(mm[1]), s }); } });
+    const n = lgDays(SV.month), st = svStruct(SV.doc, SV.prev), prods = JSON.parse(JSON.stringify(st.prods)), mats = JSON.parse(JSON.stringify(st.mats));
+    const cells = {}, inv = {}, notes = [];
+    let g = '', pn = '', added = 0, cnt = 0, invRow = -1;
+    for(let i = hr + 2; i < aoa.length; i++){
+      const row = aoa[i] || [];
+      if(/원료/.test(S(row[0]))){ invRow = i; break; }
+      if(S(row[0])) g = S(row[0]);
+      if(S(row[1])) pn = S(row[1]);
+      const rm = /^(\d)회차$/.exec(S(row[2])); if(!rm || !pn) continue;
+      const r = Number(rm[1]); if(r > SV_ROUNDS) continue;
+      let p = prods.find(x => S(x.g) === g && S(x.n) === pn);
+      if(!p){ const same = prods.filter(x => S(x.n) === pn); if(same.length === 1 && !g) p = same[0]; }
+      if(!p){ p = { id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), g, n: pn }; prods.push(p); added++; }
+      dayCols.forEach(({ c, d, s }) => { if(d > n) return; const v = row[c]; if(v === '' || v == null) return; cells[svCk(p.id, r, d, s)] = typeof v === 'number' ? svR(v) : String(v).trim(); cnt++; });
+    }
+    if(invRow >= 0){
+      aoa[invRow].slice(1).forEach(v => { const t = String(v == null ? '' : v).trim(); if(t && !svIsNum(t)) notes.push(t); });
+      const hi = aoa.findIndex((r, i) => i > invRow && (r || []).some(v => /전달재고/.test(S(v))));
+      if(hi > 0){
+        const H = aoa[hi], col = re => H.findIndex(v => re.test(S(v)));
+        const cP = col(/전달재고/), cI = col(/^입고$/), cC = col(/현재고/);
+        H.forEach((v, c) => { if(cC >= 0 && c > cC + 1 && S(v) && !svIsNum(v)) notes.push(String(v).trim()); });
+        for(let i = hi + 1; i < aoa.length; i++){
+          const row = aoa[i] || [], nm = S(row[0]);
+          row.forEach((v, c) => { if(cC >= 0 && c > cC + 2 && S(v) && !svIsNum(v)) notes.push(String(v).trim()); });
+          if(!nm) continue;
+          const x = mats.find(q => S(q.n) === nm) || mats.find(q => S(q.n).slice(0, 4) === nm.slice(0, 4));
+          if(!x) continue;
+          const e = {};
+          if(cP >= 0 && row[cP] !== '') e.prev = svR(svN(row[cP]));
+          if(cI >= 0 && row[cI] !== '') e.in = svR(svN(row[cI]));
+          if(!x.use && cC >= 0 && row[cC] !== '') e.cur = svR(svN(row[cC]));
+          const nt = cC >= 0 ? String(row[cC + 2] == null ? '' : row[cC + 2]).trim() : ''; if(nt) e.note = nt;
+          if(Object.keys(e).length) inv[x.id] = e;
+        }
+      }
+    }
+    const [yy, mo] = SV.month.split('-').map(Number);
+    if(!confirm(`${yy}년 ${mo}월 용액 사용관리대장에 엑셀 내용을 불러옵니다.\n\n· 칸 ${cnt}개${added ? ` · 새 품목 ${added}개` : ''} · 원료 ${Object.keys(inv).length}개\n· 이 달에 이미 적은 칸은 엑셀 내용으로 바뀝니다 (엑셀에 없는 칸은 지워짐)\n\n진행할까요?`)) return;
+    const memo = notes.join('\n');
+    const apply = doc => { doc.prods = JSON.parse(JSON.stringify(prods)); doc.mats = JSON.parse(JSON.stringify(mats)); doc.cells = Object.assign({}, cells); doc.inv = JSON.parse(JSON.stringify(inv)); if(memo && !doc.memo) doc.memo = memo; };
+    apply(SV.doc); svRender(); await svSave(apply);
+    writeLog('prod_solution', `용액 사용관리대장 엑셀 불러오기 ${SV.month} (${cnt}칸)`).catch(() => {});
+    toast(`✅ 불러왔습니다 (${cnt}칸)`);
+  }
+  // 📥 엑셀: 원래 양식과 같은 배치 (A 구분 · B 품목 · C 회차 · D~ 일자별 원물/푸/향/연 · 끝에 월 사용량, 아래 원료 표)
+  async function svXlsx(){
+    try{ await pgEnsure(); }catch(e){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
+    if(typeof JSZip === 'undefined' || !window.PoSheet){ toast('엑셀 기능을 불러오지 못했습니다'); return; }
+    const m = SV.month, P = SV.prev ? svCalc(SV.prev, svPrevM(m), null) : null, C = svCalc(SV.doc, m, P), cells = SV.doc.cells || {};
+    const [yy, mo] = m.split('-').map(Number);
+    const L = k => { let t = ''; while(k > 0){ const q = (k - 1) % 26; t = String.fromCharCode(65 + q) + t; k = Math.floor((k - 1) / 26); } return t; };
+    const T = 'thin', sty = o => Object.assign({ fn: '맑은 고딕', sz: 9, b: 0, fc: '#000000', fill: '', bd: [T, T, T, T], h: 'center', v: 'center', w: 0, nf: '' }, o);
+    const g = { rows: [], merges: [], cols: [], maxRow: 0, zoom: 85 };
+    const put = (r, c, v, o) => { const R = g.rows[r] || (g.rows[r] = { h: 16, hidden: false, cells: {} }); R.cells[L(c)] = { v: v == null ? '' : v, st: sty(o || {}) }; if(r > g.maxRow) g.maxRow = r; };
+    const val = v => v == null || v === '' ? '' : (svIsNum(v) ? svR(v) : String(v));
+    const TC = 4 + C.n * 4;   // 월 사용량 첫 열
+    g.cols = [{ w: 4.5 }, { w: 8.5 }, { w: 6 }].concat(Array.from({ length: C.n * 4 }, () => ({ w: 4.8 })), [{ w: 8 }, { w: 5.5 }, { w: 5.5 }, { w: 5.5 }]);
+    const hd = { b: 1, fill: '#EDEDED' };
+    put(1, 1, '구분', hd); [2, 3].forEach(c => put(1, c, '', hd)); [1, 2, 3].forEach(c => put(2, c, '', hd)); g.merges.push('A1:C2');
+    for(let d = 1; d <= C.n; d++){
+      const c = 4 + (d - 1) * 4, w = new Date(yy, mo - 1, d).getDay();
+      put(1, c, `${d}일`, Object.assign({}, hd, { fc: w === 0 ? '#C0392B' : w === 6 ? '#1F5FBF' : '#000000' })); for(let k = 1; k < 4; k++) put(1, c + k, '', hd); g.merges.push(`${L(c)}1:${L(c + 3)}1`);
+      SV_SUB.forEach(([, t], k) => put(2, c + k, t, hd));
+    }
+    put(1, TC, `${String(mo).padStart(2, '0')}월 사용량`, hd); for(let k = 1; k < 4; k++) put(1, TC + k, '', hd); g.merges.push(`${L(TC)}1:${L(TC + 3)}1`);
+    ['원물합계', '푸', '향', '연'].forEach((t, k) => put(2, TC + k, t, hd));
+    let r = 3;
+    C.prods.forEach((p, pi) => {
+      const top = r;
+      for(let k = 1; k <= SV_ROUNDS + 1; k++, r++){
+        const isSub = k > SV_ROUNDS, base = isSub ? { b: 1, fill: '#F6F6F6' } : {};
+        put(r, 1, '', base); put(r, 2, '', base); put(r, 3, isSub ? '소계' : `${k}회차`, base);
+        for(let d = 1; d <= C.n; d++) SV_SUB.forEach(([s], j) => { const v = isSub ? svR(C.sub[p.id][d][s]) : val(cells[svCk(p.id, k, d, s)]); put(r, 4 + (d - 1) * 4 + j, v === 0 && !isSub ? '' : v, Object.assign({ nf: '#,##0.##' }, base)); });
+        const t = isSub ? C.subTot[p.id] : C.rowTot[p.id + '|' + k];
+        SV_SUB.forEach(([s], j) => put(r, TC + j, svR(t[s]), Object.assign({ nf: '#,##0.##', b: 1, fill: '#FAFAFA' }, base)));
+      }
+      put(top, 2, p.n, { b: 1, w: 1 }); g.merges.push(`B${top}:B${r - 1}`);
+      if(!pi || C.prods[pi - 1].g !== p.g){ let k = pi; while(k < C.prods.length && C.prods[k].g === p.g) k++; put(top, 1, Array.from(p.g || '').join('\n\n'), { b: 1, w: 1 }); g.merges.push(`A${top}:A${top + (k - pi) * (SV_ROUNDS + 1) - 1}`); }
+    });
+    r += 1;
+    put(r, 1, '원료 (kg)', { b: 1, bd: ['', '', '', ''], h: 'left' }); r++;
+    const ih = { b: 1, fill: '#EDEDED' };
+    put(r, 1, '구분', ih); put(r, 2, '', ih); g.merges.push(`A${r}:B${r}`); put(r, 3, '전달재고분', ih); put(r, 4, '입고', ih); put(r, 5, '', ih); g.merges.push(`D${r}:E${r}`); put(r, 6, '현 재고', ih); put(r, 7, '', ih); g.merges.push(`F${r}:G${r}`);
+    put(r, 8, '비고', Object.assign({}, ih, { h: 'left' })); for(let c = 9; c <= 16; c++) put(r, c, '', ih); g.merges.push(`H${r}:P${r}`);
+    C.mats.forEach(x => {
+      r++; const s = C.stock[x.id];
+      put(r, 1, x.n, { b: 1 }); put(r, 2, ''); g.merges.push(`A${r}:B${r}`);
+      put(r, 3, val(s.prev), { nf: '#,##0.##' }); put(r, 4, val(s.in), { nf: '#,##0.##' }); put(r, 5, ''); g.merges.push(`D${r}:E${r}`);
+      put(r, 6, val(s.cur), { nf: '#,##0.##', b: 1 }); put(r, 7, ''); g.merges.push(`F${r}:G${r}`);
+      put(r, 8, s.note, { h: 'left' }); for(let c = 9; c <= 16; c++) put(r, c, ''); g.merges.push(`H${r}:P${r}`);
+    });
+    const memo = (SV.doc.memo || '').trim();
+    if(memo){ r += 2; put(r, 1, '메모', { b: 1, bd: ['', '', '', ''], h: 'left' }); memo.split('\n').forEach(t => { r++; put(r, 1, t, { bd: ['', '', '', ''], h: 'left' }); }); }
+    const blob = await window.PoSheet.toXlsx(g, `${mo}월`);
+    pgDownloadBlob(blob, `${mo}월 용액사용관리.xlsx`);
+    writeLog('prod_solution', `용액 사용관리대장 엑셀 ${m}`).catch(() => {});
+  }
+  async function svOpen(){
+    if(!SV.month) SV.month = String(currentDateKey || getTodayKey()).slice(0, 7);
+    const mi = document.getElementById('sv-month'); if(mi) mi.value = SV.month;
+    SV.busy = true; SV.doc = null; svRender();
+    await svLoad();
+    SV.busy = false; svRender();
+    const can = svCan();
+    ['sv-import', 'sv-set'].forEach(id => { const b = document.getElementById(id); if(b) b.style.display = can ? '' : 'none'; });
+    const meta = document.getElementById('sv-meta');
+    if(meta) meta.textContent = (SV.doc && SV.doc.at ? `마지막 저장 ${new Date(SV.doc.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} ${SV.doc.by || ''}` : (can ? '아직 적은 내용이 없습니다 — 칸을 눌러 적으세요' : '')) + (SV.err ? ` · ⚠ ${SV.err}` : '') + (can ? '' : ' · 보기 전용');
+  }
+  window.__sv = { SV, calc: svCalc, open: svOpen, importFile: svImport };   // (점검용)
+  (function wireSolution(){
+    const fold = document.getElementById('sv-fold'); if(!fold) return;
+    fold.addEventListener('toggle', () => { if(fold.open && !SV.doc && !SV.busy) svOpen(); });
+    const mi = document.getElementById('sv-month');
+    if(mi) mi.addEventListener('change', () => { if(/^\d{4}-\d{2}$/.test(mi.value)){ SV.month = mi.value; svOpen(); } });
+    const rf = document.getElementById('sv-reload'); if(rf) rf.addEventListener('click', () => svOpen());
+    const xb = document.getElementById('sv-xlsx'); if(xb) xb.addEventListener('click', () => svXlsx().catch(e => toast('엑셀을 만들지 못했습니다: ' + (e.message || e))));
+    const sb = document.getElementById('sv-set'); if(sb) sb.addEventListener('click', svSettings);
+    const ib = document.getElementById('sv-import'), fi = document.getElementById('sv-file');
+    if(ib && fi){ ib.addEventListener('click', () => fi.click()); fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; fi.value = ''; if(f) svImport(f).catch(e => toast('불러오지 못했습니다: ' + (e.message || e))); }); }
   })();
 
   // ══════════════════ 폐기 사진 (원물 제조 폐기 · 자재 사용/로스) ══════════════════
