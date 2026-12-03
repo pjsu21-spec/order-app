@@ -1680,7 +1680,7 @@
     </div>
     <details id="os-details" style="margin-top:10px;">
       <summary style="cursor:pointer; font-size:13px; font-weight:700;">🎁 샘플 동봉 <span class="fold-hint" style="font-size:12px;font-weight:400;color:var(--muted);">(선택 · 눌러서 펼치기)</span></summary>
-      <div class="sub" style="margin:6px 0;">이 발주와 함께 보내는 샘플입니다. <b>매출·거래명세서·이카운트에는 잡히지 않고</b>, 생산·적재 수량과 송품장에는 따로 들어가며 집계표 비고에 "샘플 … 포함"으로 자동 표시됩니다.</div>
+      <div class="sub" style="margin:6px 0;">이 발주와 함께 보내는 샘플입니다. <b>매출·이카운트에는 잡히지 않고</b>, 생산·적재 수량과 송품장에는 따로 들어가며 거래명세서에는 0원 「샘플」 줄로 나오고, 집계표 비고에 "샘플 … 포함"으로 자동 표시됩니다.</div>
       <div id="os-items"></div>
       <div class="row" style="margin-top:4px;"><button class="btn-ghost small-btn" id="os-add-btn">+ 샘플 품목 추가</button></div>
     </details>
@@ -3436,7 +3436,7 @@
   <li><b>출고 예정 (수량 미정)</b>: 쿠팡 토요일 납품분처럼 생산일 오후에야 발주가 확정되는 건은, 집계표 아래 <b>출고일 지정 주문</b>의 <span class="mn-b">+ 출고 예정 (수량 미정)</span>으로 업체·출고일·차수(·납품일)만 먼저 넣습니다. 발주서 쿠팡 블록·현황판·생산 현황판에 수량 칸은 빈 채로 <b>출고일 · 소비기한</b> 줄이 미리 나와 생산에 알릴 수 있습니다(집계·이카운트·거래명세서에는 안 들어감). 실제 발주를 같은 출고일·차수로 입력하면 이 줄은 자동으로 실제 발주로 바뀝니다. 메시지로 다시 입력하지 않고 줄의 <span class="mn-b">✏ 수량 입력</span>(실제 발주는 <span class="mn-b">✏ 수정</span>)으로 품목·박스를 바로 넣거나 수정할 수도 있습니다(집계표 합계도 같이 바뀌고, 모두 비우면 다시 수량 미정).</li>
   <li><b>비고</b>: 업체명 아래 칸에 그날 출고 특이 사항을 적습니다(예: 직접 픽업). 생산 / 물류 탭 배차·적재의 <b>비고와 같은 칸</b>이라 어느 쪽에서 수정해도 똑같이 바뀌고, 발주취합 파일·생산 현황판 비고 칸에 나옵니다. 수정하려면 생산 / 물류 전체 권한이 필요합니다. 출고일 지정 업체(쿠팡 등)와 3PL 업체에는 비고 칸이 없습니다.</li>
   <li><b>샘플 신청 줄의 비고</b>: 집계표의 "샘플" 줄을 눌러 펼치면 신청 건마다 비고 칸이 있습니다(오늘 생산분과 재고 사용분은 따로). 적은 내용은 그 날짜 발주취합 파일과 생산 현황판의 샘플 행 비고 칸에 들어갑니다.</li>
-  <li><b>🎁 샘플</b>: 발주와 함께 보내는 샘플 수량을 넣거나 고칩니다. 수량 칸 아래에 <b>+샘플</b>로 따로 표시되고 비고에 "샘플 … 포함"이 자동으로 붙습니다. 매출·거래명세서·이카운트에는 잡히지 않고, 생산·적재 수량(합계 줄)과 송품장에는 들어갑니다.</li>
+  <li><b>🎁 샘플</b>: 발주와 함께 보내는 샘플 수량을 넣거나 고칩니다. 수량 칸 아래에 <b>+샘플</b>로 따로 표시되고 비고에 "샘플 … 포함"이 자동으로 붙습니다. 매출·이카운트에는 잡히지 않고, 생산·적재 수량(합계 줄)과 송품장에 들어가며 거래명세서에는 0원 「샘플」 줄로 표시됩니다.</li>
 </ul>
 
 <h3>만들 수 있는 파일과 화면</h3>
@@ -9122,7 +9122,7 @@ function mnShow(id, keepScroll) {
   }
   // ── 업체별 비고 · 샘플 동봉 ──
   //  - 비고: 그날 출고하는 업체별 특이 사항 (집계표에서 입력, 배차·적재 화면에 표시)
-  //  - 샘플 동봉: 발주와 함께 보내는 샘플 수량. 발주 수량(ordersByDate)과 따로 저장하므로 매출·거래명세서·이카운트에는 잡히지 않고,
+  //  - 샘플 동봉: 발주와 함께 보내는 샘플 수량. 발주 수량(ordersByDate)과 따로 저장하므로 매출·이카운트에는 잡히지 않고(거래명세서에는 0원 '샘플' 줄),
   //    생산·적재·재고 같은 실물 수량(ordersPhys)에는 더해지며 송품장에는 '샘플' 줄로 따로 나옴. 비고에는 '샘플 … 포함'이 자동으로 붙음.
   //  - 출고일을 따로 지정하는 업체(쿠팡 등)와 3PL 업체는 대상이 아님.
   let orderExtras = {};   // { 'YYYY-MM-DD': { 업체명: { note: '', sample: { 품목id: 팩 } } } }
@@ -12460,7 +12460,7 @@ function mnShow(id, keepScroll) {
       td.colSpan = cols.length + 5;
       const card = document.createElement('div');
       card.className = 'agg-sample-card';
-      card.innerHTML = '<div class="asc-hd">🎁 샘플 동봉 — ' + escapeHtml(company) + '</div><div class="asc-tip">매출·거래명세서·이카운트에는 잡히지 않고, 생산·적재 수량과 송품장에 따로 들어가며 비고에 자동 표시됩니다.</div>';
+      card.innerHTML = '<div class="asc-hd">🎁 샘플 동봉 — ' + escapeHtml(company) + '</div><div class="asc-tip">매출·이카운트에는 잡히지 않고, 생산·적재 수량과 송품장에 따로 들어가며 거래명세서에는 0원 「샘플」 줄로, 비고에는 자동 표시됩니다.</div>';
       const cur = sampleOf(currentDateKey, company);
       const commit = ()=>{ extrasTidy(currentDateKey, company); saveOrderExtras(); renderAggTable(); renderRawStockEditor(); };
       const mkQty = (val, title)=>{ const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.step = 'any'; i.value = val; if(title) i.title = title; return i; };
@@ -16635,6 +16635,15 @@ function mnShow(id, keepScroll) {
       if(!hasPrice) warn.push(`단가 미설정: ${item.name}`);
       lines.push({ day, name: item.statementName || item.name, qty, qtyText: stmFmt(qty) + (boxN > 0 ? '박스' : '팩'), price: hasPrice ? Number(price) : '', supply, vat: 0, note: '' });
     });
+    // 샘플 동봉 (첫 발주 + 추가 발주 건): 송품장처럼 따로 '샘플' 줄 — 단가·금액 0원 (매출·이카운트에는 그대로 안 잡힘)
+    { const smp = sampleOfCo(currentDateKey, companyName);
+      dict.forEach(item => {
+        const packs = Number(smp[item.id]) || 0;
+        if(!(packs > 0)) return;
+        const boxN = Number(item.boxUnitCount) || 0;
+        const qty = boxN > 0 ? parseFloat((packs / boxN).toFixed(2)) : packs;
+        lines.push({ day, name: item.statementName || item.name, qty, qtyText: stmFmt(qty) + (boxN > 0 ? '박스' : '팩'), price: 0, supply: 0, vat: 0, note: '샘플', sample: true });
+      }); }
     const feeBySize = {};
     deliveryFeeItems.forEach(fi => { feeBySize[fi.size] = fi; });
     Object.entries((feeCounts || {})[companyName] || {}).forEach(([size, count]) => {
