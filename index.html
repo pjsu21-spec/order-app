@@ -13602,6 +13602,31 @@ function mnShow(id, keepScroll) {
   }, true);
   // 받은 발주서 목록: 이미 불러온 파일인지 표시 (주문번호가 있는 3PL은 주문번호로, 나머지는 파일 지문으로)
   const ibReadAoa = file => new Promise(ok => { try{ readSheetFile(file, aoa => ok(aoa || [])); }catch(e){ ok([]); } setTimeout(() => ok(null), 8000); });
+  // 3PL 주문 한 행 → 품목·수량 줄 (실제 불러오기와 받은 발주서 '반영 완료' 판정이 함께 씀)
+  //  c = { idx, optInfoIdx, prodNoIdx, sellerCodeIdx, onDirect }
+  function tplRowLines(companyName, row, c){
+    const idx = c.idx, itemTextRaw = (row[idx.item] ?? '').toString().trim(), qtyRaw = idx.qty >= 0 ? row[idx.qty] : '';
+    const optCell = idx.optionCode >= 0 ? cleanCell(row[idx.optionCode]) : '';
+    const codeVal = c.onDirect ? ([optCell, c.sellerCodeIdx >= 0 ? cleanCell(row[c.sellerCodeIdx]) : ''].find(isOptCode) || '').trim() : '';
+    const optRaw = codeVal && codeVal === optCell.trim() ? '' : optCell;
+    let orderLines = null, lineSrc = '';
+    { const oi = !optRaw && c.optInfoIdx >= 0 ? cleanCell(row[c.optInfoIdx]) : '';
+      if(oi){ const L = expandOptionInfo(oi, itemTextRaw, qtyRaw); if(L && L.length && L.some(l => l.itemId)){ orderLines = L; lineSrc = 'oi'; } } }   // 옵션정보로 품목을 찾았을 때만 (못 찾으면 예전처럼 상품명으로)
+    if(!orderLines){ orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw); lineSrc = optRaw ? (orderLines.some(l => l.unparsed) ? 'unparsed' : 'opt') : 'name'; }
+    const optText = optRaw || (c.optInfoIdx >= 0 ? cleanCell(row[c.optInfoIdx]) : '');
+    let prodNo = '', okey = '', oe = null;
+    const setQ = parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1;
+    // 기준정보 › 온라인: 확인된 옵션이면 그 구성으로 (옵션 글자 읽은 결과 대신)
+    if(c.onDirect && (codeVal || optText || c.prodNoIdx >= 0)){
+      prodNo = c.prodNoIdx >= 0 ? cleanCell(row[c.prodNoIdx]) : ''; okey = onlineKeyOf(prodNo, itemTextRaw, optText);
+      oe = codeVal ? (onlineCodes.codes || {})[codeVal.toUpperCase()] || null : onlineEntry(companyName, okey);
+      if(oe && oe.status === 'ok' && (oe.comp || []).some(x => x.itemId && Number(x.packs) > 0)){
+        orderLines = oe.comp.filter(x => x.itemId && Number(x.packs) > 0).map(x => ({ itemText: itemNameById(x.itemId) || itemTextRaw, itemId: x.itemId, qty: Math.round(Number(x.packs) * setQ * 100) / 100 }));
+        lineSrc = 'conf';
+      }
+    }
+    return { orderLines, lineSrc, codeVal, optRaw, optText, prodNo, okey, oe, setQ };
+  }
   async function ibDupInfo(x){
     const aoa = await ibReadAoa(x.file); if(!aoa || !aoa.length) return null;
     // 목록에서 고른 업체(직접 고른 값 또는 자동 선택) 기준 — 없으면 자동 선택과 같은 규칙
@@ -13616,12 +13641,19 @@ function mnShow(id, keepScroll) {
       const idx = {}; THIRDPARTY_FIELDS.forEach(f => { const L = String(mp[f.key] || '').trim().toUpperCase(); idx[f.key] = /^[A-Z]{1,3}$/.test(L) ? letterToIndex(L) : -1; });
       if(idx.orderNo < 0 || idx.item < 0) return null;
       const have = existingOrderLineCounts(co.name);
+      // 실제 불러오기와 같은 열 찾기 (옵션정보·상품번호·판매자 관리코드)
+      const hdr = aoa[findHeaderRowIdx(aoa, startRow)] || [];
+      const onDirect = isOnlineDirect(co.name);
+      const prodNoIdx = (() => { const i = headerColumnFor('productNo', hdr); return i >= 0 && i !== idx.item && i !== idx.orderNo ? i : -1; })();
+      const optInfoIdx = (() => { const i = headerColumnFor('optionInfo', hdr); return i >= 0 && i !== idx.optionCode && i !== idx.item ? i : -1; })();
+      const sellerCodeIdx = onDirect ? headerColumnFor('sellerCode', hdr) : -1;
+      const rlc = { idx, optInfoIdx, prodNoIdx, sellerCodeIdx, onDirect };
       let total = 0, n = 0;
       for(let r = startRow - 1; r < aoa.length; r++){
         const row = aoa[r] || [];
         if(row.every(v => v == null || String(v).trim() === '')) continue;
         const orderNo = cleanCell(row[idx.orderNo]); if(!orderNo) continue;
-        const lines = expandThirdPartyRow(idx.optionCode >= 0 ? cleanCell(row[idx.optionCode]) : '', String(row[idx.item] ?? '').trim(), idx.qty >= 0 ? row[idx.qty] : '');
+        const lines = tplRowLines(co.name, row, rlc).orderLines;
         const recipient = idx.recipientName >= 0 ? cleanCell(row[idx.recipientName]) : '';
         lines.forEach(line => { total++; const k = orderLineKey(co.name, orderNo, line.itemText, recipient, line.qty), left = have.get(k) || 0; if(left > 0){ have.set(k, left - 1); n++; } });
       }
@@ -15000,19 +15032,12 @@ function mnShow(id, keepScroll) {
       const codeVal = onDirect ? ([optCell, sellerCodeIdx >= 0 ? cleanCell(row[sellerCodeIdx]) : ''].find(isOptCode) || '').trim() : '';   // 코드는 대문자로 맞춰 찾음
       const optRaw = codeVal && codeVal === optCell.trim() ? '' : optCell;
       // 옵션 관리 코드가 있으면 "품목 N팩 + 품목 N팩"을 품목별 줄로 풀고, 수량은 주문건수(세트 수)만큼 곱함
-      let orderLines = null, lineSrc = '';   // lineSrc: oi(옵션정보) · opt(옵션 칸) · unparsed(옵션 칸을 못 읽음) · name(상품명+수량) · conf(확인된 옵션·코드)
-      { const oi = !optRaw && optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '';
-        if(oi){ const L = expandOptionInfo(oi, itemTextRaw, qtyRaw); if(L && L.length && L.some(l => l.itemId)){ orderLines = L; lineSrc = 'oi'; } } }   // 옵션정보로 품목을 찾았을 때만 (못 찾으면 예전처럼 상품명으로)
-      if(!orderLines){ orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw); lineSrc = optRaw ? (orderLines.some(l => l.unparsed) ? 'unparsed' : 'opt') : 'name'; }
-      // 기준정보 › 온라인: 확인된 옵션이면 그 구성으로 (옵션 글자 읽은 결과 대신)
-      { const optText = optRaw || (optInfoIdx >= 0 ? cleanCell(row[optInfoIdx]) : '');
+      // 품목·수량 줄 풀기는 받은 발주서 목록의 '반영 완료' 판정(ibDupInfo)과 같은 함수를 씀 — 둘이 다르면 다 들어간 파일도 '미반영'으로 나옴
+      const RL = tplRowLines(companyName, row, { idx, optInfoIdx, prodNoIdx, sellerCodeIdx, onDirect });
+      let orderLines = RL.orderLines, lineSrc = RL.lineSrc;   // lineSrc: oi(옵션정보) · opt(옵션 칸) · unparsed(옵션 칸을 못 읽음) · name(상품명+수량) · conf(확인된 옵션·코드)
+      { const optText = RL.optText;
         if(onDirect && (codeVal || optText || prodNoIdx >= 0)){
-          const prodNo = prodNoIdx >= 0 ? cleanCell(row[prodNoIdx]) : '', okey = onlineKeyOf(prodNo, itemTextRaw, optText), oe = codeVal ? (onlineCodes.codes || {})[codeVal.toUpperCase()] || null : onlineEntry(companyName, okey);
-          const setQ = parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1;
-          if(oe && oe.status === 'ok' && (oe.comp || []).some(c => c.itemId && Number(c.packs) > 0)){
-            orderLines = oe.comp.filter(c => c.itemId && Number(c.packs) > 0).map(c => ({ itemText: itemNameById(c.itemId) || itemTextRaw, itemId: c.itemId, qty: Math.round(Number(c.packs) * setQ * 100) / 100 }));
-            lineSrc = 'conf';
-          }
+          const prodNo = RL.prodNo, okey = RL.okey, oe = RL.oe, setQ = RL.setQ;
           const rowPrice = mkRowSetPrice(companyName, hdrRow, row, setQ);   // 1세트 금액 = 업체별 매출 금액 기준 (기본: 할인 후 정산 금액)
           const setPrice = rowPrice > 0 ? rowPrice : (oe && Number(oe.price) > 0 ? Number(oe.price) : 0);
           const seenMap = codeVal ? codeSeen : onlineSeen, skey = codeVal ? codeVal.toUpperCase() : okey;
