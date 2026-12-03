@@ -1981,7 +1981,7 @@
       · <b>② 생산지시 — 엑셀 방식(기본)</b>: 생산본부 생산 kg 계산표와 같은 칸 순서·식입니다. <b>재고박스</b>(전일 재고) · <b>발주 박스</b>(오늘 발주 + 샘플) → <b>생산KG</b> = (발주 − 재고) × 박스당 kg(품목 이름의 kg) + 여유 kg(기본 30) → <b>여유분</b> = 생산KG × (1 + 여유율 3%) → <b>ct</b> = 여유분 ÷ 1ct kg(12) 올림 + 추가 ct(기본 4) → <b>생산지시kg</b> = ct × 1ct kg. 재고로 충분하면 0입니다. 생산지시kg·ct는 직접 수정할 수 있고(ct만 적으면 생산지시kg = ct × 1ct kg), 기준값은 표 아래 칸에서 바꿉니다. '박스 여유분·로스율'을 고르면 예전 방식입니다.<br>
       · (예전 방식) <b>② 생산지시</b>의 원물·작업kg·ct를 비워 두면 회색 자동값이 쓰입니다(작업kg = 생산 필요 박스 × 단가 확인 SKU 구성의 원물 kg/박스, ct = 작업kg ÷ 1ct kg). 직접 적으면 그 값이 우선입니다.<br>
       · <b>여유분 · 로스율</b>: 발주 기준 생산 필요 박스에 <b>여유분(박스)</b>을 더하고 로스를 감안해 <b>작업kg = (생산 필요 박스 + 여유분 박스) × 원물 kg/박스 ÷ (1 − 로스율)</b>로 실제 투입할 원물을 계산합니다(생산할 박스가 없으면 여유분도 더하지 않음). 줄마다 적거나, 비워 두면 아래 <b>기본 여유분·로스율</b>을 씁니다. 비고(향료 사용량 등)는 자유 입력입니다.<br>
-      · 생산 순서에 적은 품목은 <b>⤵ 생산 순서에서 가져오기</b>로 한 번에 넣을 수 있고, 인원 배치는 <b>⤵ 전날 인원·비고 가져오기</b>로 이어 쓸 수 있습니다.<br>
+      · 생산 순서에 적은 품목은 <b>⤵ 생산 순서에서 가져오기</b>로 한 번에 넣을 수 있습니다. 비고·일용직·인원 배치는 비어 있으면 최근 생산일보 내용이 자동으로 이어 적히니 바뀐 부분만 수정하세요(하단 비고는 제외).<br>
       · <b>🔒 생산 마감</b>: 누르면 이 납품일은 발주를 추가·수정·삭제할 수 없게 잠기고(발주 입력·업로드·집계표·개인구매·3PL 줄), 바로 <b>마감 PPT</b>를 받습니다. 송장번호·반품·실적 등록은 마감 뒤에도 됩니다. 잘못 눌렀으면 <b>🔓 마감 해제</b>.<br>
       · <b>마감 PPT</b>: 쓰던 PPT를 <b>📎 PPT 양식 등록</b>으로 한 번 올려 두면, 첫 슬라이드의 왼쪽 큰 그림은 생산일보, 오른쪽 큰 그림은 발주서로 바꿔 넣고 나머지(기준표·LOT 안내 등)는 양식 그대로 둡니다. 기준표가 바뀌면 PPT를 수정해 다시 등록하세요.
     </div></details>
@@ -3537,7 +3537,7 @@
 <ul>
   <li><b>발주현황</b>은 자동입니다. 재고 = 전일 재고, 금일출고 = 오늘 발주(샘플 동봉 포함) + 생산본부 샘플, 생산박스 = 금일출고 − 재고 = 오늘 만들어야 할 박스(재고로 충분하면 0, 남는 재고는 "재고 남음"으로 작게 표시).</li>
   <li><b>생산지시</b>: 차수·원물·품목·작업kg·ct·비고를 줄마다 적습니다. 원물·작업kg·ct를 비워 두면 회색 자동값이 쓰입니다(작업kg = 생산 필요 박스 × 단가 확인 SKU 구성의 원물 kg/박스, ct = 작업kg ÷ 1ct kg(기본 12)). <span class="mn-b">⤵ 생산 순서에서 가져오기</span>로 생산 순서의 품목을 한 번에 넣을 수 있습니다.</li>
-  <li>비고, 일용직 충원, 인원 배치(가공실·원물·내포장실·외포장실, 구역 추가 가능), 총 인원, 하단 비고(소비기한·로트 등)를 적습니다. <span class="mn-b">⤵ 전날 인원·비고 가져오기</span>로 최근 생산일보의 인원 배치를 이어 씁니다.</li>
+  <li>비고, 일용직 충원, 인원 배치(가공실·원물·내포장실·외포장실, 구역 추가 가능), 총 인원, 하단 비고(소비기한·로트 등)를 적습니다. 새 날짜를 열면 비고·일용직·인원 배치·총 인원이 최근 생산일보 내용으로 자동으로 채워집니다(하단 비고는 소비기한·로트라 제외). 바뀐 부분만 수정하세요. <span class="mn-b">⤵ 전날 인원·비고 가져오기</span>로 다시 가져올 수도 있습니다.</li>
   <li><b>여유분 · 로스율</b>: 발주 기준 생산 필요 박스에 <b>여유분(박스)</b>을 더하고 로스를 감안해 <b>작업kg = (생산 필요 박스 + 여유분 박스) × 원물 kg/박스 ÷ (1 − 로스율)</b>로 실제 투입할 원물을 자동 계산합니다. 예: 필요 10박스 · 1박스 2kg · 여유분 1박스 · 로스 5% → (10 + 1) × 2 ÷ 0.95 = 23.2kg. 생산할 박스가 없으면 여유분도 더하지 않습니다. 생산지시 아래 <b>기본 여유분·로스율</b>을 한 번 넣어 두면 매일 쓰이고, 품목마다 다르면 그 줄의 여유분(박스)·로스% 칸에 적습니다. 작업kg·ct의 <b>파란 숫자</b>가 자동값이고, 직접 적으면 그 값이 우선입니다. TV 현황판에는 작업kg 머리글에 "여유분·로스 반영"이 표시됩니다.</li>
   <li><b>기준 안내</b>(용액 투입량 기준 등)는 매일 같은 내용이라 한 번 적어 두면 계속 나옵니다.</li>
   <li><span class="mn-b">🔒 생산 마감</span>: 그날 생산을 마치면 누릅니다. 그 납품일은 발주를 추가·수정·삭제할 수 없게 잠기고(발주 입력·업로드·집계표·개인구매·3PL 줄, 상단 납품일 옆에 🔒 마감 표시), 바로 <b>마감 PPT</b>를 받습니다. 송장번호 입력·반품·실적 등록은 마감 뒤에도 됩니다. 잘못 눌렀으면 <span class="mn-b">🔓 마감 해제</span>.</li>
@@ -28265,11 +28265,29 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
           prRates = { extra: Number(o.extra) || 0, loss: Number(o.loss) || 0, mode: o.mode === 'old' ? 'old' : 'xl', xlAdd: prNum(o.xlAdd, 30), xlRate: prNum(o.xlRate, 3), xlCt: prNum(o.xlCt, 4), xlKg: prNum(o.xlKg, 2) };
         }
         await prCostLoad(force);
+        await prCarryPrev(dk);
       }catch(e){ if(!prCache[dk]) prCache[dk] = Object.assign(prNorm(null), { error: true }); }
       finally{ delete prLoading[dk]; }
       if(dk === currentDateKey) prRender();
     })();
     return prLoading[dk];
+  }
+  // 인원·비고 이어 쓰기: 오늘 이후 날짜의 ③ 비고·인원이 비어 있으면 최근 7일 안의 생산일보에서 비고·일용직·인원 배치·총 인원을 자동으로 가져와 저장
+  //  (하단 비고는 소비기한·로트라 날마다 달라서 가져오지 않음). 바뀐 것만 고치면 됨. 생산/물류 권한이 있는 사람이 열 때만
+  const prCarried = {};   // 날짜 → 가져온 날짜 (안내 문구용)
+  const prStaffEmpty = d => !d.note.trim() && d.temp === '' && !String(d.total).trim() && d.staff.every(s => !String(s.names || '').trim());
+  async function prCarryPrev(dk){
+    const doc = prCache[dk];
+    if(!doc || doc.error || !prCan() || dk < getTodayKey() || !prStaffEmpty(doc)) return;
+    let src = null, day = '';
+    for(let k = 1; k <= 7 && !src; k++){
+      day = sampleAddDays(dk, -k);
+      try{ const r = await window.storage.get('prod-plan-report-' + day, true); if(r && r.value){ const x = prNorm(JSON.parse(r.value)); if(!prStaffEmpty(x)) src = x; } }catch(e){ /* 다음 날짜 */ }
+    }
+    if(!src) return;
+    const fill = d => { if(!prStaffEmpty(d)) return; d.staff = src.staff.map(x => ({ id: prId(), label: x.label, names: x.names })); d.temp = src.temp; d.total = src.total; d.note = src.note; };
+    prCarried[dk] = day;
+    await prCommit(dk, fill, false);   // 서버 최신본도 비어 있을 때만 채움 (그사이 다른 사람이 적었으면 그대로)
   }
   // 저장: 서버의 최신 값을 읽어 수정한 부분만 바꿔 씀 (여러 사람이 같이 적어도 덮어쓰지 않게)
   function prCommit(dk, mut, rerender){
@@ -29054,7 +29072,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const oldBox = document.getElementById('pr-old-std'), xlBox = document.getElementById('pr-xl-std'); if(oldBox) oldBox.style.display = xl ? 'none' : ''; if(xlBox) xlBox.style.display = xl ? '' : 'none';
       [['pr-xl-add', 'xlAdd'], ['pr-xl-rate', 'xlRate'], ['pr-xl-ct', 'xlCt'], ['pr-xl-kg', 'xlKg']].forEach(([id, k]) => { const el = document.getElementById(id); if(el && document.activeElement !== el) el.value = prRates[k]; }); }
     // ③ 비고 · 인원
-    let e = `<label class="sub" style="display:block;margin:0 0 2px;">비고 (현황판 가운데 '비고' 칸 · 예: 점심시간 12:30~13:30)</label><textarea id="pr-note" rows="2" style="width:100%;max-width:640px;">${escapeHtml(doc.note)}</textarea>
+    let e = (prCarried[dk] ? `<div style="font-size:12px;color:var(--accent);margin:0 0 6px;">⤵ ${Number(prCarried[dk].slice(5, 7))}/${Number(prCarried[dk].slice(8))} 생산일보의 비고·일용직·인원 배치를 이어 적었습니다 — 바뀐 부분만 수정하세요</div>` : '') + `<label class="sub" style="display:block;margin:0 0 2px;">비고 (현황판 가운데 '비고' 칸 · 예: 점심시간 12:30~13:30)</label><textarea id="pr-note" rows="2" style="width:100%;max-width:640px;">${escapeHtml(doc.note)}</textarea>
       <div class="row" style="align-items:center;margin-top:6px;"><label>일용직 충원 <input id="pr-temp" type="number" min="0" value="${escapeHtml(doc.temp)}" style="width:70px;"> 명</label></div>
       <label class="sub" style="display:block;margin:8px 0 2px;">인원 배치</label><div id="pr-staff">`;
     doc.staff.forEach(st => { e += `<div class="row pr-staff-row" data-id="${st.id}" style="margin:2px 0;align-items:center;flex-wrap:nowrap;"><input data-f="label" value="${escapeHtml(st.label || '')}" placeholder="구역" style="width:90px;"> : <input data-f="names" value="${escapeHtml(st.names || '')}" placeholder="이름 (쉼표로 구분)" style="flex:1;min-width:120px;max-width:480px;"><button type="button" class="btn-ghost small-btn" data-act="del">✕</button></div>`; });
