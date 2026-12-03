@@ -1704,15 +1704,20 @@
   <div class="card" id="order-misc-settings">
     <h3 style="margin:0 0 4px;font-size:14px;">⚙ 발주 입력 기타 설정</h3>
     <div class="row" style="margin-top:6px; align-items:center;">
-      <label style="font-size:12px;color:var(--muted);">3PL 주문·업체 원본 엑셀 보관 기간 :</label>
+      <label style="font-size:12px;color:var(--muted);">업체 원본 엑셀 보관 기간 :</label>
       <input type="number" id="retention-months" min="1" style="width:55px;" value="3">
-      <span style="font-size:12px;color:var(--muted);">개월 (고객 주소가 들어 있어 짧게 · 발주·재고·출고 자료는 12개월 보관)</span>
+      <span style="font-size:12px;color:var(--muted);">개월 (3PL 업체 원본 엑셀과 받는 사람 정보는 배송 후 30일 · 3PL 품목·수량과 발주·재고·출고 자료는 12개월 보관)</span>
       <button class="btn-ghost small-btn" id="cleanup-now-btn">지금 정리하기</button>
     </div>
     <div class="row" style="margin-top:8px; align-items:center;">
       <label style="font-size:12px;color:var(--muted);">암호 걸린 주문 파일 암호 :</label>
       <input type="text" id="order-file-pw" style="width:80px;" value="1111" autocomplete="off">
       <span style="font-size:12px;color:var(--muted);">(네이버 스마트스토어 등에서 이 암호로 내려받으면 올릴 때 자동으로 풉니다)</span>
+    </div>
+    <div class="row" id="pii-migrate-row" style="margin-top:8px; align-items:center; display:none;">
+      <label style="font-size:12px;color:var(--muted);">3PL 개인정보 :</label>
+      <button class="btn-ghost small-btn" id="pii-migrate-btn">🔒 기존 자료 나누기</button>
+      <span style="font-size:12px;color:var(--muted);" id="pii-migrate-note"></span>
     </div>
   </div>
 
@@ -1752,6 +1757,7 @@
       <div id="agg-3pl-check" style="display:none;"></div>
       <div id="agg-3pl-summary-wrap" style="overflow-x:auto;"></div>
       <h3>개별 주문(택배) 리스트</h3>
+      <div id="pii-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;"></div>
       <div id="agg-3pl-detail-wrap" class="tbl-scroll"></div>
       <div class="row" id="detail-bulk-bar" style="display:none;">
         <button class="btn-danger small-btn" id="detail-bulk-delete-btn">선택 항목 삭제</button>
@@ -4661,7 +4667,7 @@ async function sbRpc(name, args) {
 }
 const sessionToken = () => (window.currentUser && window.currentUser.token) || localStorage.getItem('auth_token') || '';
 function buildCurrentUser(user, token) {
-  return { id: user.id, username: user.username, display_name: user.display_name, department: user.department || '', must_change_password: user.must_change_password === true, role: user.role, token, access_order: user.access_order, access_sorting: user.access_sorting, sorting_master_edit: user.sorting_master_edit, access_files: user.access_files, access_cost: user.access_cost, access_sample: user.access_sample, readonly_order: user.readonly_order, readonly_sorting: user.readonly_sorting, readonly_files: user.readonly_files, perm_plan: user.perm_plan, perm_invoice: user.perm_invoice, access_shop: user.access_shop === true };   // perm_plan·perm_invoice: 생산/물류·송장/명세서 세부 권한 (없으면 발주자동화 권한을 따름)
+  return { id: user.id, username: user.username, display_name: user.display_name, department: user.department || '', must_change_password: user.must_change_password === true, role: user.role, token, access_order: user.access_order, access_sorting: user.access_sorting, sorting_master_edit: user.sorting_master_edit, access_files: user.access_files, access_cost: user.access_cost, access_sample: user.access_sample, readonly_order: user.readonly_order, readonly_sorting: user.readonly_sorting, readonly_files: user.readonly_files, perm_plan: user.perm_plan, perm_invoice: user.perm_invoice, access_shop: user.access_shop === true, access_pii: user.access_pii === true };   // perm_plan·perm_invoice: 생산/물류·송장/명세서 세부 권한 (없으면 발주자동화 권한을 따름)
 }
 // 로그인 → { token, user } (실패 시 예외)
 async function apiLogin(username, hash) {
@@ -7006,6 +7012,196 @@ function mnShow(id, keepScroll) {
   window.__dictList = () => dict;   // 품목 목록 (이 범위 밖의 화면 — 연구소 탭 등 — 에서 읽기용)
   let ordersByDate = {};        // { 'YYYY-MM-DD': { 업체명: { itemId: qty } } }
   let thirdPartyLineItems = {}; // { 'YYYY-MM-DD': [ { id, company, orderNo, recipientName, recipientPhone, address, itemNameRaw, itemId, qty, note, trackingNo } ] }
+  // ── 3PL 받는 사람 개인정보 (이름·전화·주소·배송 요청사항) ──
+  //  3PL 주문 줄(thirdparty-lineitems)에는 품목·수량·박스·사내관리번호·송장번호와 가린 값(pm: 홍*동 · 010-****-1234 · 경기 안성시)만 저장하고,
+  //  진짜 값은 줄마다 kv 'tpl-pii:<날짜>:<줄 id>' = { recipientName, recipientPhone, address, note } 에 따로 저장 →
+  //  서버 규칙(3PL_개인정보_SQL)으로 관리자·「3PL 개인정보」 권한자만 읽음. 쓰기(새 줄)는 발주 권한이면 됨, 고치기·지우기는 권한자만.
+  //  화면 안에서는 지금처럼 줄 객체에 값이 들어 있음: 권한자 = 진짜 값(_pii 'real'), 그 밖 = 가린 값(_pii 'mask'). 저장할 때 빼고 저장.
+  //  샘플에서 자동으로 만든 택배 줄(isSmpParcelLine)은 샘플 신청서에 이미 있는 정보라 나누지 않음.
+  //  개인정보는 날짜(납품일) 기준 30일이 지나면 지움 (서버 cron + 권한자 화면). 품목·수량은 12개월 보관.
+  const PII_F = ['recipientName', 'recipientPhone', 'address', 'note'];
+  const PII_KEEP_DAYS = 30;
+  const PII_PRE = 'tpl-pii:';
+  let piiStore = {}, piiSaved = {}, piiReveal = false;   // piiStore: 날짜 → { 줄 id: 값 } / piiSaved: 키 → 서버에 있는 JSON
+  window.piiCan = () => { const u = window.currentUser; return !!u && (u.role === 'admin' || u.access_pii === true); };
+  const piiScope = l => !!l && typeof l === 'object' && !(typeof isSmpParcelLine === 'function' && isSmpParcelLine(l));
+  const piiCutoff = () => sampleAddDays(getTodayKey(), -PII_KEEP_DAYS);
+  function piiMaskName(s){ s = String(s || '').trim(); const a = Array.from(s); if(a.length <= 1) return s; if(a.length === 2) return a[0] + '*'; return a[0] + '*'.repeat(Math.min(3, a.length - 2)) + a[a.length - 1]; }
+  function piiMaskPhone(s){ const d = String(s || '').replace(/\D/g, ''); if(!d) return ''; if(d.length < 8) return '****'; return d.slice(0, 3) + '-****-' + d.slice(-4); }
+  function piiMaskAddr(s){ const t = String(s || '').trim().split(/\s+/).filter(Boolean); return t.length ? t.slice(0, 2).join(' ') + (t.length > 2 ? ' …' : '') : ''; }
+  const piiMaskNote = s => String(s || '').trim() ? '(요청사항 있음)' : '';
+  const piiMaskOf = v => ({ n: piiMaskName(v.recipientName), p: piiMaskPhone(v.recipientPhone), a: piiMaskAddr(v.address), m: piiMaskNote(v.note) });
+  const piiPick = l => { const v = {}; PII_F.forEach(f => { v[f] = String((l && l[f]) || ''); }); return v; };
+  const piiHasAny = v => PII_F.some(f => String((v && v[f]) || '').trim());
+  function piiSetMask(l){ const m = l.pm || {}; l.recipientName = m.n || ''; l.recipientPhone = m.p || ''; l.address = m.a || ''; l.note = m.m || ''; l._pii = 'mask'; }
+  // 줄 하나에 진짜 값 또는 가린 값을 채움 (여러 번 불러도 같음)
+  function piiApply(l, d){
+    if(!piiScope(l)) return l;
+    const st = l.id && piiStore[d] && piiStore[d][l.id];
+    if(st && window.piiCan()){ PII_F.forEach(f => { l[f] = String(st[f] || ''); }); l._pii = 'real'; delete l._real; return l; }
+    if(l._pii === 'mask' || l._pii === 'real') return l;
+    if(piiHasAny(piiPick(l)) && !(l.pm && l.recipientName === l.pm.n && l.recipientPhone === l.pm.p)){
+      // 진짜 값이 줄에 들어 있음 (예전 형식이거나 이 화면에서 방금 넣은 줄) → 다음 저장 때 따로 옮김
+      if(window.piiCan()) l._pii = 'real';
+      else { l._real = piiPick(l); l.pm = piiMaskOf(l._real); piiSetMask(l); }
+      return l;
+    }
+    if(l.pm) piiSetMask(l);
+    return l;
+  }
+  function piiApplyAll(){ Object.keys(thirdPartyLineItems || {}).forEach(d => { const a = thirdPartyLineItems[d]; if(Array.isArray(a)) a.forEach(l => piiApply(l, d)); }); }
+  // 저장용 JSON: 줄 객체에서 개인정보·화면용 표시를 뺌 (따로 저장에 실패한 줄은 잃지 않게 남김)
+  function piiReplacer(k, v){
+    if(k === '_pii' || k === '_real' || k === '_piiFail') return undefined;
+    if(PII_F.includes(k) && this && typeof this === 'object' && !Array.isArray(this) && 'qty' in this && piiScope(this)){
+      if(!this._piiFail) return undefined;
+      if(this._real) return this._real[k];   // 따로 저장 실패 + 화면은 가린 값 → 진짜 값을 줄에 남김
+    }
+    return v;
+  }
+  const piiJ = l => JSON.stringify(l, piiReplacer);
+  // 서버에서 개인정보 받기 (권한자만 — 서버도 권한자에게만 줌)
+  async function piiLoad(){
+    piiStore = {}; piiSaved = {};
+    if(!window.piiCan() || (window.kvLight && window.kvLight())) return;
+    const pull = async pre => {
+      const out = [];
+      for(let off = 0; off < 200000; off += 1000){
+        const res = await kvFetchRead(`${SB_URL}/rest/v1/kv_store?key=like.${encodeURIComponent(pre + '%')}&select=key,value&order=key.asc&limit=1000&offset=${off}`);
+        const rows = await res.json(); out.push(...rows);
+        if(rows.length < 1000) break;
+      }
+      return out;
+    };
+    const rows = await pull(PII_PRE);
+    if(window.TEST_MODE){   // 테스트 모드: test: 사본이 운영 값을 덮음
+      const t = await pull('test:' + PII_PRE).catch(() => []);
+      const m = new Map(rows.map(r => [r.key, r.value]));
+      t.forEach(r => { const k = r.key.slice(5); if(r.value === '__TEST_DELETED__') m.delete(k); else m.set(k, r.value); });
+      rows.length = 0; m.forEach((value, key) => rows.push({ key, value }));
+    }
+    rows.forEach(r => {
+      const m = /^tpl-pii:(\d{4}-\d{2}-\d{2}):(.+)$/.exec(r.key); if(!m) return;
+      let v = null; try{ v = typeof r.value === 'string' ? JSON.parse(r.value) : r.value; }catch(e){ return; }
+      if(!v || typeof v !== 'object') return;
+      (piiStore[m[1]] = piiStore[m[1]] || {})[m[2]] = v; piiSaved[r.key] = JSON.stringify(piiPick(v));
+    });
+  }
+  // 줄의 진짜 값을 따로 저장 (바뀐 줄만). 지운 줄의 개인정보는 권한자 화면에서 지움. 실패한 줄은 _piiFail → 이번 저장에는 줄에 그대로 남김
+  async function piiSync(){
+    const cut = piiCutoff(), live = new Set(), jobs = [];
+    Object.keys(thirdPartyLineItems || {}).forEach(d => {
+      const a = thirdPartyLineItems[d]; if(!Array.isArray(a)) return;
+      a.forEach(l => {
+        if(!piiScope(l) || !l.id) return;
+        delete l._piiFail;
+        const k = PII_PRE + d + ':' + l.id; live.add(k);
+        const src = l._real || (l._pii === 'mask' ? null : l);
+        if(!src) return;
+        const v = piiPick(src);
+        if(!piiHasAny(v)) return;
+        l.pm = piiMaskOf(v);
+        if(d < cut) return;   // 30일 지난 날짜는 개인정보를 남기지 않음
+        const j = JSON.stringify(v);
+        if(piiSaved[k] === j) return;
+        jobs.push({ k, j, v, d, l });
+      });
+    });
+    let fail = 0;
+    try{ await piiBulkSet(jobs); jobs.forEach(x => { piiSaved[x.k] = x.j; (piiStore[x.d] = piiStore[x.d] || {})[x.l.id] = x.v; }); }
+    catch(e){ fail = jobs.length; jobs.forEach(x => { x.l._piiFail = true; }); console.error('개인정보 저장 실패', e); }
+    if(fail) toast(`⚠ 받는 사람 정보 ${fail}건을 따로 저장하지 못해 이번에는 주문 줄에 함께 저장했습니다 (다음 저장 때 다시 시도)`, { error: true });
+    if(window.piiCan() && !(window.__loadFailed && window.__loadFailed.size)){   // 불러오기 실패 상태에선 지우지 않음
+      const gone = Object.keys(piiSaved).filter(k => !live.has(k));
+      if(gone.length){ try{ await piiBulkDelete(gone); gone.forEach(k => { delete piiSaved[k]; const m = /^tpl-pii:(\d{4}-\d{2}-\d{2}):(.+)$/.exec(k); if(m && piiStore[m[1]]) delete piiStore[m[1]][m[2]]; }); }catch(e){ /* 30일 뒤 서버가 지움 */ } }
+    }
+  }
+  // 화면 표시: 권한자도 👁 보기를 누르기 전에는 가린 값
+  function piiShow(l, f){
+    const v = String((l && l[f]) || '');
+    if(!piiScope(l) || l._pii === 'mask') return v;
+    if(window.piiCan() && piiReveal) return v;
+    return f === 'recipientName' ? piiMaskName(v) : f === 'recipientPhone' ? piiMaskPhone(v) : f === 'address' ? piiMaskAddr(v) : piiMaskNote(v);
+  }
+  // 내려받기·올리기 확인 + 기록
+  function piiGuard(kind, what){
+    if(!window.piiCan()){ toast('🔒 3PL 받는 사람 정보(개인정보)가 들어 있어 「3PL 개인정보」 권한이 있는 사람만 할 수 있습니다'); return false; }
+    try{ writeLog(kind === 'upload' ? 'pii_upload' : 'pii_download', `${currentDateKey} ${what || ''}`.trim()); }catch(e){ /* 기록은 부가 */ }
+    return true;
+  }
+  window.piiApplyAll = piiApplyAll;
+  // 여러 키를 한 번에 저장·삭제 (3PL 엑셀 한 번에 수백 줄). 테스트 모드는 test: 사본 규칙 때문에 하나씩
+  async function piiBulkSet(list){
+    if(window.TEST_MODE){ for(const x of list) await window.storage.set(x.k, x.j, true); return; }
+    // 권한 없는 직원은 새 줄만 넣음 (이미 있는 개인정보는 서버 규칙상 고칠 수 없으니 건너뜀)
+    const hd = Object.assign({}, sbHeaders, { Prefer: window.piiCan() ? 'resolution=merge-duplicates,return=minimal' : 'resolution=ignore-duplicates,return=minimal' });
+    for(let i = 0; i < list.length; i += 200){
+      const now = new Date().toISOString();
+      const res = await fetch(`${SB_URL}/rest/v1/kv_store`, { method: 'POST', headers: hd, body: JSON.stringify(list.slice(i, i + 200).map(x => ({ key: x.k, value: x.j, updated_at: now }))) });
+      if(!res.ok) throw new Error('개인정보 저장 실패 ' + res.status);
+    }
+  }
+  async function piiBulkDelete(keys){
+    if(window.TEST_MODE){ for(const k of keys) await window.storage.delete(k, true); return; }
+    for(let i = 0; i < keys.length; i += 100){
+      const list = keys.slice(i, i + 100).map(k => '"' + k + '"').join(',');
+      const res = await fetch(`${SB_URL}/rest/v1/kv_store?key=in.(${encodeURIComponent(list)})`, { method: 'DELETE', headers: sbHeaders });
+      if(!res.ok) throw new Error('개인정보 삭제 실패 ' + res.status);
+    }
+  }
+  // 30일 지난 날짜의 받는 사람 정보 지우기 (권한자 화면. 서버 cron 도 매일 지움)
+  async function piiPurge(){
+    if(!window.piiCan()) return;
+    const pc = piiCutoff();
+    Object.keys(thirdPartyLineItems || {}).forEach(d => { if(d >= pc) return; (thirdPartyLineItems[d] || []).forEach(l => { if(piiScope(l) && l._pii === 'real' && l.pm) piiSetMask(l); }); delete piiStore[d]; });
+    const old = Object.keys(piiSaved).filter(k => { const m = /^tpl-pii:(\d{4}-\d{2}-\d{2}):/.exec(k); return m && m[1] < pc; });
+    if(!old.length) return;
+    try{ await piiBulkDelete(old); old.forEach(k => delete piiSaved[k]); }catch(e){ /* 서버 cron 이 지움 */ }
+  }
+  // 예전 형식(주문 줄에 받는 사람 정보가 그대로 있는 줄) 수 — 관리자에게 '기존 자료 나누기' 버튼을 보임
+  let piiLegacyN = 0;
+  function piiCountLegacy(obj){
+    let n = 0;
+    Object.keys(obj || {}).forEach(d => { const a = obj[d]; if(Array.isArray(a)) a.forEach(l => { if(piiScope(l) && piiHasAny(piiPick(l)) && !(l.pm && l.recipientName === l.pm.n && l.recipientPhone === l.pm.p)) n++; }); });
+    return n;
+  }
+  // 관리자: 기존 자료 나누기 — ① 지금 3PL 주문 자료를 내 PC에 백업 파일로 ② 받는 사람 정보를 따로 옮기고 주문 줄에서 뺌 ③ 3PL 업체 원본 엑셀을 권한자 전용 저장으로
+  async function piiMigrate(){
+    if(!window.currentUser || window.currentUser.role !== 'admin'){ toast('관리자만 할 수 있습니다'); return; }
+    if(!confirm('기존 3PL 자료 나누기\n\n① 지금 3PL 주문 자료(받는 사람 정보 포함)를 이 PC에 백업 파일로 내려받고\n② 받는 사람 정보를 권한자 전용 저장으로 옮긴 뒤 주문 줄에서 뺍니다 (' + PII_KEEP_DAYS + '일 지난 날짜의 정보는 옮기지 않고 지움)\n③ 3PL 업체 원본 엑셀을 권한자 전용 저장으로 옮깁니다\n\n진행할까요?')) return;
+    try{
+      const raw = await window.storage.get('thirdparty-lineitems', true);
+      const blob = new Blob([raw ? raw.value : '{}'], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `3PL주문_나누기전_백업_${getTodayKey()}.json`; document.body.appendChild(a); a.click(); a.remove();
+      writeLog('pii_download', '기존 자료 나누기 전 백업 파일');
+    }catch(e){ if(!confirm('백업 파일을 만들지 못했습니다 (' + e.message + '). 그래도 진행할까요?')) return; }
+    toast('받는 사람 정보를 옮기는 중…');
+    try{ await piiLoad(); }catch(e){ /* 처음이면 없음 */ }
+    piiApplyAll();
+    await saveLineItems({ allowClosed: true });
+    // 3PL 업체 원본 엑셀: orig-file: → orig-file-p:
+    let moved = 0;
+    for(const d of Object.keys(uploadedOriginalFiles)){
+      const day = uploadedOriginalFiles[d] || {};
+      for(const c of Object.keys(day)){
+        if(!ofIsPii(c)) continue;
+        for(const b of ofArr(day[c])){
+          if(!b || !b.key || !b.key.startsWith('orig-file:')) continue;
+          try{
+            const r = await window.storage.get(b.key, true); if(!r || !r.value) continue;
+            const nk = 'orig-file-p:' + b.key.slice('orig-file:'.length);
+            await window.storage.set(nk, r.value, true); await window.storage.delete(b.key, true); b.key = nk; moved++;
+          }catch(e){ console.error('원본 옮기기 실패', b.key, e); }
+        }
+      }
+    }
+    await saveOriginalFiles();
+    const left = piiCountLegacy(JSON.parse(JSON.stringify(thirdPartyLineItems, piiReplacer)));
+    piiLegacyN = left;
+    writeLog('pii_migrate', `3PL 받는 사람 정보 나누기 완료 · 원본 엑셀 ${moved}개 옮김 · 남은 예전 형식 ${left}줄`);
+    toast(left ? `⚠ ${left}줄은 옮기지 못했습니다 — 다시 눌러 주세요` : `✅ 나누기 완료 (원본 엑셀 ${moved}개 옮김). 이제 서버 잠금 SQL을 실행하세요`);
+    renderThirdPartyLineItems();
+  }
   let companies = [];           // [{ name, isThirdParty, uploadMapping, code, category, region, listedMarketName, priceMap: { itemId: unitPrice } }]
   // category: 편의점|도매|직거래|SP|3PL(제이엠로지스)|3PL(비티원)|개인구매|샘플|기타
   // region: 수도권/지방/지역명 (도매일 경우 가락/구리/강서 등)
@@ -7319,6 +7515,9 @@ function mnShow(id, keepScroll) {
       const li = await window.storage.get('thirdparty-lineitems', true);
       thirdPartyLineItems = li ? JSON.parse(li.value) : {};
     }catch(e){ thirdPartyLineItems = {}; }
+    piiLegacyN = piiCountLegacy(thirdPartyLineItems);
+    try{ await piiLoad(); }catch(e){ console.error('개인정보 불러오기 실패', e); }
+    piiApplyAll();
     kvMergeBase.lines = kvSnapList(thirdPartyLineItems);
 
     try{
@@ -7551,7 +7750,7 @@ function mnShow(id, keepScroll) {
   const kvMergeBase = { orders: {}, lines: {} };
   function kvSnapMap(o){ const s = {}; Object.keys(o || {}).forEach(d => { const x = o[d]; if(!x || typeof x !== 'object') return; s[d] = {}; Object.keys(x).forEach(c => { s[d][c] = JSON.stringify(x[c]); }); }); return s; }
   const kvLineKey = (l, i) => (l && l.id) ? 'id:' + l.id : 'i:' + i;
-  function kvSnapList(o){ const s = {}; Object.keys(o || {}).forEach(d => { const a = o[d]; if(!Array.isArray(a)) return; s[d] = {}; a.forEach((l, i) => { s[d][kvLineKey(l, i)] = JSON.stringify(l); }); }); return s; }
+  function kvSnapList(o){ const s = {}; Object.keys(o || {}).forEach(d => { const a = o[d]; if(!Array.isArray(a)) return; s[d] = {}; a.forEach((l, i) => { s[d][kvLineKey(l, i)] = piiJ(l); }); }); return s; }   // 개인정보는 빼고 비교 (따로 저장)
   // 발주 합치기 (ordersByDate를 그 자리에서 수정 — 다른 코드가 쥐고 있는 날짜 객체가 그대로 이어지도록). 서버에서 바뀐 게 들어오면 true
   function kvMergeOrders(srv){
     const base = kvMergeBase.orders || {}; let got = false;
@@ -7578,8 +7777,12 @@ function mnShow(id, keepScroll) {
       const out = [];
       // 서버 순서를 따르되, 내가 수정한 줄은 내 값 / 내가 삭제한 줄은 뺌
       S.forEach((sl, i) => {
-        const k = kvLineKey(sl, i), sj = JSON.stringify(sl), bj = B[k];
-        if(lMap.has(k)){ const lj = JSON.stringify(lMap.get(k)); out.push(lj !== bj ? lMap.get(k) : sl); if(lj === bj && lj !== sj) got = true; }
+        const k = kvLineKey(sl, i), sj = piiJ(sl), bj = B[k];
+        piiApply(sl, d);
+        if(lMap.has(k)){ const lo = lMap.get(k), lj = piiJ(lo);
+          // 받는 사람 정보만 고친 줄(저장 JSON에 안 보임)은 서버 줄에 내 값을 얹음
+          if(lj === bj && lo._pii === 'real' && piiScope(sl) && JSON.stringify(piiPick(lo)) !== JSON.stringify(piiPick(sl))){ Object.assign(sl, piiPick(lo)); sl._pii = 'real'; delete sl._real; }
+          out.push(lj !== bj ? lo : sl); if(lj === bj && lj !== sj) got = true; }
         else if(bj === undefined){ out.push(sl); got = true; }   // 다른 직원이 새로 넣은 줄
         else if(bj !== sj){ out.push(sl); got = true; }          // 내가 삭제했지만 그 사이 다른 직원이 수정한 줄 → 살림
         // else: 내가 삭제한 줄
@@ -7730,6 +7933,7 @@ function mnShow(id, keepScroll) {
       const L = thirdPartyLineItems[d]; if(!Array.isArray(L)) return;
       let S = srv && Array.isArray(srv[d]) ? srv[d] : null;
       if(!S){ const B = (kvMergeBase.lines || {})[d]; if(!B) return; S = Object.values(B).map(j => { try{ return JSON.parse(j); }catch(e){ return null; } }).filter(Boolean); }
+      S.forEach(sl => piiApply(sl, d));
       const lMap = new Map(L.map((l, i) => [kvLineKey(l, i), l])), sKeys = new Set(S.map((l, i) => kvLineKey(l, i)));
       let hit = L.some((l, i) => !sKeys.has(kvLineKey(l, i)));
       const next = S.map((sl, i) => {
@@ -7766,7 +7970,9 @@ function mnShow(id, keepScroll) {
       try{ srv = await kvReadJson('thirdparty-lineitems'); if(srv && typeof srv === 'object') got = kvMergeLines(srv); else srv = null; }catch(e){ srv = null; /* 최신본 확인 실패 → 내 화면 그대로 저장 */ }
       let blocked = [];
       if(!allow){ await prodCloseRefresh(); blocked = kvCloseLines(srv); if(blocked.length) got = true; }
-      try{ await window.storage.set('thirdparty-lineitems', JSON.stringify(thirdPartyLineItems), true); kvMergeBase.lines = kvSnapList(thirdPartyLineItems); }catch(e){ console.error(e); }
+      piiApplyAll();
+      try{ await piiSync(); }catch(e){ console.error('개인정보 저장', e); }   // 받는 사람 정보는 따로 저장한 뒤 주문 줄에서 뺌
+      try{ await window.storage.set('thirdparty-lineitems', JSON.stringify(thirdPartyLineItems, piiReplacer), true); kvMergeBase.lines = kvSnapList(thirdPartyLineItems); }catch(e){ console.error(e); }
       if(got){ try{ renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ /* 화면 갱신은 부가 */ } }
       if(blocked.length) kvCloseToast(blocked);
     };
@@ -7835,11 +8041,13 @@ function mnShow(id, keepScroll) {
   // ── 업체 원본 엑셀은 묶음(업로드 1번)마다 따로 저장: kv 'orig-file:<날짜>:<batchId>' = { company, aoa, startRow, at, by }
   //    목록('uploaded-original-files')에는 { batchId, startRow, key, rows }만 → 목록이 작아 저장이 실패하지 않고, 화면을 열 때 원본 전체를 내려받지 않음
   //    (예전에는 보관 기간의 모든 원본 엑셀을 한 덩어리로 저장 → 커질수록 저장이 실패해 원본이 사라지는 일이 잦았음. 예전 묶음은 다음 저장 때 따로 옮김)
-  const ofKeyOf = (d, b) => `orig-file:${d}:${b.batchId}`;
+  // 3PL(개별 배송) 업체 원본은 받는 사람 정보가 들어 있어 'orig-file-p:' — 서버에서 「3PL 개인정보」 권한자만 읽음, 30일 뒤 지움
+  const ofIsPii = company => { const co = companies.find(c => c.name === company); return !!(co && co.isThirdParty); };
+  const ofKeyOf = (d, b, company) => `${ofIsPii(company) ? 'orig-file-p' : 'orig-file'}:${d}:${b.batchId}`;
   async function ofPutBatch(d, company, b){
     if(!b || !Array.isArray(b.aoa) || b.key) return true;
     if(!b.batchId) b.batchId = cryptoId();
-    const key = ofKeyOf(d, b);
+    const key = ofKeyOf(d, b, company);
     try{
       await window.storage.set(key, JSON.stringify({ company, aoa: b.aoa, startRow: b.startRow, at: Date.now(), by: (typeof getStaffName === 'function' && getStaffName()) || '' }), true);
       b.key = key; b.rows = b.aoa.length; return true;
@@ -7928,11 +8136,18 @@ function mnShow(id, keepScroll) {
     if(window.sectionLevel('plan') === 'full') spCleanup(cutoffGen);
     // [자료, 저장 함수, 기준 날짜] — 삭제할 날짜가 실제로 들어 있는 자료만 수정해서 저장 (건드리지 않은 자료까지 통째로 다시 저장하지 않음)
     const removedDays = new Set();
+    // 3PL 업체 원본 엑셀(받는 사람 정보)은 30일
+    { const pc = piiCutoff(); let hitO = false;
+      Object.keys(uploadedOriginalFiles).forEach(d => { if(d >= pc || d === currentDateKey) return; const day = uploadedOriginalFiles[d] || {};
+        Object.keys(day).forEach(c => { if(ofIsPii(c)){ ofDeleteKeys(ofBatchKeys(day[c])); delete day[c]; hitO = true; removedDays.add(d); } }); if(!Object.keys(day).length) delete uploadedOriginalFiles[d]; });
+      if(hitO) saveOriginalFiles();
+      window.storage.list('orig-file-p:', true).then(r => ofDeleteKeys((r.keys || []).filter(k => { const m = /^orig-file-p:(\d{4}-\d{2}-\d{2}):/.exec(k); return m && m[1] < pc && m[1] !== currentDateKey; }))).catch(() => {});
+      piiPurge(); }
     [
       [ordersByDate, saveOrdersByDate, cutoffGen],
-      [thirdPartyLineItems, saveLineItems, cutoff],
+      [thirdPartyLineItems, saveLineItems, cutoffGen],   // 받는 사람 정보는 따로 30일 (piiPurge)
       [previousStock, () => { if(canSaveStock()) savePreviousStock(); }, cutoffGen],
-      [internalOrderCounters, saveInternalOrderCounters, cutoff],
+      [internalOrderCounters, saveInternalOrderCounters, cutoffGen],
       [uploadedOriginalFiles, saveOriginalFiles, cutoff],
       [rawMaterialUsage, () => { if(canSaveStock()) saveRawMaterialUsage(); }, cutoffGen],
       [dispatchByDate, saveDispatchByDate, cutoffGen],
@@ -12934,10 +13149,31 @@ function mnShow(id, keepScroll) {
     return it ? it.name : '';
   }
 
+  function piiRenderMigrate(){
+    const row = document.getElementById('pii-migrate-row'); if(!row) return;
+    const adm = !!(window.currentUser && window.currentUser.role === 'admin');
+    row.style.display = adm ? 'flex' : 'none';
+    const note = document.getElementById('pii-migrate-note');
+    if(note) note.textContent = piiLegacyN ? '예전 형식 ' + piiLegacyN + '줄 — 받는 사람 정보를 권한자 전용 저장으로 옮깁니다 (한 번만, 서버 잠금 SQL 실행 전에)' : '나눌 예전 자료 없음 · 원본 엑셀 옮기기만 다시 하려면 누르세요';
+  }
+  function piiRenderBar(rows){
+    const bar = document.getElementById('pii-bar'); if(!bar) return;
+    const n = rows.filter(r => piiScope(r) && (r.recipientName || r.address)).length;
+    if(!n){ bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+    if(!window.piiCan()){ bar.innerHTML = '<span style="font-size:12px;color:var(--muted);">🔒 받는 사람 정보는 가려서 보입니다 (개인정보 — 「3PL 개인정보」 권한자만 보기·내려받기·올리기)</span>'; return; }
+    bar.innerHTML = '<button type="button" class="' + (piiReveal ? 'btn-primary' : 'btn-ghost') + ' small-btn" id="pii-reveal-btn">' + (piiReveal ? '🙈 다시 가리기' : '👁 받는 사람 정보 보기') + '</button><span style="font-size:12px;color:var(--muted);">개인정보 — 볼 때와 내려받을 때 활동 로그에 남습니다 · ' + PII_KEEP_DAYS + '일이 지나면 자동으로 지워집니다</span>';
+    bar.querySelector('#pii-reveal-btn').onclick = () => {
+      piiReveal = !piiReveal;
+      if(piiReveal){ try{ writeLog('pii_view', currentDateKey + ' 3PL 받는 사람 정보 보기 (' + n + '건)'); }catch(e){} }
+      renderThirdPartyLineItems();
+    };
+  }
   function renderThirdPartyLineItems(){
     renderUnmatchedAlert();
     const wrap = document.getElementById('agg-3pl-detail-wrap');
     const rows = currentLineItems();
+    piiRenderBar(rows); piiRenderMigrate();
     if(rows.length === 0){
       wrap.innerHTML = '<div class="empty">아직 등록된 온라인 주문(3PL) 개별 건이 없습니다. 위에서 온라인 주문 엑셀을 업로드해주세요.</div>';
       document.getElementById('detail-bulk-bar').style.display = 'none';
@@ -12968,7 +13204,7 @@ function mnShow(id, keepScroll) {
     const custBoxes = new Map();
     rows.forEach(r => { const k = custKey(r); const s = custBoxes.get(k) || new Set(); s.add(r.trackingNo && r.trackingNo.trim() ? 't:' + r.trackingNo.trim() : 'n:' + (r.boxTotal > 1 && r.boxIndex > 1 ? r.boxIndex - 1 : 0)); custBoxes.set(k, s); });
     const multiCust = [];
-    { const seen = new Set(); rows.forEach(r => { const k = custKey(r), n = custBoxes.get(k).size; if(n > 1 && !seen.has(k)){ seen.add(k); multiCust.push({ name: r.recipientName || '(이름 없음)', company: r.company, n }); } }); }
+    { const seen = new Set(); rows.forEach(r => { const k = custKey(r), n = custBoxes.get(k).size; if(n > 1 && !seen.has(k)){ seen.add(k); multiCust.push({ name: piiShow(r, 'recipientName') || '(이름 없음)', company: r.company, n }); } }); }
     const table = document.createElement('table');
     const thead = document.createElement('thead');
     thead.innerHTML = `<tr>
@@ -13019,18 +13255,18 @@ function mnShow(id, keepScroll) {
       tr.appendChild(orderNoTd);
 
       const nameTd = document.createElement('td');
-      nameTd.textContent = r.recipientName;
+      nameTd.textContent = piiShow(r, 'recipientName');
       { const nb = custBoxes.get(custKey(r)).size;
         if(nb > 1){ const b = document.createElement('span'); b.textContent = `📦 총 ${nb}박스`; b.title = '이 고객(같은 받는 분·연락처·주소)에게 가는 박스 수'; b.style.cssText = 'display:inline-block; margin-left:4px; padding:0 6px; border-radius:999px; background:var(--accent); color:#fff; font-size:11px; font-weight:700; white-space:nowrap;'; nameTd.appendChild(b); } }
       tr.appendChild(nameTd);
 
       const phoneTd = document.createElement('td');
-      phoneTd.textContent = r.recipientPhone;
+      phoneTd.textContent = piiShow(r, 'recipientPhone');
       tr.appendChild(phoneTd);
 
       const addrTd = document.createElement('td');
       addrTd.className = 'name-cell clip';
-      addrTd.textContent = r.address; addrTd.title = r.address || '';
+      addrTd.textContent = piiShow(r, 'address'); addrTd.title = piiShow(r, 'address');
       tr.appendChild(addrTd);
 
       const itemTd = document.createElement('td');
@@ -13079,7 +13315,7 @@ function mnShow(id, keepScroll) {
 
       const noteTd = document.createElement('td');
       noteTd.className = 'name-cell clip';
-      noteTd.textContent = r.note; noteTd.title = r.note || '';
+      noteTd.textContent = piiShow(r, 'note'); noteTd.title = piiShow(r, 'note');
       tr.appendChild(noteTd);
 
       const trackTd = document.createElement('td');
@@ -13167,7 +13403,7 @@ function mnShow(id, keepScroll) {
     const r2 = n => Math.round(n * 100) / 100;
     const total = r2(group.reduce((s, x) => s + (Number(x.qty) || 0), 0));
     const itemNm = r.itemId ? itemNameById(r.itemId) : r.itemNameRaw;
-    tplBoxSplitDialog({ title: `${r.recipientName || ''} · ${itemNm}`, total, current: group.map(x => Number(x.qty) || 0) }, qtys => {
+    tplBoxSplitDialog({ title: `${piiShow(r, 'recipientName')} · ${itemNm}`, total, current: group.map(x => Number(x.qty) || 0) }, qtys => {
       if(prodCloseBlocked(dk)) return false;
       if(qtys.length === group.length && qtys.every((q, i) => q === Number(group[i].qty))){ toast('지금과 같게 나뉘어 있습니다'); return true; }
       const base = group[0], pos = bucket.indexOf(base);
@@ -13177,7 +13413,7 @@ function mnShow(id, keepScroll) {
       saveLineItems();
       renderThirdPartyAggTable(); renderThirdPartyLineItems();
       const desc = tplBoxDesc(qtys);
-      try{ writeLog('order_edit', `${dk} ${r.company} 3PL ${r.recipientName || ''} ${itemNm} ${total}팩 박스 나누기: ${group.length}박스 → ${qtys.length}박스 (${desc})`); }catch(e){}
+      try{ writeLog('order_edit', `${dk} ${r.company} 3PL ${piiMaskName(r.recipientName)} ${itemNm} ${total}팩 박스 나누기: ${group.length}박스 → ${qtys.length}박스 (${desc})`); }catch(e){}
       toast(`${itemNm} ${total}팩을 ${qtys.length}박스로 나눴습니다 (${desc})`);
       return true;
     });
@@ -13682,7 +13918,7 @@ function mnShow(id, keepScroll) {
     const read = async k => { const r = await window.storage.get(k, true); return r && r.value ? JSON.parse(r.value) : null; };
     const [tp, fp, of] = await Promise.all([read('thirdparty-lineitems'), read('upload-fingerprints'), read('uploaded-original-files')]);
     if(of && typeof of === 'object'){ ofMerge(of); kvMergeBase.orig = ofSnap(of); }
-    if(tp && typeof tp === 'object'){ thirdPartyLineItems = tp; kvMergeBase.lines = kvSnapList(tp); }
+    if(tp && typeof tp === 'object'){ thirdPartyLineItems = tp; try{ await piiLoad(); }catch(e){ /* 가린 값으로 */ } piiApplyAll(); kvMergeBase.lines = kvSnapList(tp); }
     if(fp && typeof fp === 'object') uploadFingerprints = fp;
     udSyncAt = Date.now();
     try{ renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ /* 화면 갱신은 부가 */ }
@@ -13732,6 +13968,8 @@ function mnShow(id, keepScroll) {
   }
   // [이 매핑으로 불러오기]를 누르면 먼저 최신 자료를 맞춘 뒤 원래 처리를 그대로 진행 (capture라 가장 먼저 실행)
   document.getElementById('upload-apply-btn').addEventListener('click', async e => {
+    { const co = companies.find(c => c.name === document.getElementById('upload-company-select').value);
+      if(co && co.isThirdParty && !window.piiCan()){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; piiGuard('upload'); return; } }
     if(prodCloseBlocked(currentDateKey)){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; return; }
     if(udSyncSkip || Date.now() - udSyncAt < 4000){ udSyncSkip = false; return; }
     e.preventDefault(); e.stopImmediatePropagation();
@@ -14017,6 +14255,7 @@ function mnShow(id, keepScroll) {
   });
 
   document.getElementById('retention-months').addEventListener('change', saveRetentionMonths);
+  document.getElementById('pii-migrate-btn').addEventListener('click', () => piiMigrate().catch(e => { console.error(e); toast('나누기 중 오류: ' + e.message); }));
   document.getElementById('order-file-pw').addEventListener('change', async e => {
     const v = String(e.target.value || '').trim() || ORDER_FILE_PW_DEFAULT; e.target.value = v; orderFilePw = v;
     try{ await window.storage.set('order-file-password', JSON.stringify(v), true); toast('주문 파일 암호를 저장했습니다'); }catch(err){ toast('저장하지 못했습니다'); }
@@ -14940,6 +15179,7 @@ function mnShow(id, keepScroll) {
     } else {
       const lines = ppParcelGroups(dk).get(id) || []; if(!lines.length){ toast('이 개인구매를 찾지 못했습니다'); ppRenderList(); return; }
       const l0 = lines[0], sum = {};
+      if(l0._pii === 'mask'){ toast('🔒 받는 사람 정보(개인정보)가 가려진 건이라 수정할 수 없습니다 — 「3PL 개인정보」 권한자에게 부탁하거나, 삭제 후 다시 입력하세요'); ppResetForm(); ppRenderList(); return; }
       lines.forEach(l => { if(l.itemId) sum[l.itemId] = Math.round(((sum[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
       set('pp-buyer', ppBuyerOfLine(l0)); ppSetMethod('parcel');
       set('pp-recv-name', l0.recipientName); set('pp-recv-phone', l0.recipientPhone); set('pp-recv-addr', l0.address); set('pp-recv-note', ppReqOfLine(l0));
@@ -14988,7 +15228,7 @@ function mnShow(id, keepScroll) {
         const sum = {}; ls.forEach(l => { if(l.itemId) sum[l.itemId] = (sum[l.itemId] || 0) + (Number(l.qty) || 0); });
         const items = fmtItems(sum) || ls.map(l => `${l.itemNameRaw || ''} ${l.qty || ''}팩`).join(', ');
         const buyer = ppBuyerOfLine(ls[0]), req = ppReqOfLine(ls[0]), trk = ls.some(l => l.trackingNo);
-        return `<div class="sub pp-row" style="${rowCss(isEd('parcel', k))}"><span>📦 <b>${escapeHtml(buyer || ls[0].recipientName || '')}</b> (택배 → ${escapeHtml(ls[0].recipientName || '')}) — ${escapeHtml(items)}${req ? ' · ' + escapeHtml(req) : ''}${trk ? ' · 송장번호 있음' : ''}</span>${btns('parcel', k)}</div>`;
+        return `<div class="sub pp-row" style="${rowCss(isEd('parcel', k))}"><span>📦 <b>${escapeHtml(buyer || piiShow(ls[0], 'recipientName'))}</b> (택배 → ${escapeHtml(piiShow(ls[0], 'recipientName'))}) — ${escapeHtml(items)}${req ? ' · ' + escapeHtml(req) : ''}${trk ? ' · 송장번호 있음' : ''}</span>${btns('parcel', k)}</div>`;
       }).join('') +
       `<div class="sub" style="margin:4px 0 0;">${can ? '[수정]을 누르면 위 입력칸에 내용이 채워집니다. 수정한 뒤 [수정 저장]을 누르세요.' : '수정·삭제는 발주취합(발주 입력) 권한이 있는 직원만 할 수 있습니다.'}</div>`;
   }
@@ -15318,6 +15558,7 @@ function mnShow(id, keepScroll) {
 
   document.getElementById('tracking-apply-btn').addEventListener('click', ()=>{
     if(!uploadedTrackingData){ toast('먼저 파일을 업로드해주세요'); return; }
+    if(!piiGuard('upload', '송장번호 등록')) return;
     const orderColIdx  = letterToIndex(document.getElementById('tracking-orderno-col').value);
     const trackColIdx  = letterToIndex(document.getElementById('tracking-trackingno-col').value);
     const recipColIdx  = letterToIndex(document.getElementById('tracking-recipient-col').value || '');
@@ -15424,6 +15665,7 @@ function mnShow(id, keepScroll) {
     if(!uploadedTrackingData || !uploadedTrackingData.length){
       toast('파일을 먼저 업로드해주세요'); return;
     }
+    if(!piiGuard('upload', '송장 파일로 주문 불러오기')) return;
 
     const startRow = parseInt(document.getElementById('tracking-start-row').value, 10) || 2;
     const overrideDate = (document.getElementById('tracking-import-date')?.value || '').trim();
@@ -15722,6 +15964,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('export-3pl-btn').addEventListener('click', ()=>{
     const rows = currentLineItems();
     if(rows.length === 0){ toast('3PL 개별 주문 건이 없습니다'); return; }
+    if(!piiGuard('download', '3PL 개별 주문 엑셀 ' + rows.length + '건')) return;
     const dateLabel = getDeliveryDateLabel() || currentDateKey;
     const header = ['사내관리번호','업체명','담당자','업체 주문번호','받는사람 성명','받는사람 전화번호','배송지 주소','품목명','수량(팩)','박스','배송시 요청사항','운송장번호'];
     const dataRows = rows.map(r=>[
@@ -17952,6 +18195,7 @@ function mnShow(id, keepScroll) {
   function ofExportList(companyName, share){
     const rows = currentLineItems().filter(r => r && r.company === companyName && !r.sampleKey);
     if(!rows.length){ toast('이 업체의 개별 주문이 없습니다'); return; }
+    if(!piiGuard('download', companyName + ' 개별 주문 목록 ' + rows.length + '건')) return;
     const courier = (document.getElementById('original-courier-name').value || '').trim() || deliveryCourierName || '';
     const head = ['주문번호', '사내관리번호', '수령인', '연락처', '주소', '품목', '수량', '택배사', '운송장번호'];
     const aoa = [head, ...rows.map(r => [r.orderNo || '', r.internalOrderNo || '', r.recipientName || '', r.recipientPhone || '', r.address || '', r.itemNameRaw || ((dict.find(d => d.id === r.itemId) || {}).name || ''), Number(r.qty) || 0, r.trackingNo ? courier : '', r.trackingNo || ''])];
@@ -17986,6 +18230,7 @@ function mnShow(id, keepScroll) {
     const companyName = document.getElementById('original-file-company-select').value;
     if(!companyName){ toast('원본 파일이 있는 업체를 선택해주세요'); return; }
     if(companyName.startsWith('#miss:')){ ofExportList(companyName.slice(6), share); return; }
+    { const co = companies.find(c => c.name === companyName); if(co && co.isThirdParty && !piiGuard('download', companyName + ' 원본 양식')) return; }
     let origEntry = currentOriginalFiles()[companyName];
     if(!origEntry){ toast('해당 업체의 원본 업로드 파일을 찾을 수 없습니다'); return; }
 
@@ -18157,6 +18402,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('share-courier-form-btn').addEventListener('click', async ()=>{
     const all = currentLineItems();
     if(all.length === 0){ toast('3PL 개별 주문 건이 없습니다'); return; }
+    if(!piiGuard('download', '제이엠로지스 발주서 공유')) return;
     const ids = new Set(Array.from(document.querySelectorAll('.detail-row-check:checked')).map(cb => cb.dataset.id));
     let rows = all, extra = false;
     if(ids.size){
@@ -18179,6 +18425,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('export-courier-form-btn').addEventListener('click', ()=>{
     const rows = currentLineItems();
     if(rows.length === 0){ toast('3PL 개별 주문 건이 없습니다'); return; }
+    if(!piiGuard('download', '택배사 발주서 ' + rows.length + '건')) return;
     const senderName = document.getElementById('sender-name').value.trim();
     const senderPhone = document.getElementById('sender-phone').value.trim();
     const header = ['예약구분','집하예정일','보내는분성명','보내는분전화번호','받는사람','주문자 연락처','수취인 연락처','받는분우편번호','주소','배송메세지1','운송장번호','고객주문번호','상품명(약자)','수량','판매처'];
@@ -18203,6 +18450,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('export-courier-selected-btn').addEventListener('click', ()=>{
     const checked = Array.from(document.querySelectorAll('.detail-row-check:checked'));
     if(checked.length === 0){ toast('개별 주문 리스트에서 출력할 주문을 먼저 체크해주세요'); return; }
+    if(!piiGuard('download', '택배사 발주서(선택) ' + checked.length + '건')) return;
     const selectedIds = new Set(checked.map(cb=>cb.dataset.id));
     const rows = currentLineItems().filter(r=>selectedIds.has(r.id));
     const senderName = document.getElementById('sender-name').value.trim();
@@ -18963,7 +19211,7 @@ function mnShow(id, keepScroll) {
     if(data.companies) companies = data.companies.map(c=> typeof c === 'string' ? { name:c, isThirdParty:false, code:'', category:'', region:'', listedMarketName:'' } : c);
     if(data.companyCategories) companyCategories = data.companyCategories;
     if(data.ordersByDate) ordersByDate = data.ordersByDate;
-    if(data.thirdPartyLineItems) thirdPartyLineItems = data.thirdPartyLineItems;
+    if(data.thirdPartyLineItems){ thirdPartyLineItems = data.thirdPartyLineItems; piiApplyAll(); }
     if(data.previousStock) previousStock = data.previousStock;
     if(data.rawMaterials) rawMaterials = data.rawMaterials;
     if(data.rawMaterialUsage) rawMaterialUsage = data.rawMaterialUsage;
@@ -26499,6 +26747,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     { k: 'cost', label: '단가 확인 열람', opts: PM_ONOFF, fields: v => ({ access_cost: v === 'true' }) },
     { k: 'sample', label: '샘플 신청', opts: [['none', '⛔ 차단'], ['view', '👁 열람'], ['request', '✍ 신청'], ['collect', '📋 주문 취합']], fields: v => ({ access_sample: v }) },
     { k: 'shop', label: '특가몰 관리', opts: PM_ONOFF, fields: v => ({ access_shop: v === 'true' }) },
+    { k: 'pii', label: '3PL 개인정보', opts: PM_ONOFF, fields: v => ({ access_pii: v === 'true' }) },
     { k: 'vault', label: '거래처 계정', opts: PM_ONOFF, kv: async (u, v) => { await window.vaultSetAccess(u.id, v === 'true', u.display_name || u.username); } },
     { k: 'lab', label: '연구소', opts: [['none', '차단'], ['view', '보기'], ['edit', '담당'], ['admin', '연구소 관리자']], kv: async (u, v) => { await window.labSetLevel(u.id, v, u.display_name || u.username); } }
   ];
@@ -26563,7 +26812,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       pmRenderBulk(rows);
       const table = document.createElement('table');
       table.className = 'pm-table';
-      table.innerHTML = `<thead><tr><th class="pm-cb"><input type="checkbox" id="pm-all" title="보이는 직원 전체 선택 (관리자 제외)"></th><th>아이디</th><th>이름 (부서)</th><th>발주자동화<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">발주 입력·집계/출고·실적·설정·이카운트</div></th><th>생산/물류<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">별도 권한</div></th><th>송장/명세서<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">별도 권한</div></th><th>원물선별</th><th>원물선별 마스터관리</th><th>공유폴더 / 상세페이지</th><th>단가 확인 열람</th><th>샘플 신청</th><th>특가몰 관리<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">shop 관리자 페이지</div></th><th>거래처 계정<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">거래처 어드민 계정 (열람)</div></th><th>연구소<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">연구소 의뢰 샘플 · 연구비</div></th></tr></thead>`;
+      table.innerHTML = `<thead><tr><th class="pm-cb"><input type="checkbox" id="pm-all" title="보이는 직원 전체 선택 (관리자 제외)"></th><th>아이디</th><th>이름 (부서)</th><th>발주자동화<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">발주 입력·집계/출고·실적·설정·이카운트</div></th><th>생산/물류<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">별도 권한</div></th><th>송장/명세서<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">별도 권한</div></th><th>원물선별</th><th>원물선별 마스터관리</th><th>공유폴더 / 상세페이지</th><th>단가 확인 열람</th><th>샘플 신청</th><th>특가몰 관리<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">shop 관리자 페이지</div></th><th>3PL 개인정보<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">받는 사람 보기·올리기·내려받기</div></th><th>거래처 계정<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">거래처 어드민 계정 (열람)</div></th><th>연구소<div class="sub" style="margin:0;font-size:10.5px;font-weight:400;">연구소 의뢰 샘플 · 연구비</div></th></tr></thead>`;
       const tbody = document.createElement('tbody');
       const NCOL = 15;
       const pmToggle = (id, on) => { if(on) pmSel.add(String(id)); else pmSel.delete(String(id)); };
@@ -26724,6 +26973,21 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
             tdShop.appendChild(b);
           }
           tr.appendChild(tdShop); }
+        // 3PL 개인정보 (받는 사람 이름·전화·주소): 관리자는 항상 허용
+        { const tdP = document.createElement('td');
+          if(u.role === 'admin'){ const span = document.createElement('span'); span.textContent = '허용 (관리자)'; span.style.cssText = 'font-size:12px; color:var(--muted);'; tdP.appendChild(span); }
+          else {
+            const on = u.access_pii === true, b = document.createElement('button');
+            b.className = on ? 'btn-primary small-btn' : 'btn-ghost small-btn'; b.textContent = on ? '✅ 허용' : '⛔ 차단';
+            b.addEventListener('click', async () => {
+              const res = await apiUpdateUser(u.id, { access_pii: !on });
+              if(!res.ok){ alert('권한 변경에 실패했습니다. Supabase SQL Editor에서 「3PL_개인정보_SQL.sql」을 먼저 실행해주세요.'); return; }
+              await writeLog('perm_change', `${u.username} 3PL 개인정보: ${on} → ${!on}`);
+              loadAdminPerms();
+            });
+            tdP.appendChild(b);
+          }
+          tr.appendChild(tdP); }
         // 거래처 계정 (🔐 거래처 어드민 계정): 관리자는 항상 허용, 직원은 켠 사람만 탭이 보임 (내용은 잠금 비밀번호를 알아야 열림)
         { const tdV = document.createElement('td');
           if(u.role === 'admin'){ const span = document.createElement('span'); span.textContent = '허용 (관리자)'; span.style.cssText = 'font-size:12px; color:var(--muted);'; tdV.appendChild(span); }
