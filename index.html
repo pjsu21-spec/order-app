@@ -25744,7 +25744,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     try{ await pgEnsure(); }catch(e){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
     if(typeof JSZip === 'undefined'){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
     const blob = await window.PoSheet.toXlsx(rsGrid(d, dk), '운행표');
-    await outSave('run_sheet', blob, d.drv.replace(/[\\/:*?"<>|\s]+/g, '') + '운행표_' + dk.slice(2).replace(/-/g, '') + '.xlsx', dk);
+    pgDownloadBlob(blob, d.drv.replace(/[\\/:*?"<>|\s]+/g, '') + '운행표_' + dk.slice(2).replace(/-/g, '') + '.xlsx');
   }
   // 그날 기사님 전부를 한 파일로 — 기사님마다 탭(시트) 하나
   async function rsXlsxAll(m, drvs, dk){
@@ -25752,8 +25752,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(typeof JSZip === 'undefined'){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
     const sheets = drvs.map(x => ({ grid: rsGrid(rsBuild(m, x), dk), name: x }));
     const blob = await window.PoSheet.toXlsx(sheets);
-    await outSave('run_sheet', blob, '운행표_전체_' + dk.slice(2).replace(/-/g, '') + '.xlsx', dk);
-    if(((outCfg || {}).run_sheet || {}).mode !== 'share') toast(`기사님 ${drvs.length}명 운행표를 한 파일(탭 ${drvs.length}개)로 받았습니다`);
+    pgDownloadBlob(blob, '운행표_전체_' + dk.slice(2).replace(/-/g, '') + '.xlsx');
+    toast(`기사님 ${drvs.length}명 운행표를 한 파일(탭 ${drvs.length}개)로 받았습니다`);
   }
   // 운행표 창: 기사님 고르기 → 미리보기 · 공유용 이미지 · 엑셀 · 인쇄 · 동선 순서
   async function rsOpen(dkArg){
@@ -29156,7 +29156,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
 
   // ══════════════════ 🧪 용액 사용관리대장 (생산본부 엑셀 '용액사용관리'와 같은 양식 · 지금은 수기 입력) ══════════════════
   //  표: 구분(토마토·포도·용과) › 품목(스테비아·망고…) › 1~5회차 + 소계. 열 = 그 달 1~말일 × [원물 · 푸 · 향 · 연] + 월 사용량(원물합계 · 푸 · 향 · 연)
-  //  아래: 원료(kg) — 전달재고분(비우면 지난달 현 재고) · 입고 · 현 재고(= 전달 + 입고 − 차감 기준 사용량. 차감 없음이면 직접 입력) · 비고, 그리고 메모
+  //  아래: 원료(kg) — 전달재고분(비우면 지난달 현 재고) · 입고 · 현 재고(직접 입력. ⚙에서 '사용량 차감'을 켠 원료만 = 전달 + 입고 − 사용량) · 비고, 그리고 메모
   //  저장: kv 'prod-plan-solution-YYYY-MM' = { v:1, prods:[{id,g,n}], mats:[{id,n,use:'p'|'f'|'y'|'',scope:[품목 id]}],
   //        cells:{ '품목id|회차|일|w·p·f·y': 숫자 또는 글('용액교체' 등) }, inv:{ 원료id: { prev, in, cur, note } }, memo, at, by }
   //  'prod-plan-' 키라 생산/물류 권한으로 저장. 칸 하나 저장할 때 서버 최신본을 읽어 그 칸만 바꿈(같이 적어도 덮어쓰지 않음)
@@ -29166,12 +29166,11 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   const SV_ROUNDS = 5;
   const SV_SUB_T = { w: '원물', p: '푸드프로세서 (회사 비법 용액)', f: '향료', y: '연구실에서 가지고 있는 향료 원액' };
   const SV_DEF_PRODS = [{ id: 'tm_stv', g: '토마토', n: '스테비아' }, { id: 'tm_mng', g: '토마토', n: '망고' }, { id: 'tm_grp', g: '토마토', n: '자몽' }, { id: 'tm_pch', g: '토마토', n: '복숭아' }, { id: 'gp_mng', g: '포도', n: '망고' }, { id: 'dg_mng', g: '용과', n: '망고' }];
-  // 차감 기준은 지금 엑셀 식 그대로 (푸 = 토마토·포도의 푸 / 망고향 = 토마토의 향 / 자몽향 = 토마토·포도의 연 / 연구소 자몽 = 용과의 연) — ⚙ 설정에서 바꿀 수 있음
+  // 원료 현 재고는 모두 직접 입력 (12/4 결정: 사용량이 원물 종류·컨디션마다 달라 식으로 차감하지 않음). ⚙ 설정에서 원료별로 '사용량 차감'을 켤 수는 있음
+  //  mv:2 = 이 결정 뒤에 저장된 원료 구성. 그 전에 저장된 달(엑셀 식 차감 기준이 들어 있음)은 직접 입력으로 읽음
   const SV_DEF_MATS = [
-    { id: 'pu', n: '푸', use: 'p', scope: ['tm_stv', 'tm_mng', 'tm_grp', 'tm_pch', 'gp_mng'] },
-    { id: 'mf', n: '망고향', use: 'f', scope: ['tm_stv', 'tm_mng', 'tm_grp', 'tm_pch'] },
-    { id: 'gf', n: '자몽향', use: 'y', scope: ['tm_stv', 'tm_mng', 'tm_grp', 'tm_pch', 'gp_mng'] },
-    { id: 'lgf', n: '연구소 자몽', use: 'y', scope: ['dg_mng'] },
+    { id: 'pu', n: '푸', use: '', scope: [] }, { id: 'mf', n: '망고향', use: '', scope: [] },
+    { id: 'gf', n: '자몽향', use: '', scope: [] }, { id: 'lgf', n: '연구소 자몽', use: '', scope: [] },
     { id: 'pgl', n: '프로필렌글리콜', use: '', scope: [] }, { id: 'eth', n: '주정', use: '', scope: [] },
     { id: 'gly', n: '글리세린', use: '', scope: [] }, { id: 'salt', n: '소금', use: '', scope: [] }];
   const svKey = m => 'prod-plan-solution-' + m;
@@ -29182,7 +29181,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   const svR = v => Math.round(Number(v) * 1e6) / 1e6;
   const svFmt = v => { if(v == null || v === '') return ''; if(svIsNum(v)) return svR(v).toLocaleString('ko-KR', { maximumFractionDigits: 3 }); return String(v); };
   const svCk = (p, r, d, s) => `${p}|${r}|${d}|${s}`;
-  const svStruct = (doc, prev) => ({ prods: (doc && doc.prods) || (prev && prev.prods) || SV_DEF_PRODS, mats: (doc && doc.mats) || (prev && prev.mats) || SV_DEF_MATS });
+  const svMats = d => d && d.mats ? (d.mv >= 2 ? d.mats : d.mats.map(x => ({ ...x, use: '', scope: [] }))) : null;
+  const svStruct = (doc, prev) => ({ prods: (doc && doc.prods) || (prev && prev.prods) || SV_DEF_PRODS, mats: svMats(doc) || svMats(prev) || SV_DEF_MATS });
   const svWho = () => (window.currentUser && (window.currentUser.display_name || window.currentUser.username)) || '';
   // 합계·원료 재고 계산. prevCalc = 지난달 계산 결과(전달재고분 기본값)
   function svCalc(doc, m, prevCalc){
@@ -29329,7 +29329,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         cur = (cur && typeof cur === 'object') ? cur : { v: 1, cells: {} };
         if(!cur.cells) cur.cells = {};
         if(!cur.prods) cur.prods = JSON.parse(JSON.stringify(st.prods));
-        if(!cur.mats) cur.mats = JSON.parse(JSON.stringify(st.mats));
+        if(!cur.mats || !(cur.mv >= 2)){ cur.mats = JSON.parse(JSON.stringify(st.mats)); cur.mv = 2; }
         mut(cur);
         cur.at = Date.now(); cur.by = svWho();
         await window.storage.set(key, JSON.stringify(cur), true); ok = true;
@@ -29390,7 +29390,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         if(!prods.length || prods.some(p => !p.n) || mats.some(x => !x.n)){ toast('이름이 빈 품목·원료가 있습니다'); return; }
         const keep = new Set(prods.map(p => p.id)), mk = new Set(mats.map(x => x.id));
         const P2 = JSON.parse(JSON.stringify(prods)), M2 = JSON.parse(JSON.stringify(mats));
-        const apply = doc => { doc.prods = JSON.parse(JSON.stringify(P2)); doc.mats = JSON.parse(JSON.stringify(M2)); Object.keys(doc.cells || {}).forEach(k => { if(!keep.has(k.split('|')[0])) delete doc.cells[k]; }); Object.keys(doc.inv || {}).forEach(k => { if(!mk.has(k)) delete doc.inv[k]; }); };
+        const apply = doc => { doc.prods = JSON.parse(JSON.stringify(P2)); doc.mats = JSON.parse(JSON.stringify(M2)); doc.mv = 2; Object.keys(doc.cells || {}).forEach(k => { if(!keep.has(k.split('|')[0])) delete doc.cells[k]; }); Object.keys(doc.inv || {}).forEach(k => { if(!mk.has(k)) delete doc.inv[k]; }); };
         apply(SV.doc); ov.remove(); svRender(); await svSave(apply);
         writeLog('prod_solution', `용액 사용관리대장 품목·원료 설정 ${SV.month}`).catch(() => {});
       }
@@ -29447,7 +29447,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const [yy, mo] = SV.month.split('-').map(Number);
     if(!confirm(`${yy}년 ${mo}월 용액 사용관리대장에 엑셀 내용을 불러옵니다.\n\n· 칸 ${cnt}개${added ? ` · 새 품목 ${added}개` : ''} · 원료 ${Object.keys(inv).length}개\n· 이 달에 이미 적은 칸은 엑셀 내용으로 바뀝니다 (엑셀에 없는 칸은 지워짐)\n\n진행할까요?`)) return;
     const memo = notes.join('\n');
-    const apply = doc => { doc.prods = JSON.parse(JSON.stringify(prods)); doc.mats = JSON.parse(JSON.stringify(mats)); doc.cells = Object.assign({}, cells); doc.inv = JSON.parse(JSON.stringify(inv)); if(memo && !doc.memo) doc.memo = memo; };
+    const apply = doc => { doc.prods = JSON.parse(JSON.stringify(prods)); doc.mats = JSON.parse(JSON.stringify(mats)); doc.mv = 2; doc.cells = Object.assign({}, cells); doc.inv = JSON.parse(JSON.stringify(inv)); if(memo && !doc.memo) doc.memo = memo; };
     apply(SV.doc); svRender(); await svSave(apply);
     writeLog('prod_solution', `용액 사용관리대장 엑셀 불러오기 ${SV.month} (${cnt}칸)`).catch(() => {});
     toast(`✅ 불러왔습니다 (${cnt}칸)`);
@@ -29530,7 +29530,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   })();
 
   // ══════════════════ 📁 내려받기 → 공유폴더 바로 저장 ══════════════════
-  //  생산 쪽에서 받는 파일(마감 PPT · 수불장 · 용액 사용관리대장 · 운행표)을 정해 둔 공유폴더에 바로 올림
+  //  생산 쪽에서 받는 파일(마감 PPT · 수불장 · 용액 사용관리대장)을 정해 둔 공유폴더에 바로 올림
   //  설정: kv 'prod-plan-save-targets' = { 종류: { mode: 'pc'|'share'|'both', folderId(null=맨 위), path, monthly } } — 관리자·생산/물류 권한자가 📁 내려받기 저장 위치 카드에서 정함
   //  올리기는 공유폴더 서버(dareum-files Worker)의 /api/upload — 그 폴더에 '편집' 권한이 있는 사람만 됨. 안 되면 이 PC로 내려받음
   //  같은 이름 파일이 있으면 예전 파일은 휴지통으로 옮기고 새로 올림(올린 사람·관리자만 가능 — 안 되면 '이름 (2)'로 저장)
@@ -29540,7 +29540,6 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     ['prod_close_ppt', '생산 마감 PPT', '생산일보.pptx'],
     ['prod_ledger', '월간 생산 수불장', '엑셀'],
     ['solution', '용액 사용관리대장', '엑셀'],
-    ['run_sheet', '기사님 운행표', '엑셀'],
   ];
   const OUT_MODES = [['pc', '이 PC로만 (지금처럼)'], ['share', '공유폴더에만'], ['both', '공유폴더 + 이 PC']];
   let outCfg = null;
