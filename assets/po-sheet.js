@@ -134,6 +134,7 @@
         // 색 규칙
         if(v._name && (v._nameCols || ['E', 'F']).includes(col)){ const nr = textRule(allRules, 'name', v._nameText); if(nr) s = withFill(s, nr.fill, nr.fc, nr.b); }
         if(v._changed && (v._nameCols || ['D', 'E', 'F']).includes(col)) s = withFill(s, '#FFFF00');   // 초안 공유본 이후 바뀐 업체
+        if(v._plain && ['B', 'C', 'AO'].includes(col) && s.fc && s.fc !== '#000000') s = Object.assign({}, s, { fc: '#000000' });   // 미리 생산 줄: 업체명·비고 검은 글자 (빨간 글자는 쿠팡만)
         if(col === 'AL'){ const tr = textRule(allRules, 'driver', val); if(tr) s = withFill(s, tr.fill, tr.fc, tr.b); }
         if(col === 'AM'){ const tr = textRule(allRules, 'load', val); if(tr) s = withFill(s, tr.fill, tr.fc, tr.b); }
         g.set(r, col, val, s);
@@ -233,7 +234,7 @@
       disp.forEach((x, i) => {
         const prev = disp[i - 1], next = disp[i + 1];
         const vec = i === 0 ? B.disp.first : (i === disp.length - 1 ? B.disp.last : B.disp.mid);
-        const v = qtyVals(x);
+        const v = qtyVals(x); if(x.pre) v._plain = 1;
         if(!prev || prev.company !== x.company) v.B = x.company;
         if(!prev || prev.company !== x.company || prev.warehouse !== x.warehouse) v.D = x.warehouse;
         const [y, mo, dd] = String(x.shipDate).split('-').map(Number);
@@ -270,7 +271,7 @@
       const start = r;
       pend.forEach((x, i) => {
         const vec = i === 0 ? B.disp.first : (i === pend.length - 1 ? B.disp.last : B.disp.mid);
-        const v = qtyVals(x);
+        const v = qtyVals(x); if(x.kind !== 'disp') v._plain = 1;
         v.B = x.company + (x.warehouse ? ' ' + x.warehouse : '') + (x.seq > 1 ? ' ' + x.seq + '차' : '');
         const pd = new Date(x.prodDate + 'T00:00:00');
         v.D = (pd.getMonth() + 1) + '/' + pd.getDate() + '(' + WD[pd.getDay()] + ')';
