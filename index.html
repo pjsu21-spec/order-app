@@ -1701,6 +1701,12 @@
       <input type="date" id="deliver-date-input" title="이 발주가 들어갈 발주서 날짜(= 납품일). 기본은 지금 보고 있는 발주서 날짜 — 내일·모레를 고르면 화면 날짜를 바꾸지 않아도 그 날짜 발주서에 저장됩니다. 쿠팡 등 출고일 지정 업체는 이카운트 매출 일자">
       <span id="deliver-quick" style="display:inline-flex;gap:4px;"><button type="button" class="btn-ghost small-btn" data-dq="0">오늘</button><button type="button" class="btn-ghost small-btn" data-dq="1">내일</button><button type="button" class="btn-ghost small-btn" data-dq="2">모레</button></span>
       <span id="deliver-date-dow" style="font-size:13px;"></span>
+      <span id="prod-date-wrap" style="display:inline-flex;align-items:center;gap:4px;margin-left:10px;flex-wrap:wrap;">
+        <label style="font-size:13px;font-weight:600;">생산일 :</label>
+        <input type="date" id="prod-date-input" title="이 발주를 만드는 날. 기본은 납품일과 같은 날 — 미리 만들어 두고 다음 날 이후 납품하면 생산일을 앞 날짜로 (발주는 납품일 발주서에 그대로 저장)">
+        <span id="prod-quick" style="display:inline-flex;gap:4px;"><button type="button" class="btn-ghost small-btn" data-pq="0">납품일과 같은 날</button><button type="button" class="btn-ghost small-btn" data-pq="-1">전날 생산</button></span>
+        <span id="prod-date-dow" style="font-size:13px;"></span>
+      </span>
       <label style="font-size:13px;font-weight:600;margin-left:14px;">업체명 :</label>
       <select id="company-select" style="min-width:180px;"></select>
       <button class="btn-ghost small-btn" id="add-company-inline-btn">+ 새 업체</button>
@@ -1764,6 +1770,7 @@
 
   <div class="card">
     <h2>발주 집계표 <span class="badge" id="current-date-badge"></span></h2>
+    <div id="prod-shift-note" style="display:none;"></div>
     <div class="pc-banner" style="display:none;"></div>
     <div class="row" style="margin-top:0;">
       <button class="tab-btn" id="tab-board-btn" title="생산 현황판과 같은 모양으로 오늘 발주를 봅니다 (보기 전용)">📺 현황판 형태</button>
@@ -9503,7 +9510,7 @@ function mnShow(id, keepScroll) {
     const e = d[company];
     if(e){
       Object.keys(e.sample || {}).forEach(id => { if(!(Number(e.sample[id]) > 0)) delete e.sample[id]; });
-      if(!String(e.note || '').trim() && !Object.keys(e.sample || {}).length) delete d[company];
+      if(!String(e.note || '').trim() && !Object.keys(e.sample || {}).length && !parseDateKey(e.prodDate)) delete d[company];
     }
     if(!Object.keys(d).length) delete orderExtras[dateKey];
   }
@@ -9740,7 +9747,51 @@ function mnShow(id, keepScroll) {
   function dispDefaultDeliver(ship){ return parseDateKey(ship) ? ship : ''; }
   // 저장된 납품일이 없는 아주 예전 입력은 그때 기준(출고일 다음 날) 그대로 둠 — 지난 매출 일자가 바뀌지 않게
   function dispDeliverOf(e){ return (e && parseDateKey(e.deliverDate)) ? e.deliverDate : ((e && parseDateKey(e.shipDate)) ? sampleAddDays(e.shipDate, 1) : ''); }
-  function paintDeliverDow(){ const el = document.getElementById('deliver-date-dow'); if(!el || !currentParsed) return; const v = currentParsed.deliverDate; const disp = isDispatchCompany((document.getElementById('company-select') || {}).value || ''); const warn = disp ? (v && currentParsed.shipDate && v < currentParsed.shipDate ? ' ⚠ 출고일보다 이른 날짜' : '') : (v && v !== currentDateKey ? (v < currentDateKey ? ` ⚠ 지난 날짜 — ${shortDate(v)} 발주서에 저장됩니다` : ` → ${shortDate(v)} 발주서에 저장 (지금 화면 날짜는 그대로)`) : ''); el.textContent = (v ? `(${dowLabel(v)})` : '') + warn; el.style.color = warn ? (v < currentDateKey || disp ? 'var(--danger,#c0392b)' : 'var(--accent,#2563eb)') : 'var(--muted)'; el.style.fontWeight = warn && !disp && v > currentDateKey ? '700' : '';
+  // ── 생산일 (12/4): 기본 = 납품일. 미리 만들어 두고 다음 날 이후 납품하는 발주는 생산일을 앞 날짜로
+  //  발주는 납품일 발주서에 그대로 저장(명세서·운행표·매출은 납품일 기준), 생산일은 orderExtras[납품일][업체].prodDate 에 따로 (납품일과 같으면 저장 안 함)
+  //  쿠팡 등 출고일 지정 업체는 출고일 칸을 쓰므로 생산일 칸을 숨김
+  function parsedProdDate(){
+    if(!currentParsed) return '';
+    const dl = currentParsed.deliverDate; if(!parseDateKey(dl)) return '';
+    if(currentParsed.prodRel) return sampleAddDays(dl, currentParsed.prodRel);
+    return parseDateKey(currentParsed.prodDate) ? currentParsed.prodDate : dl;
+  }
+  function paintProdDate(){
+    const wrap = document.getElementById('prod-date-wrap'); if(!wrap || !currentParsed) return;
+    const disp = isDispatchCompany((document.getElementById('company-select') || {}).value || '');
+    wrap.style.display = disp ? 'none' : 'inline-flex';
+    if(disp) return;
+    const dl = currentParsed.deliverDate, p = parsedProdDate(), inp = document.getElementById('prod-date-input');
+    if(inp && document.activeElement !== inp) inp.value = p || '';
+    const diff = !!(p && dl && p !== dl), late = diff && p > dl;
+    const qk = document.getElementById('prod-quick');
+    if(qk) qk.querySelectorAll('[data-pq]').forEach(b => { const on = b.dataset.pq === '0' ? !diff : (diff && p === sampleAddDays(dl, -1)); b.style.background = on ? 'var(--accent,#2563eb)' : ''; b.style.color = on ? '#fff' : ''; b.style.borderColor = on ? 'var(--accent,#2563eb)' : ''; });
+    const el = document.getElementById('prod-date-dow'); if(!el) return;
+    el.textContent = (p ? `(${dowLabel(p)})` : '') + (diff ? (late ? ' ⚠ 납품일보다 늦은 날짜' : ` → ${shortDate(p)} 생산 · ${shortDate(dl)} 납품 (나가기 전까지 출고 대기)`) : '');
+    el.style.color = diff ? (late ? 'var(--danger,#c0392b)' : 'var(--accent,#2563eb)') : 'var(--muted)';
+    el.style.fontWeight = diff ? '700' : '';
+  }
+  // 집계표 위 안내: 오늘 미리 만드는 다른 날 납품 발주 / 오늘 납품인데 미리 만든 발주
+  function prodShiftQtyText(dk, co){
+    const o = (ordersByDate[dk] || {})[co] || {};
+    return Object.keys(o).filter(id => id !== '_meta' && Number(o[id]) > 0).map(id => {
+      const d = dict.find(x => x.id === id), n = d ? Number(d.boxUnitCount) || 0 : 0, q = Number(o[id]) || 0;
+      return escapeHtml(d ? (d.shortName || d.name) : id) + ' ' + (n > 0 ? Math.round(q / n * 100) / 100 + '박스' : Math.round(q * 100) / 100 + '팩');
+    }).join(', ');
+  }
+  function renderProdShiftNote(){
+    const box = document.getElementById('prod-shift-note'); if(!box) return;
+    const dk = currentDateKey, has = (d, co) => { const o = (ordersByDate[d] || {})[co]; return !!o && Object.keys(o).some(k => k !== '_meta' && Number(o[k]) > 0); };
+    const pre = [], own = [];
+    for(let i = 1; i <= 14; i++){ const d = sampleAddDays(dk, i); Object.entries(orderExtras[d] || {}).forEach(([co, e]) => { if(e && e.prodDate === dk && has(d, co)) pre.push({ d, co }); }); }
+    Object.entries(orderExtras[dk] || {}).forEach(([co, e]) => { if(e && parseDateKey(e.prodDate) && e.prodDate !== dk && has(dk, co)) own.push({ co, p: e.prodDate }); });
+    if(!pre.length && !own.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    let h = '';
+    if(pre.length) h += `<div style="padding:8px 10px;margin:0 0 6px;border:1px solid #e0b354;border-radius:8px;background:#fff8e6;font-size:13px;"><b>🏭 ${shortDate(dk)} 미리 생산 — 다른 날 납품 발주 ${pre.length}건</b>${pre.map(x => `<div style="margin-top:3px;"><b>${escapeHtml(x.co)}</b> → ${shortDate(x.d)} 납품 · ${prodShiftQtyText(x.d, x.co)}</div>`).join('')}<div class="sub" style="margin:4px 0 0;">아직 이 날짜 집계표 합계·생산 필요수량·발주취합 파일에는 들어가지 않습니다 — 만들 양에 더해 생산하고, 전일재고 화면 D 생산량에 실제 만든 양을 적어 주세요 (생산일 기준 집계는 다음 단계)</div></div>`;
+    if(own.length) h += `<div style="padding:6px 10px;margin:0 0 6px;border:1px solid var(--line,#e3dbd4);border-radius:8px;font-size:13px;"><b>📦 미리 생산한 발주</b> — ${own.map(x => `${escapeHtml(x.co)} (${shortDate(x.p)} 생산)`).join(' · ')}</div>`;
+    box.innerHTML = h; box.style.display = '';
+  }
+  function paintDeliverDow(){ try{ paintProdDate(); }catch(e){ console.error(e); } const el = document.getElementById('deliver-date-dow'); if(!el || !currentParsed) return; const v = currentParsed.deliverDate; const disp = isDispatchCompany((document.getElementById('company-select') || {}).value || ''); const warn = disp ? (v && currentParsed.shipDate && v < currentParsed.shipDate ? ' ⚠ 출고일보다 이른 날짜' : '') : (v && v !== currentDateKey ? (v < currentDateKey ? ` ⚠ 지난 날짜 — ${shortDate(v)} 발주서에 저장됩니다` : ` → ${shortDate(v)} 발주서에 저장 (지금 화면 날짜는 그대로)`) : ''); el.textContent = (v ? `(${dowLabel(v)})` : '') + warn; el.style.color = warn ? (v < currentDateKey || disp ? 'var(--danger,#c0392b)' : 'var(--accent,#2563eb)') : 'var(--muted)'; el.style.fontWeight = warn && !disp && v > currentDateKey ? '700' : '';
     const qk = document.getElementById('deliver-quick'); if(qk){ qk.style.display = disp ? 'none' : 'inline-flex'; qk.querySelectorAll('[data-dq]').forEach(b => { const on = !disp && v === sampleAddDays(currentDateKey, Number(b.dataset.dq)); b.style.background = on ? 'var(--accent,#2563eb)' : ''; b.style.color = on ? '#fff' : ''; b.style.borderColor = on ? 'var(--accent,#2563eb)' : ''; }); } }
 
   // 소비기한 = 출고일 + 4일 + (차수 − 1)일 (발주서 현황판·서식의 쿠팡 블록과 같은 규칙)
@@ -12576,6 +12627,7 @@ function mnShow(id, keepScroll) {
   })();
 
   function renderAggTable(){
+    try{ renderProdShiftNote(); }catch(e){ console.error(e); }
     try{ renderShipPlan(); }catch(e){ console.error(e); }
     try{ aggBoardSchedule(); }catch(e){ /* 현황판 형태는 부가 화면 */ }
     renderUnmatchedAlert();
@@ -14708,6 +14760,8 @@ function mnShow(id, keepScroll) {
     paintShipDow(); syncDeliver();
   });
   document.getElementById('deliver-quick').addEventListener('click', (e)=>{ const b = e.target.closest('[data-dq]'); if(!b || !currentParsed) return; const v = sampleAddDays(currentDateKey, Number(b.dataset.dq)); currentParsed.deliverDate = v; currentParsed.deliverManual = v !== currentDateKey; document.getElementById('deliver-date-input').value = v; paintDeliverDow(); });
+  document.getElementById('prod-quick').addEventListener('click', (e)=>{ const b = e.target.closest('[data-pq]'); if(!b || !currentParsed) return; currentParsed.prodRel = Number(b.dataset.pq) || 0; currentParsed.prodDate = ''; paintProdDate(); });
+  document.getElementById('prod-date-input').addEventListener('input', (e)=>{ if(!currentParsed) return; const v = e.target.value; currentParsed.prodRel = 0; currentParsed.prodDate = parseDateKey(v) && v !== currentParsed.deliverDate ? v : ''; paintProdDate(); });
   document.getElementById('deliver-date-input').addEventListener('input', (e)=>{ if(!currentParsed) return; currentParsed.deliverDate = e.target.value; currentParsed.deliverManual = !!e.target.value; if(!e.target.value) syncDeliver(); paintDeliverDow(); });
 
   // 인식 결과에 품목·수량 줄을 직접 추가 (인식이 안 된 줄 보충)
@@ -14795,6 +14849,15 @@ function mnShow(id, keepScroll) {
     const tdk = !isDisp && parseDateKey(currentParsed.deliverDate) ? currentParsed.deliverDate : currentDateKey;
     if(prodCloseBlocked(tdk)) return;
     if(isDisp && !parseDateKey(currentParsed.shipDate)){ toast('출고일을 지정해주세요'); return; }
+    // 생산일: 납품일보다 앞이면 미리 생산 (출고일 지정 업체는 해당 없음)
+    const prodDk = isDisp ? '' : parsedProdDate(), preProd = !!(prodDk && prodDk !== tdk);
+    if(preProd && prodDk > tdk){ toast('생산일이 납품일보다 늦습니다. 생산일을 확인해주세요'); return; }
+    if(preProd && prodCloseBlocked(prodDk)) return;
+    if(!isDisp){   // 같은 납품일에 이 업체 발주가 이미 다른 생산일로 있으면 섞지 않음
+      const exO = (ordersByDate[tdk] || {})[company], has = !!exO && Object.keys(exO).some(k => k !== '_meta' && (Number(exO[k]) || 0) > 0);
+      const exP = parseDateKey((extrasGet(tdk, company) || {}).prodDate) ? extrasGet(tdk, company).prodDate : '';
+      if(has && exP !== (preProd ? prodDk : '')){ toast(`${company}의 ${shortDate(tdk)} 납품 발주가 이미 ${exP ? shortDate(exP) + ' 생산' : '납품일 당일 생산'}으로 들어가 있습니다. 생산일을 기존 발주와 같게 맞춰 주세요`); return; }
+    }
     // 박스 단위인데 박스입수가 없는 품목은 팩으로 환산할 수 없으니 추가하지 않고 알려 줌
     const noUnit = currentParsed.items.filter(it => it.matchedId && it.qty != null && !isNaN(it.qty) && parsedItemPacks(it) == null);
     if(noUnit.length){
@@ -14843,6 +14906,8 @@ function mnShow(id, keepScroll) {
     if(!addedAny){ toast('추가된 품목이 없습니다. 매칭과 수량을 확인해주세요'); return; }
     orders[company]._meta = Object.assign({ enteredBy: getStaffName(), updatedAt: new Date().toISOString() }, tdk !== currentDateKey ? { enteredOn: currentDateKey } : {});   // enteredOn: 다른 날짜 화면에서 미리 넣은 발주
     saveOrdersByDate();
+    if(!isDisp){ const e0 = extrasGet(tdk, company), cur = e0 && parseDateKey(e0.prodDate) ? e0.prodDate : '', nv = preProd ? prodDk : '';
+      if(cur !== nv){ if(nv) extrasEnsure(tdk, company).prodDate = nv; else if(e0){ delete e0.prodDate; extrasTidy(tdk, company); } saveOrderExtras(); } }
     // 비고 (메시지의 "-->" 줄 또는 직접 적은 것): 이미 같은 글이 있으면 그대로
     //  추가 발주(mode 'part')면 그 출고 건 비고로 따로 저장 → 발주서·현황판·배차·적재에 출고 건마다 따로 나옴
     let partNote = '';
@@ -14891,6 +14956,7 @@ function mnShow(id, keepScroll) {
     currentParsed = null;
     renderUnmatchedAlert();
     const otherDay = tdk !== currentDateKey ? ` — ${shortDate(tdk)} 발주서에 저장 (지금 화면 ${shortDate(currentDateKey)})` : '';
+    if(preProd) setTimeout(() => toast(`🏭 ${company}: ${shortDate(prodDk)} 미리 생산 → ${shortDate(tdk)} 납품으로 저장했습니다`), 2600);
     if(otherDay){ toast(`${company} ${mode === 'part' ? '추가 발주(발주 구분)' : '발주'}를 ${shortDate(tdk)} 발주서에 저장했습니다${osLines.length ? ` · 샘플 ${osLines.length}품목 동봉` : ''} — 지금 화면은 ${shortDate(currentDateKey)} 그대로 (위 납품일에서 ${shortDate(tdk)}을 고르면 보입니다)`); return; }
     toast(company + (isDisp && dispSeq > 1 ? ` ${dispSeq}차 출고로 집계표에 추가되었습니다` : mode === 'part' ? ' 추가 발주가 집계표에 추가되었습니다 (발주 구분)' : ' 발주가 집계표에 추가되었습니다') + (osLines.length ? ` · 샘플 ${osLines.length}품목 동봉` : ''));
   }
