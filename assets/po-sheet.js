@@ -101,7 +101,9 @@
     });
     B.header.merges.forEach(x => { const [a, b] = x.split(':'); g.merge(a, b); });
     // 열 숨김: 품목 열은 그날 수량이 있을 때만, 사이 칸은 양쪽에 보이는 열이 있을 때만 (서식과 같은 규칙)
-    const vis = c => c15(c) > 0;
+    // 출고 대기(m.pend)에만 있는 품목도 열을 보임 (합계에는 안 들어감)
+    const pendQ = {}; (m.pend || []).forEach(x => Object.entries(x.qty || {}).forEach(([c, v]) => { pendQ[c] = (pendQ[c] || 0) + (Number(v) || 0); }));
+    const vis = c => c15(c) > 0 || pendQ[c] > 0;
     PROD_COLS.forEach(c => { g.cols[CI(c) - 1].hidden = !vis(c); });
     const any = cs => cs.some(vis);
     const set = (c, on) => { g.cols[CI(c) - 1].hidden = !on; };
@@ -244,6 +246,39 @@
         if(i === 0 || disp[i - 1].company !== x.company){ let j = i; while(j + 1 < disp.length && disp[j + 1].company === x.company) j++; g.merge('B' + (start + i), 'C' + (start + j)); }
         if(i === 0 || disp[i - 1].company !== x.company || disp[i - 1].warehouse !== x.warehouse){ let j = i; while(j + 1 < disp.length && disp[j + 1].company === x.company && disp[j + 1].warehouse === x.warehouse) j++; g.merge('D' + (start + i), 'E' + (start + j)); }
       }
+    }
+    // ── 3-2) 출고 대기: 미리 생산해 둔 발주 (12/4) — 출고일 지정 칸과 같은 모양, 머리글만 주황, '구분' 자리에 생산일. 위 합계·원물량에는 안 들어감 ──
+    const pend = (m.pend || []).filter(x => x.boxes > 0 || x.packs > 0);
+    if(pend.length){
+      r++;
+      const st0 = style(B.tpl.after.B ? B.tpl.after.B[0] : 0);
+      g.set(r, 'B', '📦 출고 대기 — 미리 생산해 둔 발주 (오늘 싣기만 · 위 합계와 생산 수량에는 안 들어감)', Object.assign({}, st0, { h: 'left', bd: ['', '', '', ''], fill: '', sz: 14, b: 1, fc: '#B26A00' })); g.row(r).h = 24; g.row(r).cells.B.spill = 1; r++;
+      const head0 = r, dv = { D107: '생산일' };
+      dv.G107 = R2(pend.reduce((a, x) => a + (x.packs || 0), 0)); dv.H107 = R2(pend.reduce((a, x) => a + (x.boxes || 0), 0));
+      PROD_COLS.forEach(c => { const q = R2(pend.reduce((a, x) => a + (Number((x.qty || {})[c]) || 0), 0)); dv[c + '107'] = q || ''; dv[c + '108'] = PACK_COLS.includes(c) ? (q || '') : (q ? R2(q * 4) : ''); });
+      B.disp.head.rows.forEach((row, k) => {
+        const R = g.row(head0 + k); R.h = row.h; R.head = true;
+        row.cells.forEach(([col, st, v, on, ref]) => {
+          const addr = col + row.r; const val = dv[addr] !== undefined ? dv[addr] : v;
+          let s = on != null ? style((ref ? Number(dv[ref]) > 0 : Number(val) > 0) ? on : st) : style(st);
+          if(['B', 'C', 'D', 'E', 'F', 'AL', 'AM', 'AN', 'AO'].includes(col) && s.fill) s = withFill(s, '#F4B183');
+          g.set(head0 + k, col, val, s);
+        });
+      });
+      B.disp.head.merges.forEach(x => { const [a, b] = x.split(':'); const sh = s => s.replace(/([0-9]+)$/, n => String(+n - 107 + head0)); g.merge(sh(a), sh(b)); });
+      r = head0 + B.disp.head.rows.length;
+      const start = r;
+      pend.forEach((x, i) => {
+        const vec = i === 0 ? B.disp.first : (i === pend.length - 1 ? B.disp.last : B.disp.mid);
+        const v = qtyVals(x);
+        v.B = x.company + (x.warehouse ? ' ' + x.warehouse : '') + (x.seq > 1 ? ' ' + x.seq + '차' : '');
+        const pd = new Date(x.prodDate + 'T00:00:00');
+        v.D = (pd.getMonth() + 1) + '/' + pd.getDate() + '(' + WD[pd.getDay()] + ')';
+        const [y, mo, dd] = String(x.shipDate).split('-').map(Number);
+        v.F = { n: Math.round((Date.UTC(y, mo - 1, dd) - Date.UTC(1899, 11, 30)) / 86400000), date: x.shipDate };
+        emitRow(vec, { lines: true, top: i === 0, bottom: i === pend.length - 1, blockStart: true, blockEnd: true }, v, B.heights.disp);
+      });
+      for(let i = 0; i < pend.length; i++){ g.merge('B' + (start + i), 'C' + (start + i)); g.merge('D' + (start + i), 'E' + (start + i)); }
     }
     // ── 4) 서식에 열이 없는 품목 (맨 아래 메모) ──
     if((m.extras || []).length){

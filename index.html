@@ -2021,7 +2021,7 @@
     </div></details>
     <div class="row" style="margin-top:0;">
       <button class="btn-ghost small-btn" id="prod-plan-refresh-btn" title="다른 직원이 입력한 최신 내용을 서버에서 다시 불러옵니다">🔄 새로고침</button>
-      <button class="btn-ghost small-btn" id="po-board-btn-plan" title="오늘 발주·생산 순서·배차 현황을 화면 표로 보여줍니다">📺 생산 현황판</button>
+      <button class="btn-ghost small-btn" id="po-board-btn-plan" title="오늘 생산(재고 세 줄 · 오늘 출고 · 내일 이후 출고)·생산 순서·출고 대기를 화면 표로 보여줍니다">📺 생산 현황판</button>
       <span id="prod-plan-meta" style="font-size:12px;color:var(--muted);"></span>
     </div>
     <div id="prod-plan-hint" class="sub" style="margin:0 0 4px;"></div>
@@ -3539,6 +3539,7 @@
   <li><b>예전 표</b>: 업체 × 품목 수량(팩)과 합계. 잘못 들어간 줄은 체크해서 <b>선택 항목 삭제</b>합니다.</li>
   <li>등록되지 않은 품목이 있으면 표 아래에 <b>붉은 글씨</b>로 알려 줍니다. 품목 관리에서 등록하거나 별칭을 추가한 뒤 다시 입력하세요.</li>
   <li><b>3PL 출고 집계</b>: 품목별 합계와 개별 주문(택배) 목록이 나옵니다. 샘플 택배는 품목별 합계에 <b>다름달음(샘플)</b> 줄로 따로 더해집니다. 출고일 지정 주문 목록은 이 탭에서는 보이지 않습니다.</li>
+  <li><b>미리 생산 (생산일 ≠ 납품일)</b>: 발주 입력의 <b>생산일</b>을 납품일보다 앞 날짜로 두면(예: 일요일 생산 → 월요일 납품), 발주는 납품일 발주서에 그대로 저장되고(명세서·운행표·매출은 납품일) 생산 쪽은 생산일로 옮겨집니다. 생산일 집계표·현황판·공유용 이미지에는 <b>🏭 오늘 생산 · 내일 이후 출고</b>(쿠팡과 함께, "→ 12/7(월)")로 들어가 합계·생산 필요수량에 포함되고, 납품일에는 위쪽 발주·생산에서 빠져 맨 아래 <b>📦 출고 대기</b>에만 나옵니다(납품담당·적재방식 함께). 생산 현황판 위쪽 세 줄은 <b>실재고 − 출고 대기 = 가용재고</b>이고, 오늘 생산 = 오늘 생산 합계 − 가용재고입니다.</li>
   <li><b>출고 예정 (수량 미정)</b>: 쿠팡 토요일 납품분처럼 생산일 오후에야 발주가 확정되는 건은, 집계표 아래 <b>출고일 지정 주문</b>의 <span class="mn-b">+ 출고 예정 (수량 미정)</span>으로 업체·출고일·차수(·납품일)만 먼저 넣습니다. 발주서 쿠팡 블록·현황판·생산 현황판에 수량 칸은 빈 채로 <b>출고일 · 소비기한</b> 줄이 미리 나와 생산에 알릴 수 있습니다(집계·이카운트·거래명세서에는 안 들어감). 실제 발주를 같은 출고일·차수로 입력하면 이 줄은 자동으로 실제 발주로 바뀝니다. 메시지로 다시 입력하지 않고 줄의 <span class="mn-b">✏ 수량 입력</span>(실제 발주는 <span class="mn-b">✏ 수정</span>)으로 품목·박스를 바로 넣거나 수정할 수도 있습니다(집계표 합계도 같이 바뀌고, 모두 비우면 다시 수량 미정).</li>
   <li><b>비고</b>: 업체명 아래 칸에 그날 출고 특이 사항을 적습니다(예: 직접 픽업). 생산 / 물류 탭 배차·적재의 <b>비고와 같은 칸</b>이라 어느 쪽에서 수정해도 똑같이 바뀌고, 발주취합 파일·생산 현황판 비고 칸에 나옵니다. 수정하려면 생산 / 물류 전체 권한이 필요합니다. 출고일 지정 업체(쿠팡 등)와 3PL 업체에는 비고 칸이 없습니다.</li>
   <li><b>샘플 신청 줄의 비고</b>: 집계표의 "샘플" 줄을 눌러 펼치면 신청 건마다 비고 칸이 있습니다(오늘 생산분과 재고 사용분은 따로). 적은 내용은 그 날짜 발주취합 파일과 생산 현황판의 샘플 행 비고 칸에 들어갑니다.</li>
@@ -7372,27 +7373,30 @@ function mnShow(id, keepScroll) {
   // ── 실물 재고 / 가용 재고 (기능만 준비 — window.FF_PHYS_STOCK = true 일 때만 화면에 보임, 사용자 요청 시 켬) ──
   //  전산(가용) 재고는 발주서 날짜에 출고를 뺌. 출고일이 그 뒤인 건(쿠팡 등 출고일 지정 건 · 명일 출고 업체)은 그 사이 창고에 실물로 남아 있음
   //  출고 대기: T 아침 기준 = 발주 날짜 < T ≤ 출고일 / T 마감 뒤(endOfDay) = 발주 날짜 ≤ T < 출고일 · 실물 재고 = 가용 + 출고 대기 (팩)
-  window.FF_PHYS_STOCK = window.FF_PHYS_STOCK === true;
+  window.FF_PHYS_STOCK = window.FF_PHYS_STOCK !== false;   // 12/4 켬 (생산일·출고 대기와 함께)
   const physOn = () => window.FF_PHYS_STOCK === true;
   const psPhysMode = () => { try{ return localStorage.getItem('ps-phys-mode') === 'phys'; }catch(e){ return false; } };
   function stockPendingAt(T, endOfDay){
     const map = {}, det = [];
     if(!carryIsKey(T)) return { map, det };
     const from = sampleAddDays(T, -14);
-    const add = (id, q, company, od, sd, kind) => { q = Number(q) || 0; if(!(q > 0) || id === '_meta') return; map[id] = carryRound((map[id] || 0) + q); det.push({ id, q, company, orderDate: od, shipDate: sd, kind: kind || 'order' }); };
+    const add = (id, q, company, od, sd, kind, ex) => { q = Number(q) || 0; if(!(q > 0) || id === '_meta') return; map[id] = carryRound((map[id] || 0) + q); det.push(Object.assign({ id, q, company, orderDate: od, shipDate: sd, kind: kind || 'order' }, ex || {})); };
     const inWin = (od, sd) => endOfDay ? (od <= T && sd > T) : (od < T && sd >= T);
     Object.keys(ordersByDate).filter(k => carryIsKey(k) && k >= from && k <= T).forEach(k => {
       const orders = ordersPhys(k) || {};
       Object.keys(orders).forEach(c => {
         if(c === '_meta') return;
         if(isDispatchCompany(c)){
-          (dispatchByDate[k] || []).forEach(e => { if(e.company !== c || e.pending || !parseDateKey(e.shipDate) || !inWin(k, e.shipDate)) return; Object.entries(e.items || {}).forEach(([id, q]) => add(id, q, c, k, e.shipDate)); });
+          (dispatchByDate[k] || []).forEach(e => { if(e.company !== c || e.pending || !parseDateKey(e.shipDate) || !inWin(k, e.shipDate)) return; Object.entries(e.items || {}).forEach(([id, q]) => add(id, q, c, k, e.shipDate, 'disp', { warehouse: e.warehouse || '', seq: Math.max(1, Number(e.seq) || 1) })); });
+        } else if(preProdOf(k, c)){   // 미리 생산한 발주는 아래에서 (생산일 → 납품일)
         } else {
           const sd = shipDayOf(k, c);
           if(sd && sd !== k && inWin(k, sd)) Object.entries(orders[c] || {}).forEach(([id, q]) => add(id, q, c, k, sd));
         }
       });
     });
+    // 미리 생산(생산일 < 납품일): 생산일에 가용 재고에서 빠지고 납품일까지 출고 대기
+    for(let i = 0; i <= PRE_DAYS; i++){ const d = sampleAddDays(T, i); preProdOwn(d).forEach(x => { if(!inWin(x.prodDate, d)) return; Object.entries((ordersPhys(d) || {})[x.company] || {}).forEach(([id, q]) => add(id, q, x.company, x.prodDate, d, 'pre')); }); }
     // 샘플 신청은 출고 대기에 넣지 않음: 재고 이월(전일재고·재고 현황)은 샘플을 출고일에 빼므로,
     //  어제 생산해 오늘 나가는 샘플은 이미 오늘 가용 재고(전일재고)에 들어 있음 — 출고 대기에 또 넣으면 실물이 두 번 잡힘
     return { map, det };
@@ -7437,7 +7441,7 @@ function mnShow(id, keepScroll) {
   // 그날 나간 수량: 발주(샘플 동봉 포함) + 그날 출고한 샘플 신청
   function carryShipped(dateKey){
     const out = {};
-    Object.entries(ordersPhys(dateKey) || {}).forEach(([c, items]) => {
+    Object.entries(ordersProdMerged(dateKey) || {}).forEach(([c, items]) => {
       if(c === '_meta') return;
       Object.entries(items || {}).forEach(([id, q]) => { if(id !== '_meta') out[id] = (out[id] || 0) + (Number(q) || 0); });
     });
@@ -7447,7 +7451,7 @@ function mnShow(id, keepScroll) {
   // 그날 필요한 수량(집계표 합계와 같은 기준): 발주(샘플 동봉 포함) + 그날 생산하는 샘플 + 그날 나가는 재고 사용 샘플
   function carryNeed(dateKey){
     const out = {};
-    Object.entries(ordersPhys(dateKey) || {}).forEach(([c, items]) => {
+    Object.entries(ordersProdMerged(dateKey) || {}).forEach(([c, items]) => {
       if(c === '_meta') return;
       Object.entries(items || {}).forEach(([id, q]) => { if(id !== '_meta') out[id] = (out[id] || 0) + (Number(q) || 0); });
     });
@@ -9662,6 +9666,61 @@ function mnShow(id, keepScroll) {
     });
     return out || orders;
   }
+  // ── 생산일 기준 (12/4): 미리 생산 = orderExtras[납품일][업체].prodDate < 납품일 ──
+  //  발주는 납품일 발주서에 그대로(명세서·운행표·매출·배차 = 납품일). 생산 쪽(집계 합계·생산 필요수량·현황판·발주취합·재고 이월·자재 차감)은 생산일에 넣고
+  //  생산일 다음부터 나갈 때까지는 '출고 대기' (실재고 = 가용 + 출고 대기)
+  var PRE_DAYS = 14;   // (var: 앞쪽 코드에서 먼저 불러도 오류 없게)
+  function preProdOf(dk, co){ const e = (orderExtras[dk] || {})[co]; const p = e && parseDateKey(e.prodDate) ? e.prodDate : ''; return p && p < dk ? p : ''; }
+  function preHasQty(o){ return !!o && Object.keys(o).some(k => k !== '_meta' && Number(o[k]) > 0); }
+  // 이 납품일 발주 중 앞서 만든 것 [{ company, prodDate }]
+  function preProdOwn(dk){
+    const ex = orderExtras[dk]; if(!ex) return [];
+    const o = ordersByDate[dk] || {};
+    return Object.keys(ex).filter(co => preProdOf(dk, co) && preHasQty(o[co])).map(co => ({ company: co, prodDate: preProdOf(dk, co) }));
+  }
+  // 이 날(생산일) 미리 만드는 다른 날 납품 발주 [{ company, deliverDate, items(팩, 샘플 동봉 포함) }]
+  function preProdFor(pk){
+    if(!parseDateKey(pk)) return [];
+    const out = [];
+    for(let i = 1; i <= PRE_DAYS; i++){ const d = sampleAddDays(pk, i); if(!orderExtras[d]) continue; preProdOwn(d).forEach(x => { if(x.prodDate === pk) out.push({ company: x.company, deliverDate: d, items: (ordersPhys(d) || {})[x.company] || {} }); }); }
+    return out;
+  }
+  // 생산 쪽 발주: 미리 만든 업체를 뺀 실물 기준 발주 (읽기 전용)
+  function ordersProd(dk){
+    const base = ordersPhys(dk) || {}, own = preProdOwn(dk);
+    if(!own.length) return base;
+    const out = Object.assign({}, base); own.forEach(x => { delete out[x.company]; }); return out;
+  }
+  // 생산 쪽 출고일 지정 목록: 쿠팡 등 + 오늘 미리 만드는 다른 날 납품 발주(pre)
+  function dispatchProd(dk){
+    const base = dispatchByDate[dk] || [], pre = preProdFor(dk);
+    if(!pre.length) return base;
+    return base.concat(pre.map(x => ({ company: x.company, warehouse: '', shipDate: x.deliverDate, items: x.items, seq: 1, pre: true })));
+  }
+  // 생산 쪽 발주를 업체별 합계 하나로 (재고 이월·예전 서식 파일: 미리 만드는 발주는 그 업체 줄에 더함)
+  function ordersProdMerged(dk){
+    const pre = preProdFor(dk), base = ordersProd(dk);
+    if(!pre.length) return base;
+    const out = Object.assign({}, base);
+    pre.forEach(x => { const co = Object.assign({}, out[x.company] || {}); Object.entries(x.items || {}).forEach(([id, q]) => { if(id === '_meta') return; co[id] = Math.round(((Number(co[id]) || 0) + (Number(q) || 0)) * 100) / 100; }); out[x.company] = co; });
+    return out;
+  }
+  // 출고 대기 표: T 아침 기준 창고에 있는데 아직 안 나간 것 — 줄마다 { company, warehouse, seq, prodDate, shipDate, kind(pre|disp|order), colQty(열별 박스), packs }
+  //  colMap 이 없으면 품목 id 별
+  function pendGroups(T, colMap){
+    const g = new Map(); let det = [];
+    try{ det = stockPendingAt(T, false).det; }catch(e){ console.error(e); }
+    det.forEach(x => {
+      const key = [x.company, x.warehouse || '', x.seq || 1, x.orderDate, x.shipDate, x.kind].join('|');
+      let r = g.get(key);
+      if(!r){ r = { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.orderDate, shipDate: x.shipDate, kind: x.kind, colQty: {}, packs: {} }; g.set(key, r); }
+      r.packs[x.id] = Math.round(((r.packs[x.id] || 0) + x.q) * 100) / 100;
+      const d = dict.find(y => y.id === x.id), L = colMap ? colMap[x.id] : x.id; if(!d || !L) return;
+      const u = Number(d.boxUnitCount) || 0;
+      r.colQty[L] = Math.round(((r.colQty[L] || 0) + (u > 0 ? x.q / u : x.q)) * 100) / 100;
+    });
+    return [...g.values()].sort((a, b) => a.shipDate.localeCompare(b.shipDate) || a.prodDate.localeCompare(b.prodDate) || String(a.company).localeCompare(String(b.company), 'ko') || a.seq - b.seq);
+  }
   // 샘플 동봉을 쓸 수 있는 업체인지 (출고일 지정 업체·3PL 제외)
   function sampleAllowed(company){
     const m = companies.find(c => c.name === company);
@@ -9771,26 +9830,8 @@ function mnShow(id, keepScroll) {
     el.style.color = diff ? (late ? 'var(--danger,#c0392b)' : 'var(--accent,#2563eb)') : 'var(--muted)';
     el.style.fontWeight = diff ? '700' : '';
   }
-  // 집계표 위 안내: 오늘 미리 만드는 다른 날 납품 발주 / 오늘 납품인데 미리 만든 발주
-  function prodShiftQtyText(dk, co){
-    const o = (ordersByDate[dk] || {})[co] || {};
-    return Object.keys(o).filter(id => id !== '_meta' && Number(o[id]) > 0).map(id => {
-      const d = dict.find(x => x.id === id), n = d ? Number(d.boxUnitCount) || 0 : 0, q = Number(o[id]) || 0;
-      return escapeHtml(d ? (d.shortName || d.name) : id) + ' ' + (n > 0 ? Math.round(q / n * 100) / 100 + '박스' : Math.round(q * 100) / 100 + '팩');
-    }).join(', ');
-  }
-  function renderProdShiftNote(){
-    const box = document.getElementById('prod-shift-note'); if(!box) return;
-    const dk = currentDateKey, has = (d, co) => { const o = (ordersByDate[d] || {})[co]; return !!o && Object.keys(o).some(k => k !== '_meta' && Number(o[k]) > 0); };
-    const pre = [], own = [];
-    for(let i = 1; i <= 14; i++){ const d = sampleAddDays(dk, i); Object.entries(orderExtras[d] || {}).forEach(([co, e]) => { if(e && e.prodDate === dk && has(d, co)) pre.push({ d, co }); }); }
-    Object.entries(orderExtras[dk] || {}).forEach(([co, e]) => { if(e && parseDateKey(e.prodDate) && e.prodDate !== dk && has(dk, co)) own.push({ co, p: e.prodDate }); });
-    if(!pre.length && !own.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
-    let h = '';
-    if(pre.length) h += `<div style="padding:8px 10px;margin:0 0 6px;border:1px solid #e0b354;border-radius:8px;background:#fff8e6;font-size:13px;"><b>🏭 ${shortDate(dk)} 미리 생산 — 다른 날 납품 발주 ${pre.length}건</b>${pre.map(x => `<div style="margin-top:3px;"><b>${escapeHtml(x.co)}</b> → ${shortDate(x.d)} 납품 · ${prodShiftQtyText(x.d, x.co)}</div>`).join('')}<div class="sub" style="margin:4px 0 0;">아직 이 날짜 집계표 합계·생산 필요수량·발주취합 파일에는 들어가지 않습니다 — 만들 양에 더해 생산하고, 전일재고 화면 D 생산량에 실제 만든 양을 적어 주세요 (생산일 기준 집계는 다음 단계)</div></div>`;
-    if(own.length) h += `<div style="padding:6px 10px;margin:0 0 6px;border:1px solid var(--line,#e3dbd4);border-radius:8px;font-size:13px;"><b>📦 미리 생산한 발주</b> — ${own.map(x => `${escapeHtml(x.co)} (${shortDate(x.p)} 생산)`).join(' · ')}</div>`;
-    box.innerHTML = h; box.style.display = '';
-  }
+  // 미리 생산 안내는 집계표 안 '🏭 오늘 생산 · 내일 이후 출고' · '📦 출고 대기' 칸으로 옮김 (12/4)
+  function renderProdShiftNote(){ const box = document.getElementById('prod-shift-note'); if(box){ box.style.display = 'none'; box.innerHTML = ''; } }
   function paintDeliverDow(){ try{ paintProdDate(); }catch(e){ console.error(e); } const el = document.getElementById('deliver-date-dow'); if(!el || !currentParsed) return; const v = currentParsed.deliverDate; const disp = isDispatchCompany((document.getElementById('company-select') || {}).value || ''); const warn = disp ? (v && currentParsed.shipDate && v < currentParsed.shipDate ? ' ⚠ 출고일보다 이른 날짜' : '') : (v && v !== currentDateKey ? (v < currentDateKey ? ` ⚠ 지난 날짜 — ${shortDate(v)} 발주서에 저장됩니다` : ` → ${shortDate(v)} 발주서에 저장 (지금 화면 날짜는 그대로)`) : ''); el.textContent = (v ? `(${dowLabel(v)})` : '') + warn; el.style.color = warn ? (v < currentDateKey || disp ? 'var(--danger,#c0392b)' : 'var(--accent,#2563eb)') : 'var(--muted)'; el.style.fontWeight = warn && !disp && v > currentDateKey ? '700' : '';
     const qk = document.getElementById('deliver-quick'); if(qk){ qk.style.display = disp ? 'none' : 'inline-flex'; qk.querySelectorAll('[data-dq]').forEach(b => { const on = !disp && v === sampleAddDays(currentDateKey, Number(b.dataset.dq)); b.style.background = on ? 'var(--accent,#2563eb)' : ''; b.style.color = on ? '#fff' : ''; b.style.borderColor = on ? 'var(--accent,#2563eb)' : ''; }); } }
 
@@ -12194,13 +12235,14 @@ function mnShow(id, keepScroll) {
     const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
     const R2 = v => Math.round((Number(v) || 0) * 100) / 100;
     const r3 = hdr(3), r17 = hdr(17), col15 = r.model.col15;
+    const pendQ = {}; (r.model.pend || []).forEach(x => Object.entries(x.qty || {}).forEach(([L, q]) => { pendQ[L] = (pendQ[L] || 0) + (Number(q) || 0); }));
     const cols = [], colors = { cols: {}, groups: {} };
     PS.GROUPS.forEach((G, gi) => {
       const gc = cellOf(r3, G.cols[0]); const gf = gc[1] != null ? st(gc[1]).fill : '';
       if(gf) colors.groups[gi] = gf.slice(1);
       { const tg = G.cols.map(L => (r.model.groupFillByCol || {})[L]).find(Boolean); if(tg) colors.groups[gi] = tg.slice(1); }
       G.cols.forEach(L => {
-        if(!(col15[L] > 0)) return;
+        if(!(col15[L] > 0) && !(pendQ[L] > 0)) return;   // 출고 대기에만 있는 품목도 열로
         const hc = cellOf(r17, L), lf = hc[3] != null ? st(hc[3]).fill : (hc[1] != null ? st(hc[1]).fill : '');
         if(lf) colors.cols[L] = lf.slice(1);
         if((r.model.colFill || {})[L]) colors.cols[L] = r.model.colFill[L].slice(1);   // 올린 서식의 품목 색 우선
@@ -12225,7 +12267,8 @@ function mnShow(id, keepScroll) {
       }));
       if(rows.length) blocks.push({ rows, sub: sum(rows) });
     });
-    const dispatch = r.model.disp.map((x, i) => { metas.push({ type: 'disp', company: x.company }); return { key: 'd' + i, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.shelf } }; });
+    const dispatch = r.model.disp.map((x, i) => { metas.push({ type: x.pre ? 'pre' : 'disp', company: x.company, ship: x.shipDate }); return { key: 'd' + i, pre: !!x.pre, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.shelf } }; });
+    const pend = (r.model.pend || []).map((x, i) => { metas.push({ type: 'pend', company: x.company, ship: x.shipDate }); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, prod: x.prodDate, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.plan.note } }; });
     const total = Object.fromEntries(cols.map(c => [c.L, R2(col15[c.L])]));
     const stock = Object.fromEntries(cols.map(c => [c.L, R2(r.model.stockByCol[c.L])]));
     // 재고사용 합계(박스): 배차·적재의 업체별 재고사용 + 재고 사용 샘플 (현황판과 같은 기준)
@@ -12246,7 +12289,7 @@ function mnShow(id, keepScroll) {
     const dOrder = new Map(shipPlanOpts.drivers.map((x, i) => [x, i]));
     const ship = Object.values(shipMap).map(x => Object.assign(x, { boxes: R2(x.boxes), ggd: R2(x.ggd) })).sort((a, b) => (dOrder.has(a.name) ? dOrder.get(a.name) : 1e6) - (dOrder.has(b.name) ? dOrder.get(b.name) : 1e6) || a.name.localeCompare(b.name, 'ko'));
     const smpUse = Object.fromEntries(cols.map(c => [c.L, R2((r.model.smpUseByCol || {})[c.L])]));
-    const m = { smpUse, colors, dateKey: dk, cols, blocks, dispatch, disp: sum(dispatch), total, stock, stockUse, stock2: {}, notes: r.warn, hasPanel: true, ship };
+    const m = Object.assign({ smpUse, colors, dateKey: dk, cols, blocks, dispatch, disp: sum(dispatch), total, stock, stockUse, stock2: {}, notes: r.warn, hasPanel: true, ship, pend }, pbStockModel(cols, stock, pend, total, smpUse));
     return { m, metas };
   }
   // 칸 바로 수정 (입력칸으로 바꿨다가 Enter·칸 밖 클릭이면 저장, Esc면 취소)
@@ -12432,6 +12475,8 @@ function mnShow(id, keepScroll) {
       psmp: '택배 발송 샘플입니다 — 샘플 신청 탭에서 수정해 주세요 (3PL 출고에는 자동으로 들어갑니다)',
       qc: '품질 확인용 샘플(생산본부) 줄입니다 — 설정의 품질 확인용 샘플에서 바꿉니다',
       disp: '출고일 지정 주문입니다 — 이 화면 아래 "출고일 지정 주문" 목록에서 수정해 주세요',
+      pre: '다른 날 납품 발주를 오늘 미리 만드는 줄입니다 — 수량·비고는 그 납품일 발주서에서 수정해 주세요',
+      pend: '출고 대기(미리 만들어 둔 것) 줄입니다 — 미리 만든 오늘 납품 발주는 예전 표에서, 쿠팡 등은 생산한 날 발주서에서 수정해 주세요',
       split: '추가 발주를 찾지 못했습니다 — 예전 표의 [추가 발주 보기]에서 수정해 주세요',
       ro: '발주 수정 권한이 없어 보기만 됩니다', roPlan: '생산 / 물류 권한이 없어 보기만 됩니다'
     };
@@ -12531,6 +12576,7 @@ function mnShow(id, keepScroll) {
       const planEditable = mt.type === 'co' || mt.type === 'tpl' || mt.type === 'other';
       [[0, 'driver', 'sp-drivers'], [1, 'load', 'sp-loads'], [3, 'note', '']].forEach(([ix, f, list]) => {
         const td = pc[ix];
+        if(mt.type === 'pre' || mt.type === 'pend') return lock(td, WHY[mt.type]);
         if(mt.type === 'disp') return lock(td, WHY.disp);
         if(mt.type === 'qc') return lock(td, '품질 확인용 샘플(생산본부) 줄입니다 — 생산 / 물류 → 배차·적재에서 수정해 주세요');
         if(mt.type === 'psmp') return lock(td, '택배 발송(샘플·개인구매)은 3PL 출고로 나갑니다 — 납품담당·적재방식은 3PL 줄에서 적어 주세요');
@@ -12566,7 +12612,8 @@ function mnShow(id, keepScroll) {
           if(aggBoardOpen.kind === 'stock' && aggBoardOpen.company === key) td.classList.add('pbe-on');
           td.addEventListener('click', () => { aggBoardOpen = aggBoardOpen.kind === 'stock' && aggBoardOpen.company === key ? { kind: '', company: '' } : { kind: 'stock', company: key }; aggBoardRender(true); });
         }
-      } else if(mt.type !== 'disp') lock(pc[2], mt.type === 'smp' || mt.type === 'psmp' ? '재고에서 출고하는 샘플은 품목·수량이 자동으로 들어갑니다 (샘플 신청의 "재고에서 출고")' : '재고사용은 생산 / 물류 → 배차·적재의 [재고사용 입력]에서 수정해 주세요');
+      } else if(mt.type === 'pre' || mt.type === 'pend') lock(pc[2], WHY[mt.type]);
+      else if(mt.type !== 'disp') lock(pc[2], mt.type === 'smp' || mt.type === 'psmp' ? '재고에서 출고하는 샘플은 품목·수량이 자동으로 들어갑니다 (샘플 신청의 "재고에서 출고")' : '재고사용은 생산 / 물류 → 배차·적재의 [재고사용 입력]에서 수정해 주세요');
     });
     if(aggBoardOpen.kind === 'stock' && canPlan){
       const trs = [...body.querySelectorAll('tr.pb-row')];
@@ -12590,7 +12637,8 @@ function mnShow(id, keepScroll) {
     const body = document.getElementById('agg-board-body'), meta = document.getElementById('agg-board-meta');
     if(!body) return;
     const dk = currentDateKey;
-    const sig = JSON.stringify([dk, ordersByDate[dk], orderExtras[dk], dispatchByDate[dk], splitByDate[dk], previousStock[dk], aggSampleNow(), (shipPlanCache[dk] || {}).rows, pgHeadCache, qcAdjust[dk]]);
+    let pendSig = null; try{ pendSig = [preProdFor(dk), pendGroups(dk, null)]; }catch(e){ /* 표시용 */ }
+    const sig = JSON.stringify([dk, ordersByDate[dk], orderExtras[dk], dispatchByDate[dk], splitByDate[dk], previousStock[dk], aggSampleNow(), (shipPlanCache[dk] || {}).rows, pgHeadCache, qcAdjust[dk], pendSig]);
     if(!force && sig === aggBoardSig) return;
     if(aggBoardBusy){ aggBoardAgain = true; return; }
     { const ae = document.activeElement; if(ae && ae.tagName === 'INPUT' && body.contains(ae)){ aggBoardSchedule(); return; } }   // 칸을 수정하는 중이면 나중에
@@ -12600,7 +12648,7 @@ function mnShow(id, keepScroll) {
       aggBoardCss();
       const { m, metas } = await aggBoardModel(dk);
       if(dk !== currentDateKey){ aggBoardSig = ''; return; }
-      body.innerHTML = (m.cols.length || (m.dispatch || []).length) ? '<div class="pb-zoom">' + poBoardHtml(m, null) + '</div>' : '<div class="empty">이 날짜에는 발주 데이터가 없습니다.</div>';   // 출고 예정(수량 미정)만 있어도 보임
+      body.innerHTML = (m.cols.length || (m.dispatch || []).length || (m.pend || []).length) ? '<div class="pb-zoom">' + poBoardHtml(m, null) + '</div>' : '<div class="empty">이 날짜에는 발주 데이터가 없습니다.</div>';   // 출고 예정(수량 미정)만 있어도 보임
       if(m.cols.length) aggBoardWire(body, metas, m.cols);
       if(m.notes && m.notes.length) body.insertAdjacentHTML('beforeend', m.notes.map(n => `<div class="sub" style="color:var(--danger,#c0392b);margin:4px 0 0;">⚠ ${escapeHtml(n)}</div>`).join(''));
       aggBoardFit();
@@ -12641,8 +12689,16 @@ function mnShow(id, keepScroll) {
     const sampleTot = {};   // 품목id → 팩 (샘플 합계)
     sampleRows.forEach(r => (r.items || []).forEach(i => { sampleTot[i.skuId] = (sampleTot[i.skuId] || 0) + (Number(i.packs) || 0); }));
     const phys = ordersPhys(currentDateKey);   // 발주 + 샘플 동봉 (열 순서·합계·생산 필요수량은 실물 기준)
-    const cols = aggColumnOrder(Object.keys(sampleTot).length ? Object.assign({}, phys, { '__sample__': sampleTot }) : phys, true);
-    if((orderCompanies.length === 0 && !sampleRows.length) || dict.length === 0){
+    // 생산일 기준 (12/4): 미리 만든 오늘 납품 발주 → 맨 아래 출고 대기(합계·생산 필요수량에서 빠짐), 오늘 미리 만드는 다른 날 납품 발주 → 합계 위 칸(포함)
+    const preOwnSet = new Set(preProdOwn(currentDateKey).map(x => x.company));
+    const preFor = preProdFor(currentDateKey);
+    let pendAll = []; try{ pendAll = pendGroups(currentDateKey, null).filter(x => !(x.kind === 'pre' && x.shipDate === currentDateKey && preOwnSet.has(x.company))); }catch(e){ console.error(e); }
+    let pendMap = {}; try{ pendMap = stockPendingAt(currentDateKey, false).map; }catch(e){ console.error(e); }
+    const preItems = {}, pendItems = {};
+    preFor.forEach(x => Object.entries(x.items || {}).forEach(([id, q]) => { if(id !== '_meta') preItems[id] = (preItems[id] || 0) + (Number(q) || 0); }));
+    Object.entries(pendMap).forEach(([id, q]) => { pendItems[id] = q; });
+    const cols = aggColumnOrder(Object.assign({}, phys, Object.keys(sampleTot).length ? { '__sample__': sampleTot } : {}, Object.keys(preItems).length ? { '__pre__': preItems } : {}, Object.keys(pendItems).length ? { '__pend__': pendItems } : {}), true);
+    if((orderCompanies.length === 0 && !sampleRows.length && !preFor.length && !pendAll.length) || dict.length === 0){
       wrap.innerHTML = '<div class="empty">아직 확정된 발주가 없습니다. 위에서 메시지를 입력하고 확정 추가해보세요.</div>';
       document.getElementById('agg-bulk-bar').style.display = 'none';
       return;
@@ -12688,6 +12744,7 @@ function mnShow(id, keepScroll) {
         dsp.textContent = '출고 ' + [...new Set(dispEntries.map(e => shortDate(e.shipDate)))].sort().join(', ');
         nameTd.appendChild(dsp);
       }
+      { const pp = preProdOf(currentDateKey, company); if(pp && !isChild){ const pd = document.createElement('div'); pd.style.cssText = 'font-size:10.5px;color:#b26a00;font-weight:700;'; pd.textContent = `🏭 ${shortDate(pp)} 생산 · 출고 대기`; pd.title = '미리 만들어 둔 발주 — 이 날짜 합계·생산 필요수량에는 빠지고, 만든 날 집계표에 들어갑니다'; nameTd.appendChild(pd); } }
       const nSplit = ((splitByDate[currentDateKey] || {})[company] || []).length;
       if(!isChild && nSplit){
         const sp = document.createElement('div');
@@ -12930,9 +12987,9 @@ function mnShow(id, keepScroll) {
     // 3PL 업체는 한 줄로 묶어서 오프라인 발주 업체 줄들 바로 아래(합계 위)에 보여줌. 이름을 누르면 업체별로 펼침. 합계·재고 계산에는 그대로 포함됨.
     const isThreePl = name => { const m = companies.find(c => c.name === name); return !!(m && m.isThirdParty); };
     // 개인구매(택배)는 3PL 합산 줄에 숨기지 않고 바로 아래에 따로 보여 줌 (합계에는 그대로 포함)
-    const tplCompanies = orderCompanies.filter(c => isThreePl(c) && c !== PP_PARCEL_COMPANY);
+    const tplCompanies = orderCompanies.filter(c => isThreePl(c) && c !== PP_PARCEL_COMPANY && !preOwnSet.has(c));
     const ppParcelShown = orderCompanies.includes(PP_PARCEL_COMPANY);
-    orderCompanies.filter(c => !isThreePl(c)).forEach(company => {
+    orderCompanies.filter(c => !isThreePl(c) && !preOwnSet.has(c)).forEach(company => {
       tbody.appendChild(makeCompanyRow(company, false));
       if(splitOpen === company) tbody.appendChild(makeSplitEditorRow(company));
       if(extrasOpen === company && sampleAllowed(company)) tbody.appendChild(makeSampleEditorRow(company));
@@ -13044,13 +13101,29 @@ function mnShow(id, keepScroll) {
       }
     }
 
+    // 오늘 미리 만드는 다른 날 납품 발주 (합계·생산 필요수량에 포함 · 수정은 납품일 발주서에서)
+    const aggRoRow = (nameHtml, items, bg) => {
+      const tr = document.createElement('tr'); if(bg) tr.style.background = bg;
+      tr.innerHTML = '<td></td><td class="name-cell">' + nameHtml + '</td><td></td>';
+      const tt = document.createElement('td'); tt.className = 'totals-col'; tr.appendChild(tt);
+      let rt = 0;
+      cols.forEach(d => { const p = Number((items || {})[d.id]) || 0; rt += toBox(d, p); const td = document.createElement('td'); td.textContent = p > 0 ? fmt(toBox(d, p)) : ''; tr.appendChild(td); });
+      tt.textContent = fmt(rt); tr.appendChild(document.createElement('td'));
+      return tr;
+    };
+    const aggSecRow = (html, css) => { const tr = document.createElement('tr'); tr.innerHTML = `<td></td><td colspan="${3 + cols.length}" style="${css}">${html}</td><td></td>`; return tr; };
+    if(preFor.length){
+      tbody.appendChild(aggSecRow('🏭 오늘 생산 · 내일 이후 출고 <span style="font-weight:400;">— 다른 날 납품 발주를 오늘 미리 만듦 (합계·생산 필요수량에 포함 · 수정은 납품일 발주서에서)</span>', 'background:#fff4dc;color:#7a4a00;font-weight:700;'));
+      preFor.forEach(x => tbody.appendChild(aggRoRow(`${escapeHtml(x.company)}<div style="font-size:10.5px;color:#b26a00;font-weight:700;">→ ${shortDate(x.deliverDate)} 납품</div>`, x.items, '#fffaf0')));
+    }
     const totalRow = document.createElement('tr');
     totalRow.innerHTML = '<td></td><td class="name-cell totals-col">합계</td><td class="totals-col"></td>';
     let grandTotal = 0;
     const colTotals = [];
     cols.forEach(d=>{
       let colTotal = 0;
-      orderCompanies.forEach(c=>{ colTotal += Number((phys[c] || {})[d.id]) || 0; });   // 샘플 동봉 포함
+      orderCompanies.forEach(c=>{ if(!preOwnSet.has(c)) colTotal += Number((phys[c] || {})[d.id]) || 0; });   // 샘플 동봉 포함 · 미리 만든 발주는 빠짐
+      colTotal += Number(preItems[d.id]) || 0;   // 오늘 미리 만드는 다른 날 납품 발주
       colTotal += Number(sampleTot[d.id]) || 0;   // 샘플(생산본부 생산)도 합계·생산 필요수량에 포함
       grandTotal += toBox(d, colTotal);
       colTotals.push(colTotal);
@@ -13068,8 +13141,20 @@ function mnShow(id, keepScroll) {
 
     const stock = currentPreviousStock();
 
+    // 실재고(창고에 있는 것) = 가용(전일 재고) + 출고 대기
+    if(Object.values(pendMap).some(v => v > 0)){
+      const mk = (label, color, val) => {
+        const tr = document.createElement('tr'); tr.innerHTML = `<td></td><td class="name-cell" style="color:${color};">${label}</td><td></td>`;
+        let g = 0;
+        cols.forEach(d => { const v = val(d); g += toBox(d, v); const td = document.createElement('td'); td.style.color = color; td.textContent = fmt(toBox(d, v)); tr.appendChild(td); });
+        const gt = document.createElement('td'); gt.style.color = color; gt.textContent = fmt(g); tr.insertBefore(gt, tr.children[3] || null);
+        tr.appendChild(document.createElement('td')); tbody.appendChild(tr);
+      };
+      mk('실재고 (아침 · 창고에 있는 것)', 'var(--muted)', d => (Number(stock.product[d.id]) || 0) + (pendMap[d.id] || 0));
+      mk('− 출고 대기 (맨 아래 표)', '#b26a00', d => pendMap[d.id] || 0);
+    }
     const stockRow = document.createElement('tr');
-    stockRow.innerHTML = '<td></td><td class="name-cell" style="color:var(--muted);">전일 재고 (제품)</td><td></td>';
+    stockRow.innerHTML = '<td></td><td class="name-cell" style="color:var(--muted);">전일 재고 (가용)</td><td></td>';
     let stockGrandTotal = 0;
     cols.forEach(d=>{
       const val = Number(stock.product[d.id]) || 0;
@@ -13105,6 +13190,17 @@ function mnShow(id, keepScroll) {
     neededRow.insertBefore(neededGtTd, neededRow.children[3] || null);
     neededRow.appendChild(document.createElement('td'));
     tbody.appendChild(neededRow);
+
+    // 출고 대기: 미리 만들어 둔 것 (오늘 싣기만 · 합계·생산 필요수량에 안 들어감)
+    if(preOwnSet.size || pendAll.length){
+      tbody.appendChild(aggSecRow('📦 출고 대기 <span style="font-weight:400;">— 미리 생산해 둔 발주 (오늘 싣기만 · 합계·생산 필요수량에 안 들어감)</span>', 'background:#b26a00;color:#fff;font-weight:700;'));
+      orderCompanies.filter(c => preOwnSet.has(c)).forEach(company => {
+        tbody.appendChild(makeCompanyRow(company, false));
+        if(splitOpen === company) tbody.appendChild(makeSplitEditorRow(company));
+        if(extrasOpen === company && sampleAllowed(company)) tbody.appendChild(makeSampleEditorRow(company));
+      });
+      pendAll.forEach(x => tbody.appendChild(aggRoRow(`${escapeHtml(x.company + (x.warehouse ? ' ' + x.warehouse : '') + (x.seq > 1 ? ` (${x.seq}차)` : ''))}<div style="font-size:10.5px;color:#b26a00;font-weight:700;">${shortDate(x.prodDate)} 생산 → ${shortDate(x.shipDate)} 출고</div>`, x.packs, '#fff8ec')));
+    }
 
     table.appendChild(tbody);
     wrap.innerHTML = '';
@@ -24990,7 +25086,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   async function draftBuild(dk){
     let samples = [];
     if(typeof window.getSampleRequestsForDate === 'function'){ try{ samples = await window.getSampleRequestsForDate(dk, { productionMethod: '생산본부 생산' }); }catch(e){ /* 샘플 없이 */ } }
-    return buildProductionOrderEntries({ dict, companies, orders: ordersPhys(currentDateKey), stockPacks: {}, colMap: skuColumnMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitsPhys(dk), dateKey: dk });
+    return buildProductionOrderEntries({ dict, companies, orders: ordersProd(currentDateKey), stockPacks: {}, colMap: skuColumnMap, dispatch: dispatchProd(dk), samples, splits: splitsPhys(dk), dateKey: dk });
   }
   async function draftRenderStatus(force){
     const el = document.getElementById('po-draft-status'), clr = document.getElementById('po-draft-clear-btn');
@@ -25197,7 +25293,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(typeof window.getSampleRequestsForDate === 'function') samples = (await window.getSampleRequestsForDate(dk, { productionMethod: '생산본부 생산' })) || [];
     const colMap = {}; dict.forEach(d => { colMap[d.id] = d.id; });
     ensureCarryOver(dk);   // 계산만 하고 저장하지 않음
-    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dk), stockPacks: (previousStock[dk] && previousStock[dk].product) || {}, colMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitsPhys(dk), dateKey: dk });
+    const built = buildProductionOrderEntries({ dict, companies, orders: ordersProd(dk), stockPacks: (previousStock[dk] && previousStock[dk].product) || {}, colMap, dispatch: dispatchProd(dk), samples, splits: splitsPhys(dk), dateKey: dk });
     addQcSampleEntry(built, colMap);
     const e = built.entries.find(x => x.name === QC_ENTRY_NAME);
     return e ? Object.assign({}, e.colQty) : {};
@@ -25231,7 +25327,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const label = d => (d.shortName || d.name || '').trim();
     const unmapped = new Set(), noUnit = new Set();
     const entries = [], extras = [];
-    const dispatchCompanies = new Set((dispatch || []).map(e => e.company)); // 출고일별로 따로 입력한 업체는 서식의 쿠팡 블록에 넣으므로 일반 업체 행에서는 뺌
+    const dispatchCompanies = new Set((dispatch || []).filter(e => !e.pre).map(e => e.company)); // (미리 생산 pre 는 그 업체의 오늘 발주와 별개) 출고일별로 따로 입력한 업체는 서식의 쿠팡 블록에 넣으므로 일반 업체 행에서는 뺌
     // 개인구매(택배): 3PL 개별 주문 줄을 구매자별로 묶어 '개인구매 / 구매자' 택배 줄로 (택배 샘플과 같은 방식 — 3PL 안에, 3PL 합계에는 그대로 포함)
     //  줄 합계가 발주 수량과 다르면(줄이 빠졌거나 따로 수정한 경우) 예전처럼 3PL 줄에 합쳐 둠
     function ppParcelEntries(name){
@@ -25341,9 +25437,9 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const dgroups = new Map();
     (dispatch || []).forEach(e => {
       const seq = Math.max(1, Number(e.seq) || 1);   // 같은 날 1차/2차 출고는 줄을 따로
-      const key = `${e.company}|${e.warehouse}|${e.shipDate}|${seq}`;
+      const key = `${e.pre ? 'pre|' : ''}${e.company}|${e.warehouse}|${e.shipDate}|${seq}`;
       let g = dgroups.get(key);
-      if(!g){ g = { company: e.company, warehouse: e.warehouse, shipDate: e.shipDate, seq, colQty: {}, items: [], pending: true }; dgroups.set(key, g); }
+      if(!g){ g = { company: e.company, warehouse: e.warehouse, shipDate: e.shipDate, seq, colQty: {}, items: [], pending: true, pre: !!e.pre }; dgroups.set(key, g); }
       if(!e.pending) g.pending = false;   // 실제 발주가 하나라도 있으면 예정 아님
       dict.forEach(d => {
         const q = Number((e.items || {})[d.id]) || 0;
@@ -25380,7 +25476,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   function pgEnsure(){
     if(window.PoSheet && window.PO_BASE) return Promise.resolve();
     if(pgLoading) return pgLoading;
-    const load = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src + '?v=20261130a'; s.onload = ok; s.onerror = () => bad(new Error('불러오기 실패: ' + src)); document.head.appendChild(s); });
+    const load = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src + '?v=20261204'; s.onload = ok; s.onerror = () => bad(new Error('불러오기 실패: ' + src)); document.head.appendChild(s); });
     pgLoading = load('assets/po-sheet-base.js').then(() => load('assets/po-sheet.js')).catch(e => { pgLoading = null; throw e; });
     return pgLoading;
   }
@@ -25449,7 +25545,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       else if(/150\s*g/i.test(n) && /포도/.test(n)) c = 'AG';
       if(c) pgColMap[d.id] = c;
     });
-    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dateKey), stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: pgColMap, dispatch: dispatchByDate[dateKey] || [], samples: sampleRows, splits: splitsPhys(dateKey), dateKey });
+    const built = buildProductionOrderEntries({ dict, companies, orders: ordersProd(dateKey), stockPacks: (previousStock[dateKey] && previousStock[dateKey].product) || {}, colMap: pgColMap, dispatch: dispatchProd(dateKey), samples: sampleRows, splits: splitsPhys(dateKey), dateKey });   // 생산일 기준 (미리 만든 발주는 빠지고, 미리 만드는 다른 날 납품 발주는 아래 칸)
     addQcSampleEntry(built, skuColumnMap);
     try{ const snap = await draftLoad(dateKey); if(snap) draftCompare(built, snap); }catch(e){ /* 초안 비교는 부가 기능 */ }
     const plan = spPlanForFill(dateKey, sampleRows);
@@ -25497,11 +25593,23 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     sections.push({ subs: [{ kind: 'tpl', label: '3PL', rows: tplRows }] });
     sections.push({ subs: [{ kind: 'gaein', label: '개인구매', rows: subs.gaein }] });
     sections.push({ subs: [{ kind: 'smp', label: '샘플', rows: subs.smp }] });
-    // 출고일 지정 업체 (쿠팡 등): 소비기한 = 출고일 + 4일 + (차수 − 1)일
-    const disp = (built.dispatchRows || []).slice().sort((a, b) => String(a.company).localeCompare(String(b.company)) || String(a.warehouse).localeCompare(String(b.warehouse)) || String(a.shipDate).localeCompare(String(b.shipDate)) || (a.seq || 1) - (b.seq || 1)).map(gr => {
+    // 미리 생산 · 출고 대기 줄의 납품담당·적재방식·비고는 그 납품일(명일 출고는 발주일)의 배차·적재에서
+    const pendG = pendGroups(dateKey, pgColMap);
+    const planDays = [...new Set([...(built.dispatchRows || []).filter(g => g.pre).map(g => g.shipDate), ...pendG.filter(x => x.kind !== 'disp').map(x => x.kind === 'pre' ? x.shipDate : x.prodDate)])].filter(d => d && d !== dateKey);
+    for(const d of planDays){ try{ await spLoad(d); }catch(e){ /* 배차 정보 없이 */ } }
+    const planOn = {}, planOf = (d, co) => ((d === dateKey ? plan : (planOn[d] = planOn[d] || spPlanForFill(d, [])))[co]) || {};
+    // 출고일 지정 업체 (쿠팡 등): 소비기한 = 출고일 + 4일 + (차수 − 1)일 · 미리 생산(pre)은 쿠팡 아래에 납품일 표시
+    const disp = (built.dispatchRows || []).slice().sort((a, b) => (a.pre ? 1 : 0) - (b.pre ? 1 : 0) || String(a.company).localeCompare(String(b.company)) || String(a.warehouse).localeCompare(String(b.warehouse)) || String(a.shipDate).localeCompare(String(b.shipDate)) || (a.seq || 1) - (b.seq || 1)).map(gr => {
       const r = toRow({ name: gr.company, colQty: gr.colQty, planKey: '#none' });
+      if(gr.pre){ const p = planOf(gr.shipDate, gr.company); return Object.assign(r, { company: gr.company, warehouse: '', shipDate: gr.shipDate, seq: 1, pre: true, shelf: `${shortDate(gr.shipDate)} 납품 · 미리 생산`, pending: false, plan: { driver: p.driver || '', load: p.load || '', stock: '', note: p.note || '' } }); }
       const [y, m, d] = String(gr.shipDate).split('-').map(Number), ex = new Date(y, m - 1, d + 4 + (Math.max(1, Number(gr.seq) || 1) - 1));
       return Object.assign(r, { company: /쿠팡/i.test(gr.company) ? 'coupang' : gr.company, warehouse: gr.warehouse || '', shipDate: gr.shipDate, seq: gr.seq || 1, shelf: `소비기한 : ${ex.getMonth() + 1}월 ${ex.getDate()}일까지` + (gr.pending ? ' · 수량 미정 (발주 확정 전)' : ''), pending: !!gr.pending, plan: { driver: '명일출고', load: 'kpp', stock: '', note: '' } });
+    });
+    // 출고 대기 (오늘 아침 창고에 있는데 아직 안 나간 것: 미리 생산 발주 · 쿠팡 등 · 명일 출고) — 합계·생산 수량에는 안 들어감
+    const pend = pendG.filter(x => Object.keys(x.colQty).length).map(x => {
+      const r = toRow({ name: x.company, colQty: x.colQty, planKey: '#none' });
+      const p = x.kind === 'disp' ? {} : planOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company);
+      return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', p.note || ''].filter(Boolean).join(' / ') } });
     });
     // 품목 열별 합계(발주 + 출고일 지정) · 전일 재고
     const col15 = {};
@@ -25520,7 +25628,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     // 1박스 = 1개 열: 그 열에 넣은 품목이 모두 박스입수 1 (예: 찰토리 2.5kg) → 발주서에 '박스'로
     const oneCols = [...new Set(Object.values(skuColumnMap))].filter(c => { const its = dict.filter(d => skuColumnMap[d.id] === c); return its.length && its.every(d => Number(d.boxUnitCount) === 1); });
     const tplC = await poTplColors().catch(() => null) || {};
-    return { model: { date: dateKey, col15, stockByCol: built.stockByCol || {}, smpUseByCol: built.smpUseByCol || {}, sections, disp, headText, oneCols, colFill: tplC.colFill || {}, groupFillByCol: tplC.groupFillByCol || {}, extras: built.extras || [], rules: await pgRules() }, warn, counts: { rows: sections.reduce((a, s) => a + s.subs.reduce((b, x) => b + x.rows.length, 0), 0), disp: disp.length, extras: (built.extras || []).length } };
+    return { model: { date: dateKey, col15, stockByCol: built.stockByCol || {}, smpUseByCol: built.smpUseByCol || {}, sections, disp, pend, headText, oneCols, colFill: tplC.colFill || {}, groupFillByCol: tplC.groupFillByCol || {}, extras: built.extras || [], rules: await pgRules() }, warn, counts: { rows: sections.reduce((a, s) => a + s.subs.reduce((b, x) => b + x.rows.length, 0), 0), disp: disp.length, extras: (built.extras || []).length } };
   }
   async function poGenGrid(dateKey){ const r = await poGenModel(dateKey); return Object.assign(r, { grid: window.PoSheet.build(r.model) }); }
   function pgDownloadBlob(blob, name){ const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
@@ -25619,7 +25727,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     try{
       toast(kind === 'xlsx' ? '새 방식으로 발주취합 만드는 중...' : '발주서를 그리는 중...');
       const r = await poGenGrid(dk);
-      if(!r.counts.rows && !r.counts.disp){ toast('이 날짜에는 채울 주문이 없습니다'); return; }
+      if(!r.counts.rows && !r.counts.disp && !((r.model.pend || []).length)){ toast('이 날짜에는 채울 주문이 없습니다'); return; }
       if(kind === 'xlsx'){
         const blob = await window.PoSheet.toXlsx(r.grid);
         pgDownloadBlob(blob, poFileName(dk).replace(/\.xlsx$/, '') + ' (새 방식).xlsx');
@@ -25710,7 +25818,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   function rsBuild(m, drv){
     const rows = [];
     m.blocks.forEach(b => b.rows.forEach(x => { if(String(x.raw.driver || '').trim() === drv) rows.push({ market: x.market || '', region: x.region || '', corp: x.corp || '', name: x.name || '', qty: x.qty || {}, boxes: x.boxes, load: x.raw.load || '', note: x.note || '' }); }));
-    (m.dispatch || []).forEach(x => { if(String((x.p && x.p.driver) || '').trim() === drv) rows.push({ market: '', region: x.warehouse || '', corp: '', name: x.name || '', qty: x.qty || {}, boxes: null, load: (x.p && x.p.load) || '', note: [x.ship ? x.ship + ' 출고' : '', (x.p && x.p.note) || ''].filter(Boolean).join(' / ') }); });
+    (m.pend || []).forEach(x => { if(x.kind === 'pre' && x.ship === m.dateKey && String((x.p && x.p.driver) || '').trim() === drv) rows.push({ market: '', region: x.warehouse || '', corp: '', name: x.name || '', qty: x.qty || {}, boxes: null, load: (x.p && x.p.load) || '', note: (x.p && x.p.note) || '' }); });   // 미리 만든 오늘 납품 발주
+    (m.dispatch || []).forEach(x => { if(!x.pre && String((x.p && x.p.driver) || '').trim() === drv) rows.push({ market: '', region: x.warehouse || '', corp: '', name: x.name || '', qty: x.qty || {}, boxes: null, load: (x.p && x.p.load) || '', note: [x.ship ? x.ship + ' 출고' : '', (x.p && x.p.note) || ''].filter(Boolean).join(' / ') }); });
     const order = (rsRoutes && rsRoutes[drv]) || [];
     const rank = s => { const i = order.indexOf(s); return i < 0 ? 1e6 : i; };
     rows.forEach((r, i) => { r._i = i; });
@@ -26503,7 +26612,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(!hdrs.length){ add('err', '품목 열 머리글 없음', '서식에서 품목 열 머리글을 찾지 못했습니다. 서식 파일이 맞는지 확인해주세요.'); return issues; }
 
     // 오늘 수량이 들어가는 품목 (주문 + 샘플 동봉 + 출고일 지정 + 샘플 신청)
-    const ordersToday = ordersPhys(currentDateKey);
+    const ordersToday = ordersProdMerged(currentDateKey);   // 생산일 기준 (미리 만드는 다른 날 납품 발주는 업체 줄에 합침)
     let sampleRows = [];
     if(typeof window.getSampleRequestsForDate === 'function'){
       try{ sampleRows = await window.getSampleRequestsForDate(dateKey, { productionMethod: '생산본부 생산' }); }
@@ -26621,7 +26730,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const ctx = await poLoadTemplate(productionTemplateB64);
       // 주문이 있는 품목의 열 지정이 비었거나 종이/스티로폼이 어긋나 있으면 서식 머리글에 맞춰 자동으로 바로잡음 (결과는 안내에 표시)
       const tplHdrs = poTemplateHeaders(ctx);
-      const ordersToday = ordersPhys(currentDateKey);   // 샘플 동봉 포함 (실물 기준)
+      const ordersToday = ordersProdMerged(currentDateKey);   // 샘플 동봉 포함 (실물 기준) · 생산일 기준 (미리 만드는 다른 날 납품 발주는 업체 줄에 합침)
       // 샘플 신청 중 오늘 출고분(생산본부 생산으로 지정된 품목만)
       let sampleRows = [], sampleErr = '';
       if(typeof window.getSampleRequestsForDate === 'function'){
@@ -27620,7 +27729,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
 
   // ── 오늘 발주가 들어온 품목만 고르는 드롭다운 (생산 순서·생산 순서 지시 요청) ──
   function ppOrderedLabels(dk){
-    const ids = new Set(), orders = ordersPhys(dk);
+    const ids = new Set(), orders = ordersProdMerged(dk);   // 생산일 기준 (미리 만드는 다른 날 납품 발주 포함)
     Object.keys(orders).forEach(c => { if(c === '_meta') return; Object.entries(orders[c] || {}).forEach(([id, q]) => { if(id !== '_meta' && Number(q) > 0) ids.add(id); }); });
     (dispatchByDate[dk] || []).forEach(e => Object.entries(e.items || {}).forEach(([id, q]) => { if(Number(q) > 0) ids.add(id); }));
     return [...new Set(dict.filter(d => ids.has(d.id)).map(d => spStockLabel(d)).filter(Boolean))];
@@ -28434,13 +28543,16 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const ctx = await poLoadTemplate(productionTemplateB64);
     await spLoad(dateKey, true); // 영업·생산이 입력한 배차·적재·재고사용 최신값
     await ppLoad(dateKey, true); // 생산 순서·생산 순서 지시 요청
-    const orders = ordersPhys(dateKey);   // 샘플 동봉 포함 (실물 기준)
+    const orders = ordersProd(dateKey);   // 샘플 동봉 포함 (실물 기준) · 생산일 기준 (미리 만든 발주는 빠짐 → 출고 대기)
+    const preList = preProdFor(dateKey), pendRaw = pendGroups(dateKey, null);   // 오늘 미리 만드는 다른 날 납품 발주 · 출고 대기
     const hdr0 = poTemplateHeaders(ctx);
     let sampleRows = [];
     if(typeof window.getSampleRequestsForDate === 'function'){
       try{ sampleRows = await window.getSampleRequestsForDate(dateKey, { productionMethod: '생산본부 생산' }); }catch(e){ /* 샘플 없이 표시 */ }
     }
     const usedIds = new Set(poUsedItems(orders, dispatchByDate[dateKey] || [], sampleRows).map(d => d.id));
+    preList.forEach(x => Object.keys(x.items || {}).forEach(id => { if(Number(x.items[id]) > 0) usedIds.add(id); }));
+    pendRaw.forEach(x => Object.keys(x.packs).forEach(id => usedIds.add(id)));
     const hasOrd = d => usedIds.has(d.id);
     const colMap = Object.assign({}, skuColumnMap);
     dict.filter(hasOrd).forEach(d => {
@@ -28468,11 +28580,12 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     }finally{ skuColumnMap = saved; }
 
     const Y = poLayout(ctx), scan = res.scan, groups = poTemplateGroups(ctx);
+    const extraCols = new Set(); preList.forEach(x => Object.keys(x.items || {}).forEach(id => { if(Number(x.items[id]) > 0 && cm[id]) extraCols.add(cm[id]); })); pendRaw.forEach(x => Object.keys(x.packs).forEach(id => { if(cm[id]) extraCols.add(cm[id]); }));
     const cols = [];
     for(let n = Y.firstCol; n <= Y.lastCol; n++){
       const L = colLetter(n - 1);
       const header = poText(ctx, L + Y.hdrRow).replace(/\s*\n\s*/g, ' ').trim();
-      if(!header || !isNaN(Number(header)) || !res.rep.usedCols.has(L)) continue;
+      if(!header || !isNaN(Number(header)) || !(res.rep.usedCols.has(L) || extraCols.has(L))) continue;
       const g = groups.find(x => n >= x.c1 && n <= x.c2);
       const its = dict.filter(d => cm[d.id] === L);
       // 셀 단위: 박스입수가 없는(팩으로 세는) 품목만 있는 칸은 '팩'(왓더넛츠 등 병 품목은 '병'). SKU에 countUnit을 적었으면 그 글자
@@ -28525,6 +28638,13 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const dRowOf = (res.rep.dispatch && res.rep.dispatch.rowOf) || new Map();
     const dispatch = (built.dispatchRows || []).map((d, i) => { const row = dRowOf.get(d); return { key: 'd' + i, name: d.company + (d.seq > 1 ? ` (${d.seq}차)` : '') + (d.pending ? ' · 수량 미정' : ''), warehouse: d.warehouse || '', ship: d.shipDate || '', qty: Object.fromEntries(cols.map(c => [c.L, Math.round(((d.colQty || {})[c.L] || 0) * 100) / 100])),
       p: row ? { driver: pt(pc.driver, row), load: pt(pc.load, row), stock: pt(pc.stock, row), note: pt(pc.note, row) } : {} }; });   // 서식의 그 행에 적힌 납품담당·적재방식·재고사용·비고 (소비기한 수식 등)
+    // 오늘 미리 만드는 다른 날 납품 발주: 출고일 지정 칸 아래에 (서식 파일에는 자리가 없어 현황판에만)
+    const pbBx = (items, L) => Math.round(dict.reduce((a, d) => { if(cm[d.id] !== L) return a; const q = Number((items || {})[d.id]) || 0, u = Number(d.boxUnitCount) || 0; return a + (u > 0 ? q / u : q); }, 0) * 100) / 100;
+    const pbPlanOn = {}, pbPlanOf = (d, co) => ((pbPlanOn[d] = pbPlanOn[d] || spPlanForFill(d, []))[co]) || {};
+    for(const d of [...new Set([...preList.map(x => x.deliverDate), ...pendRaw.filter(x => x.kind !== 'disp').map(x => x.kind === 'pre' ? x.shipDate : x.prodDate)])]){ try{ await spLoad(d); }catch(e){ /* 배차 정보 없이 */ } }
+    preList.forEach((x, i) => { const p = pbPlanOf(x.deliverDate, x.company); dispatch.push({ key: 'pre' + i, pre: true, name: x.company, warehouse: '', ship: x.deliverDate, qty: Object.fromEntries(cols.map(c => [c.L, pbBx(x.items, c.L)])), p: { driver: p.driver || '', load: p.load || '', stock: '', note: [shortDate(x.deliverDate) + ' 납품 · 미리 생산', p.note || ''].filter(Boolean).join(' / ') } }); });
+    // 출고 대기 (맨 아래 표 · 위쪽 '출고 대기' 줄)
+    const pbPend = pendRaw.map((x, i) => { const p = x.kind === 'disp' ? {} : pbPlanOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse || '', prod: x.prodDate, ship: x.shipDate, qty: Object.fromEntries(cols.map(c => [c.L, pbBx(x.packs, c.L)])), p: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'KPP' : ''), stock: '', note: p.note || '' } }; }).filter(x => Object.values(x.qty).some(v => v > 0));
     const main = sum([].concat(...blocks.map(b => b.rows)));
     const disp = sum(dispatch);
     const total = Object.fromEntries(cols.map(c => [c.L, Math.round((main[c.L] + disp[c.L]) * 100) / 100]));
@@ -28559,7 +28679,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     Object.keys(stockUse).forEach(L => { stockUse[L] = Math.round(stockUse[L] * 100) / 100; });
     const colors = await poBoardColors(ctx, cols);
     const smpUse = Object.fromEntries(cols.map(c => [c.L, Math.round(((built.smpUseByCol || {})[c.L] || 0) * 100) / 100]));
-    return { colors, draft: draftInfo, dateKey, cols, blocks, dispatch, main, disp, total, stock, smpUse, notes, prodSeq: pp.seq, prodReq: pp.req, prodVariety: pp.variety, stockUse, stock2, hasPanel: !!(pc.driver || pc.load || pc.stock || pc.note), ship, rawUse };
+    return { pend: pbPend, ...pbStockModel(cols, stock, pbPend, total, smpUse), colors, draft: draftInfo, dateKey, cols, blocks, dispatch, main, disp, total, stock, smpUse, notes, prodSeq: pp.seq, prodReq: pp.req, prodVariety: pp.variety, stockUse, stock2, hasPanel: !!(pc.driver || pc.load || pc.stock || pc.note), ship, rawUse };
   }
 
   // ── 현황판 색: 엑셀 발주서(서식)와 같은 품목별·묶음별 색 ──
@@ -30257,14 +30377,13 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     }
     html += `<table class="pb-table"><thead><tr><th colspan="${fixed}" rowspan="2" class="pb-corner"><span class="pb-cl">업체</span></th>${g1}${pHead}</tr><tr>${heads}</tr></thead><tbody>`;
     const cell = (key, L, v, cls, bg) => `<td class="pb-n${cls || ''}${chg(key, L, v)}" data-k="${e(key)}|${L}" data-v="${v}"${bg ? ` style="background:${bg}"` : ''}>${fmtU(L, v)}</td>`;
-    // 요약: 총 발주(박스·팩), 전일재고, 출고 후 재고
-    html += `<tr class="pb-sum"><td colspan="${fixed}" class="pb-lbl">총 발주 (박스)</td>${m.cols.map(c => cell('total', c.L, m.total[c.L], ' pb-big', m.total[c.L] > 0 ? baseOf(c) : '')).join('')}${pBlank}</tr>`;
-    html += `<tr class="pb-sum2"><td colspan="${fixed}" class="pb-lbl">팩 수</td>${m.cols.map(c => `<td class="pb-n pb-dim">${c.unit && m.total[c.L] ? Math.round(m.total[c.L] * c.unit) + '팩' : ''}</td>`).join('')}${pBlank}</tr>`;
-    html += `<tr class="pb-sum2"><td colspan="${fixed}" class="pb-lbl">전일재고 (박스)</td>${m.cols.map(c => cell('stock', c.L, m.stock[c.L])).join('')}${pBlank}</tr>`;
-    { const su = m.stockUse || {}, s2 = m.stock2 || {};
-      html += `<tr class="pb-sum2 pb-use"><td colspan="${fixed}" class="pb-lbl" title="배차·적재에서 업체마다 적은 재고사용(전일+이틀 전) + 재고 사용 샘플">재고사용 합계 (박스)</td>${m.cols.map(c => `<td class="pb-n">${su[c.L] ? pbFmt(su[c.L]) : ''}</td>`).join('')}${pBlank}</tr>`;
-    }
-    html += `<tr class="pb-sum2"><td colspan="${fixed}" class="pb-lbl">출고 후 재고</td>${m.cols.map(c => { const v = Math.round((m.stock[c.L] - m.total[c.L] - ((m.smpUse || {})[c.L] || 0)) * 100) / 100; return `<td class="pb-n${v < 0 ? ' pb-neg' : ''}">${v || m.stock[c.L] || m.total[c.L] ? (v < 0 ? '−' + pbFmt(-v) : (v ? pbFmt(v) : '0')) : ''}</td>`; }).join('')}${pBlank}</tr>`;
+    // 위쪽: 재고 세 줄(작게) + 오늘 생산(크게) — 실재고 − 출고 대기(맨 아래 표) = 가용재고, 오늘 생산 = 위·아래 합계 − 가용재고 (12/4)
+    const st3 = (lbl, vals, color, bold) => `<tr class="pb-sum2"><td colspan="${fixed}" class="pb-lbl"${color ? ` style="color:${color}"` : ''}>${lbl}</td>${m.cols.map(c => `<td class="pb-n"${color ? ` style="color:${color}${bold ? ';font-weight:700' : ''}"` : ''}>${fmtU(c.L, (vals || {})[c.L]) || '0'}</td>`).join('')}${pBlank}</tr>`;
+    html += st3('실재고 (아침)', m.phys);
+    html += st3('− 출고 대기 <small style="font-weight:400">(맨 아래 표)</small>', m.pendSum, '#b26a00');
+    html += st3('= 가용재고', m.avail, '#1d7a3a', true);
+    html += `<tr class="pb-sum"><td colspan="${fixed}" class="pb-lbl" style="color:#c0392b">오늘 생산 (박스)</td>${m.cols.map(c => cell('need', c.L, (m.need || {})[c.L], ' pb-big', (m.need || {})[c.L] > 0 ? baseOf(c) : '')).join('')}${pBlank}</tr>`;
+    html += `<tr class="pb-sec"><td colspan="${fixed + m.cols.length + P}">오늘 출고</td></tr>`;
     // 업체별
     m.blocks.forEach(b => {
       b.rows.forEach((r, k) => {
@@ -30277,24 +30396,36 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       html += `<tr class="pb-subtotal"><td colspan="${fixed}" class="pb-lbl">소계</td>${m.cols.map(c => `<td class="pb-n"${b.sub[c.L] > 0 ? ` style="background:${deepOf(baseOf(c))}"` : ''}>${fmtU(c.L, b.sub[c.L])}</td>`).join('')}${pBlank}</tr>`;
     });
     if(m.dispatch.length){
-      html += `<tr class="pb-sec"><td colspan="${fixed + m.cols.length + P}">출고일 지정 주문 (쿠팡 등)</td></tr>`;
+      html += `<tr class="pb-sec"><td colspan="${fixed + m.cols.length + P}">오늘 생산 · 내일 이후 출고</td></tr>`;
       m.dispatch.forEach(d => {
         const dp = d.p || {};
         const dCells = P ? `<td class="pb-p">${e(dp.driver || '')}</td><td class="pb-p">${e(dp.load || '')}</td><td class="pb-p pb-pstock">${pbStockHtml(dp.stock)}</td><td class="pb-p pb-pnote">${e(dp.note || '')}</td>` : '';
-        html += `<tr class="pb-row"><td class="pb-cat">${e(d.ship ? shortDate(d.ship) : '')}</td><td class="pb-reg">${e(d.warehouse)}</td><td class="pb-name">${e(d.name)}</td>${m.cols.map(c => cell(d.key, c.L, d.qty[c.L], '', d.qty[c.L] > 0 ? baseOf(c) : '')).join('')}${dCells}</tr>`;
+        html += `<tr class="pb-row"><td class="pb-cat" style="color:#b26a00;font-weight:700">${e(d.ship ? '→ ' + shortDate(d.ship) : '')}</td><td class="pb-reg">${e(d.warehouse)}</td><td class="pb-name">${e(d.name)}</td>${m.cols.map(c => cell(d.key, c.L, d.qty[c.L], '', d.qty[c.L] > 0 ? baseOf(c) : '')).join('')}${dCells}</tr>`;
       });
       html += `<tr class="pb-subtotal"><td colspan="${fixed}" class="pb-lbl">소계</td>${m.cols.map(c => `<td class="pb-n"${m.disp[c.L] > 0 ? ` style="background:${deepOf(baseOf(c))}"` : ''}>${fmtU(c.L, m.disp[c.L])}</td>`).join('')}${pBlank}</tr>`;
     }
-    html += `<tr class="pb-grand"><td colspan="${fixed}" class="pb-lbl">합계</td>${m.cols.map(c => `<td class="pb-n"${m.total[c.L] > 0 ? ` style="background:${deepOf(baseOf(c))}"` : ''}>${fmtU(c.L, m.total[c.L])}</td>`).join('')}${pBlank}</tr>`;
+    // 오늘 생산 합계: 작은 글씨 (크게 보는 숫자는 맨 위 '오늘 생산')
+    html += `<tr class="pb-grand"><td colspan="${fixed}" class="pb-lbl" style="font-size:15px">오늘 생산 합계 (위 + 아래)</td>${m.cols.map(c => `<td class="pb-n" style="font-size:18px;font-weight:600${m.total[c.L] > 0 ? `;background:${deepOf(baseOf(c))}` : ''}">${fmtU(c.L, m.total[c.L])}</td>`).join('')}${pBlank}</tr>`;
+    // 출고 대기: 미리 만들어 둔 것 (기사별 배차 현황 자리, 12/4) — 소계 = 위쪽 '출고 대기' 줄
+    const pend = m.pend || [], W = fixed + m.cols.length + P;
+    html += `<tr class="pb-gap"><td colspan="${W}" style="height:14px;border:0;background:transparent"></td></tr>`;
+    html += `<tr class="pb-sec pb-pendsec"><td colspan="${W}" style="background:#b26a00;color:#fff">📦 출고 대기 — 미리 생산해 둔 발주 (오늘 싣기만 · 위 생산 수량엔 안 들어감)</td></tr>`;
+    if(!pend.length) html += `<tr class="pb-row pb-pendnone"><td colspan="${W}" style="color:#999;text-align:center">출고 대기 없음</td></tr>`;
+    pend.forEach(d => {
+      const dp = d.p || {}, later = d.ship && m.dateKey && d.ship !== m.dateKey;
+      const pCells = P ? `<td class="pb-p">${e(dp.driver || '')}</td><td class="pb-p">${e(dp.load || '')}</td><td class="pb-p pb-pstock"></td><td class="pb-p pb-pnote">${e([later ? shortDate(d.ship) + ' 출고' : '', dp.note || ''].filter(Boolean).join(' / '))}</td>` : '';
+      html += `<tr class="pb-row pb-pendrow"><td class="pb-cat" style="color:#b26a00;font-weight:700;background:#fff4dc">${e(d.prod ? shortDate(d.prod) + ' 생산' : '')}</td><td class="pb-reg" style="background:#fff4dc">${e(d.warehouse || '')}</td><td class="pb-name" style="background:#fff4dc">${e(d.name)}</td>${m.cols.map(c => cell(d.key, c.L, d.qty[c.L], '', d.qty[c.L] > 0 ? baseOf(c) : '')).join('')}${pCells}</tr>`;
+    });
+    if(pend.length) html += `<tr class="pb-subtotal"><td colspan="${fixed}" class="pb-lbl">출고 대기 소계</td>${m.cols.map(c => `<td class="pb-n"${(m.pendSum || {})[c.L] > 0 ? ` style="background:${deepOf(baseOf(c))}"` : ''}>${fmtU(c.L, (m.pendSum || {})[c.L])}</td>`).join('')}${pBlank}</tr>`;
     html += '</tbody></table>';
-    // 기사별 배차 현황: 현황판 아래, 접고 펼 수 있음 (이 PC에 기억)
-    if(m.ship && m.ship.length){
-      let open = true; try{ open = localStorage.getItem('pb-ship-open') !== '0'; }catch(e){}
-      html += `<details class="pb-shipbox"${open ? ' open' : ''}><summary>🚚 기사별 배차 현황 <span class="pb-ship-sum">${m.ship.length}명 · ${pbFmt(m.ship.reduce((a, x) => a + (x.boxes || 0), 0))}박스</span></summary><table class="pb-ship"><thead><tr><th>납품담당</th><th>업체</th><th>총수량(박스)</th><th>파렛트</th><th>까대기(박스)</th><th>하차지</th></tr></thead><tbody>` +
-          m.ship.map(s => `<tr><td class="pb-sname">${e(s.name)}</td><td class="n">${s.rows}</td><td class="n">${pbFmt(s.boxes) || 0}</td><td class="n">${s.pallets || ''}</td><td class="n">${pbFmt(s.ggd)}</td><td>${e(Object.entries(s.drops).map(([k, v]) => k + (v > 1 ? '×' + v : '')).join(' · '))}</td></tr>`).join('') +
-        '</tbody></table></details>';
-    }
     return html;
+  }
+  // 현황판 위쪽 재고 세 줄 + 오늘 생산 (열별 박스): 가용 = 전일재고(이월), 출고 대기 = 맨 아래 표 합, 실재고 = 가용 + 출고 대기,
+  //  오늘 생산 = 위·아래 합계 + 전날 생산 샘플(오늘 출고) − 가용 (0 미만은 0)
+  function pbStockModel(cols, avail, pendRows, total, smpUse){
+    const R2 = v => Math.round((Number(v) || 0) * 100) / 100, o = { phys: {}, pendSum: {}, avail: {}, need: {} };
+    cols.forEach(c => { const L = c.L; o.avail[L] = R2((avail || {})[L]); o.pendSum[L] = R2((pendRows || []).reduce((a, x) => a + (Number((x.qty || {})[L]) || 0), 0)); o.phys[L] = R2(o.avail[L] + o.pendSum[L]); o.need[L] = Math.max(0, R2(((total || {})[L] || 0) + ((smpUse || {})[L] || 0) - o.avail[L])); });
+    return o;
   }
   // 재고사용 칸: 줄마다 따로 (현황판 화면에서는 한 줄에 이어 써서 줄 높이를 줄임 — CSS .pb-sl)
   const pbStockHtml = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => `<span class="pb-sl">${escapeHtml(x)}</span>`).join('');
@@ -31595,7 +31726,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     let samples = [];
     if(typeof window.getSampleRequestsForDate === 'function'){ try{ samples = (await window.getSampleRequestsForDate(dk, { productionMethod: '생산본부 생산' })) || []; }catch(e){ warns.push('샘플 신청을 불러오지 못해 샘플 출고가 빠졌습니다'); } }
     const colMap = {}; dict.forEach(d => { colMap[d.id] = d.id; });
-    const built = buildProductionOrderEntries({ dict, companies, orders: ordersPhys(dk), stockPacks: {}, colMap, dispatch: dispatchByDate[dk] || [], samples, splits: splitsPhys(dk), dateKey: dk });
+    const built = buildProductionOrderEntries({ dict, companies, orders: ordersProd(dk), stockPacks: {}, colMap, dispatch: dispatchProd(dk), samples, splits: splitsPhys(dk), dateKey: dk });   // 생산일 기준 (미리 생산 포함)
     const qc = addQcSampleEntry(built, colMap);
     const boxes = {};
     built.entries.forEach(e => Object.entries(e.colQty).forEach(([c, q]) => { boxes[c] = (boxes[c] || 0) + q; }));
