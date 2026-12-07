@@ -4464,7 +4464,7 @@ async function kvFetchRead(url) {
   for (let i = 0; i < 3; i++) {
     if (i) await new Promise(r => setTimeout(r, i === 1 ? 400 : 1200));
     try {
-      const res = await fetch(url, { headers: sbHeaders });
+      const res = await fetch(url, { headers: sbHeaders, cache: 'no-store' });   // 휴대폰 브라우저 등이 예전 응답을 다시 쓰지 않게
       if (res.ok) return res;
       lastErr = new Error(`storage read failed: ${res.status}`);
       if (res.status < 500 && res.status !== 408 && res.status !== 429) break;   // 권한·요청 오류는 다시 시도해도 같음
@@ -4552,7 +4552,9 @@ window.storage = {
       });
     } catch (e) { kvSaveFailNotice(); throw e; }
     if (!res.ok) {
-      if (!res.headers.get('X-Readonly-Guard')) kvSaveFailNotice(`⚠ 저장 실패 (${res.status}) — 잠시 후 다시 시도해 주세요`);   // 읽기 전용 차단은 자체 안내가 따로 뜸
+      let body = ''; try { body = await res.clone().text(); } catch (e) {}
+      if (/kv shrink guard/.test(body)) kvSaveFailNotice('⚠ 저장하지 않았습니다 — 이 화면의 자료가 오래돼 최근 날짜가 지워질 뻔했습니다. 새로고침(F5) 후 다시 해 주세요');
+      else if (!res.headers.get('X-Readonly-Guard')) kvSaveFailNotice(`⚠ 저장 실패 (${res.status}) — 잠시 후 다시 시도해 주세요`);   // 읽기 전용 차단은 자체 안내가 따로 뜸
       throw new Error(`storage.set failed: ${res.status}`);
     }
     return { key, value };
@@ -4570,7 +4572,7 @@ window.storage = {
       return { keys };
     }
     const filter = prefix ? `?key=like.${encodeURIComponent(prefix + '%')}&select=key` : '?select=key';
-    const res = await fetch(`${SB_URL}/rest/v1/kv_store${filter}`, { headers: sbHeaders });
+    const res = await fetch(`${SB_URL}/rest/v1/kv_store${filter}`, { headers: sbHeaders, cache: 'no-store' });
     const rows = await res.json();
     return { keys: rows.map(r => r.key).filter(k => !k.startsWith('test:')) };
   }
@@ -7943,7 +7945,7 @@ function mnShow(id, keepScroll) {
             if(o.fix) try{ o.fix(L, B, S, JSON.parse(before)); }catch(e){ /* 보정은 부가 */ }
             got = JSON.stringify(L) !== before;
           }
-        }catch(e){ /* 최신본 확인 실패 → 내 화면 그대로 저장 */ }
+        }catch(e){ kvSaveFailNotice('⚠ 저장하지 않았습니다 — 서버 최신 자료를 확인하지 못했습니다. 인터넷 연결 후 새로고침(F5)해 주세요'); throw e; }   // 최신본 확인 실패 → 저장 안 함
       }
       await window.storage.set(key, JSON.stringify(L), true);
       kvDeepSnap(key, L);
@@ -8038,7 +8040,7 @@ function mnShow(id, keepScroll) {
     const allow = !!(opt && opt.allowClosed);
     const run = async () => {
       let got = false, srv = null;
-      try{ srv = await kvReadJson('orders-by-date'); if(srv && typeof srv === 'object') got = kvMergeOrders(srv); else srv = null; }catch(e){ srv = null; /* 최신본 확인 실패 → 내 화면 그대로 저장 */ }
+      try{ srv = await kvReadJson('orders-by-date'); if(srv && typeof srv === 'object') got = kvMergeOrders(srv); else srv = null; }catch(e){ kvSaveFailNotice('⚠ 저장하지 않았습니다 — 서버 최신 자료를 확인하지 못했습니다. 인터넷 연결 후 새로고침(F5)해 주세요'); return; }   // 최신본 확인 실패 → 저장 안 함 (예전 화면 자료로 덮어쓰기 방지, 12/7 사고)
       let blocked = [];
       if(!allow){ await prodCloseRefresh(); blocked = kvCloseOrders(srv); if(blocked.length) got = true; }
       try{ await window.storage.set('orders-by-date', JSON.stringify(ordersByDate), true); kvMergeBase.orders = kvSnapMap(ordersByDate); }catch(e){ console.error(e); }
@@ -8054,7 +8056,7 @@ function mnShow(id, keepScroll) {
     const allow = !!(opt && opt.allowClosed);
     const run = async () => {
       let got = false, srv = null;
-      try{ srv = await kvReadJson('thirdparty-lineitems'); if(srv && typeof srv === 'object') got = kvMergeLines(srv); else srv = null; }catch(e){ srv = null; /* 최신본 확인 실패 → 내 화면 그대로 저장 */ }
+      try{ srv = await kvReadJson('thirdparty-lineitems'); if(srv && typeof srv === 'object') got = kvMergeLines(srv); else srv = null; }catch(e){ kvSaveFailNotice('⚠ 저장하지 않았습니다 — 서버 최신 자료를 확인하지 못했습니다. 인터넷 연결 후 새로고침(F5)해 주세요'); return; }
       let blocked = [];
       if(!allow){ await prodCloseRefresh(); blocked = kvCloseLines(srv); if(blocked.length) got = true; }
       piiApplyAll();
@@ -8104,7 +8106,14 @@ function mnShow(id, keepScroll) {
     try{ await window.storage.set('retention-months', JSON.stringify(months), true); }catch(e){ console.error(e); }
   }
   async function saveInternalOrderCounters(){
-    try{ await window.storage.set('internal-order-counters', JSON.stringify(internalOrderCounters), true); }catch(e){ console.error(e); }
+    try{
+      // 서버 값과 날짜별로 큰 번호를 씀 (예전 화면이 번호를 되돌려 주문번호가 겹치지 않게). 보관 기간이 지난 날짜는 다시 들이지 않음
+      const S = await kvReadJson('internal-order-counters'), cut = getRetentionCutoffKey(true);
+      if(S && typeof S === 'object' && !Array.isArray(S)) Object.keys(S).forEach(d => { const v = Number(S[d]) || 0;
+        if(d in internalOrderCounters){ if(v > (Number(internalOrderCounters[d]) || 0)) internalOrderCounters[d] = v; }
+        else if(d >= cut) internalOrderCounters[d] = v; });
+      await window.storage.set('internal-order-counters', JSON.stringify(internalOrderCounters), true);
+    }catch(e){ console.error(e); }
   }
   let kvOrigChain = Promise.resolve();
   const ofArr = e => Array.isArray(e) ? e : (e && typeof e === 'object' ? [e] : []);
