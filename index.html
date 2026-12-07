@@ -3937,7 +3937,7 @@
 <div class="mn-tw"><table>
 <tr><th>생산 방식</th><th>어디에 반영되나</th></tr>
 <tr><td>생산본부 생산 (출고일 당일 생산)</td><td>그날 발주취합 샘플 행·생산 필요수량에 들어가 생산본부가 함께 만듭니다.</td></tr>
-<tr><td>생산본부 생산 + <b>재고 출고</b> (주문 취합 담당자가 체크)</td><td>출고 <b>전날</b>(생산일) 발주서에 생산 지시로 들어가 그날 만들어 두고, <b>출고일</b> 발주서에 <b>"(재고 사용)"</b> 줄로 들어가 재고사용 칸에 품목·수량이 적힙니다. 출고 시각이 지나면 줄 이름이 <b>"(재고 사용 · 출고 완료)"</b>로 바뀝니다. 생산일은 신청 내역의 날짜 칸에서 바꿀 수 있고, 출고일과 같게 두면 생산 없이 있는 재고로 출고합니다. 택배 샘플은 생산일에 3PL 줄로 들어가고 출고일에는 재고만 뺍니다.</td></tr>
+<tr><td>생산본부 생산 + <b>재고 출고</b> (주문 취합 담당자가 체크)</td><td>출고 <b>전날</b>(생산일) 발주서에 생산 지시로 들어가 그날 만들어 두고, <b>출고일</b> 발주서에서는 생산·합계에서 빠지고 맨 아래 <b>📦 출고 대기</b>에 나옵니다(생산일에 가용 재고에서 빠지므로 출고일 아침 재고 = 가용 + 출고 대기). 생산일은 신청 내역의 날짜 칸에서 바꿀 수 있고, 출고일과 같게 두면 생산 없이 있는 재고로 출고합니다. 택배 샘플은 생산일에 3PL 줄로 들어가고 출고일에는 출고 대기에 나옵니다.</td></tr>
 <tr><td>연구실 생산 · 기타</td><td>생산본부 생산·재고 계산에는 들어가지 않고, 신청 내역·샘플 취합에만 나옵니다. <b>연구실 생산</b>은 <b>🔬 연구소</b> 탭에 자동으로 모이고, 연구소 직원 홈 화면에 접수 안 한 건수가 뜹니다(따로 연락할 필요 없음).</td></tr>
 </table></div>
 
@@ -7397,13 +7397,13 @@ function mnShow(id, keepScroll) {
     });
     // 미리 생산(생산일 < 납품일): 생산일에 가용 재고에서 빠지고 납품일까지 출고 대기
     for(let i = 0; i <= PRE_DAYS; i++){ const d = sampleAddDays(T, i); preProdOwn(d).forEach(x => { if(!inWin(x.prodDate, d)) return; Object.entries((ordersPhys(d) || {})[x.company] || {}).forEach(([id, q]) => add(id, q, x.company, x.prodDate, d, 'pre')); }); }
-    // 샘플 신청은 출고 대기에 넣지 않음: 재고 이월(전일재고·재고 현황)은 샘플을 출고일에 빼므로,
-    //  어제 생산해 오늘 나가는 샘플은 이미 오늘 가용 재고(전일재고)에 들어 있음 — 출고 대기에 또 넣으면 실물이 두 번 잡힘
+    // 미리 생산한 샘플(생산일 < 출고일): 재고 이월이 생산일에 빼므로 가용 재고에는 없고, 출고일까지 출고 대기
+    (carrySmp.pairs || []).forEach(x => { if(inWin(x.pd, x.sd)) add(x.id, x.p, x.name || ((x.who || '') + ' 샘플'), x.pd, x.sd, 'smp', { smp: { driver: x.driver || '', note: x.note || '' } }); });
     return { map, det };
   }
   window.__phys = { stockPendingAt };   // (점검용)
   // 샘플 신청(생산본부 생산 품목)을 날짜별로 모아 둠 — 자동 이월 계산용 (서버에서 읽어 둔 값, 없으면 샘플 없이 계산)
-  //  byDay[날짜] = { prod: 그날 생산하는 샘플, ship: 그날 출고하는 샘플, use: 그날 출고하는데 앞서 생산해 둔(재고 사용) 샘플 } — 모두 { 품목id: 팩 }
+  //  byDay[날짜] = { prod: 그날 생산하는 샘플, ship: 그날 출고하는 샘플, use: 그날 출고하는데 앞서 생산해 둔(재고 사용) 샘플, early: 그날 생산해 두고 다음 날 이후 출고하는 샘플 } — 모두 { 품목id: 팩 }
   let carrySmp = { at: 0, center: '', byDay: {}, pairs: [], loading: false };
   const carrySmpOf = (day, kind) => ((carrySmp.byDay[day] || {})[kind]) || {};
   async function carrySmpLoad(){
@@ -7412,9 +7412,9 @@ function mnShow(id, keepScroll) {
     carrySmp.loading = true;
     try{
       const from = new Date(sampleAddDays(center, -45) + 'T00:00:00'), to = new Date(sampleAddDays(center, 9) + 'T00:00:00');
-      const rows = await sbQuery('sample_requests', `?ship_at=gte.${encodeURIComponent(from.toISOString())}&ship_at=lt.${encodeURIComponent(to.toISOString())}&status=neq.${encodeURIComponent('취소')}&select=ship_at,status,production_method,items,requester_name&limit=2000`);
+      const rows = await sbQuery('sample_requests', `?ship_at=gte.${encodeURIComponent(from.toISOString())}&ship_at=lt.${encodeURIComponent(to.toISOString())}&status=neq.${encodeURIComponent('취소')}&select=ship_at,status,production_method,items,requester_name,requester_dept,ship_method,note&limit=2000`);
       const byDay = {}, pairs = [];   // pairs: 앞서 생산해 두고 나중에 출고하는 샘플 (생산일 < 출고일) — 실물/가용 재고의 '출고 대기'용
-      const add = (day, kind, id, p) => { const d = byDay[day] = byDay[day] || { prod: {}, ship: {}, use: {} }; d[kind][id] = carryRound((d[kind][id] || 0) + p); };
+      const add = (day, kind, id, p) => { const d = byDay[day] = byDay[day] || { prod: {}, ship: {}, use: {}, early: {} }; d[kind][id] = carryRound((d[kind][id] || 0) + p); };
       (rows || []).forEach(r => {
         if(r.status === '취소') return;
         const sd = sampleDayKey(r.ship_at);
@@ -7423,7 +7423,13 @@ function mnShow(id, keepScroll) {
           const p = Number(i.packs) || 0; if(!p || !i.skuId) return;
           const pd = sampleItemProdDay(r, i);
           add(pd, 'prod', i.skuId, p); add(sd, 'ship', i.skuId, p);
-          if(pd < sd){ add(sd, 'use', i.skuId, p); pairs.push({ pd, sd, id: i.skuId, p, who: String(r.requester_name || '').trim() }); }
+          if(pd < sd){   // 미리 생산한 샘플: 재고 이월에서는 생산일에 빠지고(가용 재고에서 제외), 출고일까지 출고 대기
+            add(sd, 'use', i.skuId, p); add(pd, 'early', i.skuId, p);
+            const t = r.ship_at ? new Date(r.ship_at) : null, hm = t && !isNaN(t) ? pad2(t.getHours()) + ':' + pad2(t.getMinutes()) : '';
+            const m = String(r.ship_method || '').trim();
+            pairs.push({ pd, sd, id: i.skuId, p, who: String(r.requester_name || '').trim(), name: sampleGroupOf(Object.assign({}, r, { purpose: samplePurposeOf(r) }), false).base,
+              driver: SP_SMP_DRIVER[m] || m, note: hm && hm !== '00:00' ? hm + ' 출고' : '' });
+          }
         });
       });
       const changed = JSON.stringify(byDay) !== JSON.stringify(carrySmp.byDay);
@@ -7445,17 +7451,19 @@ function mnShow(id, keepScroll) {
       if(c === '_meta') return;
       Object.entries(items || {}).forEach(([id, q]) => { if(id !== '_meta') out[id] = (out[id] || 0) + (Number(q) || 0); });
     });
-    Object.entries(carrySmpOf(dateKey, 'ship')).forEach(([id, q]) => { out[id] = (out[id] || 0) + q; });
+    // 샘플: 그날 출고분 − 앞서 생산해 둔 것(생산일에 이미 뺌) + 그날 생산해 두고 나중에 출고할 것 (미리 생산 발주처럼 생산일에 빼서 다음 날 가용 재고에서 제외 → 출고 대기)
+    const sh = carrySmpOf(dateKey, 'ship'), use = carrySmpOf(dateKey, 'use'), early = carrySmpOf(dateKey, 'early');
+    new Set([...Object.keys(sh), ...Object.keys(early)]).forEach(id => { const q = carryRound((sh[id] || 0) - (use[id] || 0) + (early[id] || 0)); if(q > 0) out[id] = carryRound((out[id] || 0) + q); });
     return out;
   }
-  // 그날 필요한 수량(집계표 합계와 같은 기준): 발주(샘플 동봉 포함) + 그날 생산하는 샘플 + 그날 나가는 재고 사용 샘플
+  // 그날 필요한 수량(집계표 합계와 같은 기준): 발주(샘플 동봉 포함) + 그날 생산하는 샘플 (앞서 생산해 둔 샘플은 출고 대기라 빠짐)
   function carryNeed(dateKey){
     const out = {};
     Object.entries(ordersProdMerged(dateKey) || {}).forEach(([c, items]) => {
       if(c === '_meta') return;
       Object.entries(items || {}).forEach(([id, q]) => { if(id !== '_meta') out[id] = (out[id] || 0) + (Number(q) || 0); });
     });
-    ['prod', 'use'].forEach(k => Object.entries(carrySmpOf(dateKey, k)).forEach(([id, q]) => { out[id] = (out[id] || 0) + q; }));
+    Object.entries(carrySmpOf(dateKey, 'prod')).forEach(([id, q]) => { out[id] = (out[id] || 0) + q; });
     return out;
   }
   function carryHasData(k){
@@ -9705,7 +9713,7 @@ function mnShow(id, keepScroll) {
     pre.forEach(x => { const co = Object.assign({}, out[x.company] || {}); Object.entries(x.items || {}).forEach(([id, q]) => { if(id === '_meta') return; co[id] = Math.round(((Number(co[id]) || 0) + (Number(q) || 0)) * 100) / 100; }); out[x.company] = co; });
     return out;
   }
-  // 출고 대기 표: T 아침 기준 창고에 있는데 아직 안 나간 것 — 줄마다 { company, warehouse, seq, prodDate, shipDate, kind(pre|disp|order), colQty(열별 박스), packs }
+  // 출고 대기 표: T 아침 기준 창고에 있는데 아직 안 나간 것 — 줄마다 { company, warehouse, seq, prodDate, shipDate, kind(pre|disp|order|smp), smp(샘플: 납품담당·비고 기본값), colQty(열별 박스), packs }
   //  colMap 이 없으면 품목 id 별
   function pendGroups(T, colMap){
     const g = new Map(); let det = [];
@@ -9713,7 +9721,7 @@ function mnShow(id, keepScroll) {
     det.forEach(x => {
       const key = [x.company, x.warehouse || '', x.seq || 1, x.orderDate, x.shipDate, x.kind].join('|');
       let r = g.get(key);
-      if(!r){ r = { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.orderDate, shipDate: x.shipDate, kind: x.kind, colQty: {}, packs: {} }; g.set(key, r); }
+      if(!r){ r = { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.orderDate, shipDate: x.shipDate, kind: x.kind, smp: x.smp || null, colQty: {}, packs: {} }; g.set(key, r); }
       r.packs[x.id] = Math.round(((r.packs[x.id] || 0) + x.q) * 100) / 100;
       const d = dict.find(y => y.id === x.id), L = colMap ? colMap[x.id] : x.id; if(!d || !L) return;
       const u = Number(d.boxUnitCount) || 0;
@@ -13049,7 +13057,7 @@ function mnShow(id, keepScroll) {
       const stockN = sampleRows.filter(r => (r.items || []).some(i => i.fromStock)).length;
       const smNoteN = sampleRows.flatMap(r => [false, true].filter(fs => (r.items || []).some(i => !!i.fromStock === fs) && sampleAggNote(currentDateKey, r.id, fs))).length;
       smName.textContent = `${aggSample.open ? '▾' : '▸'} 샘플 (${sampleRows.length}건${stockN ? `, 재고 사용 ${stockN}건 포함` : ''}${smNoteN ? ` · 비고 ${smNoteN}건` : ''})`;
-      smName.title = '샘플 신청 중 생산본부 생산으로 지정된 품목 (발주취합 파일의 샘플 행과 같은 기준). 오늘 생산분과, 오늘 출고하면서 전일 생산분(재고)을 쓰는 샘플이 모두 포함되어 아래 합계·생산 필요수량에 들어갑니다. 눌러서 신청자별로 펼치기/접기';
+      smName.title = '샘플 신청 중 생산본부 생산으로 지정된 품목 (발주취합 파일의 샘플 행과 같은 기준). 오늘 생산분(오늘 출고 · 다음 날 이후 출고)과 생산 없이 재고로 나가는 샘플이 포함되어 아래 합계·생산 필요수량에 들어갑니다. 전날 이전에 생산해 둔 샘플은 출고일에 맨 아래 출고 대기에만 나옵니다. 눌러서 신청자별로 펼치기/접기';
       smName.addEventListener('click', ()=>{ aggSample.open = !aggSample.open; renderAggTable(); });
       smTr.appendChild(smName);
       smTr.appendChild(document.createElement('td'));
@@ -20494,7 +20502,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
           return i;   // 생산일: 생산 지시 (출고 전날 생산 = 재고 출고도 여기서 생산)
         }
         // 출고일: 앞서 생산해 둔 샘플 → 발주서에 '(재고 사용)' 줄 + 재고사용 칸 (택배 샘플은 3PL 줄이 생산일에 있으므로 재고 차감만)
-        if(withStockUse && sd === dateKey) return Object.assign({}, i, { _fromStock: true, _shown: !parcel });
+        if(withStockUse && sd === dateKey) return Object.assign({}, i, { _fromStock: true, _shown: !parcel, _pre: true });
         return null;
       }).filter(Boolean) });
     }).filter(r => r.items.length);
@@ -20519,7 +20527,9 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   //  opts.productionMethod='생산본부 생산' 처럼 지정하면 그 생산 방식으로 지정된 품목만 남기고, 남는 품목이 없는 신청은 뺀다.
   window.getSampleRequestsForDate = async function(dateKey, opts){
     const rows = await sampleRowsForProdDay(dateKey, false, true);
-    return rows.map(r => ({
+    // 앞서 생산해 두고 이 날 출고하는 샘플(전일 생산)은 생산·집계·자재 차감에서 빼고 출고 대기(stockPendingAt)에만 — opts.withPre 면 포함
+    if(!(opts && opts.withPre)) rows.forEach(r => { r.items = (r.items || []).filter(i => !i._pre); });
+    return rows.filter(r => r.items.length).map(r => ({
       id: r.id, requester_name: r.requester_name || '', requester_dept: r.requester_dept || '', ship_method: r.ship_method || '', ship_at: r.ship_at || '', status: r.status || '', purpose: samplePurposeOf(r),
       aggNote: { 0: sampleAggNote(dateKey, r.id, false), 1: sampleAggNote(dateKey, r.id, true) },   // 집계표에서 적은 샘플 비고 (오늘 생산분 / 재고 사용분)
       items: (r.items || []).filter(i => !(opts && opts.productionMethod) || sampleItemPm(r, i) === opts.productionMethod).map(i => ({ skuId: i.skuId, packs: Number(i.packs) || 0, fromStock: !!i._fromStock, shown: !!i._shown })).filter(i => i.skuId && i.packs > 0)
@@ -25602,7 +25612,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     sections.push({ subs: [{ kind: 'smp', label: '샘플', rows: subs.smp }] });
     // 미리 생산 · 출고 대기 줄의 납품담당·적재방식·비고는 그 납품일(명일 출고는 발주일)의 배차·적재에서
     const pendG = pendGroups(dateKey, pgColMap);
-    const planDays = [...new Set([...(built.dispatchRows || []).filter(g => g.pre).map(g => g.shipDate), ...pendG.filter(x => x.kind !== 'disp').map(x => x.kind === 'pre' ? x.shipDate : x.prodDate)])].filter(d => d && d !== dateKey);
+    const planDays = [...new Set([...(built.dispatchRows || []).filter(g => g.pre).map(g => g.shipDate), ...pendG.filter(x => x.kind !== 'disp' && x.kind !== 'smp').map(x => x.kind === 'pre' ? x.shipDate : x.prodDate)])].filter(d => d && d !== dateKey);
     for(const d of planDays){ try{ await spLoad(d); }catch(e){ /* 배차 정보 없이 */ } }
     const planOn = {}, planOf = (d, co) => ((d === dateKey ? plan : (planOn[d] = planOn[d] || spPlanForFill(d, [])))[co]) || {};
     // 출고일 지정 업체 (쿠팡 등): 소비기한 = 출고일 + 4일 + (차수 − 1)일 · 미리 생산(pre)은 쿠팡 아래에 납품일 표시
@@ -25615,7 +25625,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     // 출고 대기 (오늘 아침 창고에 있는데 아직 안 나간 것: 미리 생산 발주 · 쿠팡 등 · 명일 출고) — 합계·생산 수량에는 안 들어감
     const pend = pendG.filter(x => Object.keys(x.colQty).length).map(x => {
       const r = toRow({ name: x.company, colQty: x.colQty, planKey: '#none' });
-      const p = x.kind === 'disp' ? {} : planOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company);
+      const p = x.kind === 'disp' ? {} : x.kind === 'smp' ? (x.smp || {}) : planOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company);
       return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', p.note || ''].filter(Boolean).join(' / ') } });
     });
     // 품목 열별 합계(발주 + 출고일 지정) · 전일 재고
@@ -25825,7 +25835,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   function rsBuild(m, drv){
     const rows = [];
     m.blocks.forEach(b => b.rows.forEach(x => { if(String(x.raw.driver || '').trim() === drv) rows.push({ market: x.market || '', region: x.region || '', corp: x.corp || '', name: x.name || '', qty: x.qty || {}, boxes: x.boxes, load: x.raw.load || '', note: x.note || '' }); }));
-    (m.pend || []).forEach(x => { if(x.kind === 'pre' && x.ship === m.dateKey && String((x.p && x.p.driver) || '').trim() === drv) rows.push({ market: '', region: x.warehouse || '', corp: '', name: x.name || '', qty: x.qty || {}, boxes: null, load: (x.p && x.p.load) || '', note: (x.p && x.p.note) || '' }); });   // 미리 만든 오늘 납품 발주
+    (m.pend || []).forEach(x => { if((x.kind === 'pre' || x.kind === 'smp') && x.ship === m.dateKey && String((x.p && x.p.driver) || '').trim() === drv) rows.push({ market: '', region: x.warehouse || '', corp: '', name: x.name || '', qty: x.qty || {}, boxes: null, load: (x.p && x.p.load) || '', note: (x.p && x.p.note) || '' }); });   // 미리 만든 오늘 납품 발주
     (m.dispatch || []).forEach(x => { if(!x.pre && String((x.p && x.p.driver) || '').trim() === drv) rows.push({ market: '', region: x.warehouse || '', corp: '', name: x.name || '', qty: x.qty || {}, boxes: null, load: (x.p && x.p.load) || '', note: [x.ship ? x.ship + ' 출고' : '', (x.p && x.p.note) || ''].filter(Boolean).join(' / ') }); });
     const order = (rsRoutes && rsRoutes[drv]) || [];
     const rank = s => { const i = order.indexOf(s); return i < 0 ? 1e6 : i; };
@@ -28648,10 +28658,10 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     // 오늘 미리 만드는 다른 날 납품 발주: 출고일 지정 칸 아래에 (서식 파일에는 자리가 없어 현황판에만)
     const pbBx = (items, L) => Math.round(dict.reduce((a, d) => { if(cm[d.id] !== L) return a; const q = Number((items || {})[d.id]) || 0, u = Number(d.boxUnitCount) || 0; return a + (u > 0 ? q / u : q); }, 0) * 100) / 100;
     const pbPlanOn = {}, pbPlanOf = (d, co) => ((pbPlanOn[d] = pbPlanOn[d] || spPlanForFill(d, []))[co]) || {};
-    for(const d of [...new Set([...preList.map(x => x.deliverDate), ...pendRaw.filter(x => x.kind !== 'disp').map(x => x.kind === 'pre' ? x.shipDate : x.prodDate)])]){ try{ await spLoad(d); }catch(e){ /* 배차 정보 없이 */ } }
+    for(const d of [...new Set([...preList.map(x => x.deliverDate), ...pendRaw.filter(x => x.kind !== 'disp' && x.kind !== 'smp').map(x => x.kind === 'pre' ? x.shipDate : x.prodDate)])]){ try{ await spLoad(d); }catch(e){ /* 배차 정보 없이 */ } }
     preList.forEach((x, i) => { const p = pbPlanOf(x.deliverDate, x.company); dispatch.push({ key: 'pre' + i, pre: true, name: x.company, warehouse: '', ship: x.deliverDate, qty: Object.fromEntries(cols.map(c => [c.L, pbBx(x.items, c.L)])), p: { driver: p.driver || '', load: p.load || '', stock: '', note: p.note || '' } }); });
     // 출고 대기 (맨 아래 표 · 위쪽 '출고 대기' 줄)
-    const pbPend = pendRaw.map((x, i) => { const p = x.kind === 'disp' ? {} : pbPlanOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse || '', prod: x.prodDate, ship: x.shipDate, qty: Object.fromEntries(cols.map(c => [c.L, pbBx(x.packs, c.L)])), p: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'KPP' : ''), stock: '', note: p.note || '' } }; }).filter(x => Object.values(x.qty).some(v => v > 0));
+    const pbPend = pendRaw.map((x, i) => { const p = x.kind === 'disp' ? {} : x.kind === 'smp' ? (x.smp || {}) : pbPlanOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse || '', prod: x.prodDate, ship: x.shipDate, qty: Object.fromEntries(cols.map(c => [c.L, pbBx(x.packs, c.L)])), p: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'KPP' : ''), stock: '', note: p.note || '' } }; }).filter(x => Object.values(x.qty).some(v => v > 0));
     const main = sum([].concat(...blocks.map(b => b.rows)));
     const disp = sum(dispatch);
     const total = Object.fromEntries(cols.map(c => [c.L, Math.round((main[c.L] + disp[c.L]) * 100) / 100]));
