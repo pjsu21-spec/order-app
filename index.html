@@ -6686,6 +6686,7 @@ window.erpCodesLoad = (() => { let p = null; return force => {
         if(rows.length) break;
       }
       if(!rows.length){ toastE('코드 리스트를 찾지 못했습니다 — ERP CODE(또는 변경 코드) 열이 있는 시트가 필요합니다'); return; }
+      rows.forEach(r => { r.name = r.name.trim(); r.old = r.old.replace(/\s+/g, ''); if(/^(없음|신규|미정|-|N\/?A)$/i.test(r.old)) r.old = ''; });   // '기존 코드'가 없음·신규인 줄은 예전 코드 없이
       // 변경 전 코드가 빈 줄은 같은 파일의 '품목코드 … 변경 코드' 시트(재고현황 등)에서 채움 → 지금 코드로 품목을 더 많이 자동으로 맞춤
       const n2o = {};
       wb.SheetNames.forEach(n => {
