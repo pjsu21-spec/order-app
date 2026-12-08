@@ -7458,7 +7458,7 @@ function mnShow(id, keepScroll) {
       Object.keys(orders).forEach(c => {
         if(c === '_meta') return;
         if(isDispatchCompany(c)){
-          (dispatchByDate[k] || []).forEach(e => { if(e.company !== c || e.pending || !parseDateKey(e.shipDate) || !inWin(k, e.shipDate)) return; Object.entries(e.items || {}).forEach(([id, q]) => add(id, q, c, k, e.shipDate, 'disp', { warehouse: e.warehouse || '', seq: Math.max(1, Number(e.seq) || 1) })); });
+          (dispatchByDate[k] || []).forEach(e => { if(e.company !== c || e.pending || !parseDateKey(e.shipDate) || !inWin(k, e.shipDate)) return; Object.entries(e.items || {}).forEach(([id, q]) => add(id, q, c, k, e.shipDate, 'disp', { warehouse: e.warehouse || '', seq: Math.max(1, Number(e.seq) || 1), eid: e.id || '' })); });
         } else if(preProdOf(k, c)){   // 미리 생산한 발주는 아래에서 (생산일 → 납품일)
         } else {
           const sd = shipDayOf(k, c);
@@ -9802,7 +9802,8 @@ function mnShow(id, keepScroll) {
     det.forEach(x => {
       const key = [x.company, x.warehouse || '', x.seq || 1, x.orderDate, x.shipDate, x.kind].join('|');
       let r = g.get(key);
-      if(!r){ r = { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.orderDate, shipDate: x.shipDate, kind: x.kind, smp: x.smp || null, colQty: {}, packs: {} }; g.set(key, r); }
+      if(!r){ r = { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.orderDate, shipDate: x.shipDate, kind: x.kind, smp: x.smp || null, colQty: {}, packs: {}, ids: [] }; g.set(key, r); }
+      if(x.eid && !r.ids.includes(x.eid)) r.ids.push(x.eid);
       r.packs[x.id] = Math.round(((r.packs[x.id] || 0) + x.q) * 100) / 100;
       const d = dict.find(y => y.id === x.id), L = colMap ? colMap[x.id] : x.id; if(!d || !L) return;
       const u = Number(d.boxUnitCount) || 0;
@@ -12357,7 +12358,7 @@ function mnShow(id, keepScroll) {
       if(rows.length) blocks.push({ rows, sub: sum(rows) });
     });
     const dispatch = r.model.disp.map((x, i) => { metas.push({ type: x.pre ? 'pre' : 'disp', company: x.company, ship: x.shipDate, dkey: x.dispKey || '', ids: x.dispIds || [] }); return { key: 'd' + i, pre: !!x.pre, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.shelf } }; });
-    const pend = (r.model.pend || []).map((x, i) => { metas.push({ type: 'pend', kind: x.kind, company: x.company, ship: x.shipDate }); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, prod: x.prodDate, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.plan.note } }; });
+    const pend = (r.model.pend || []).map((x, i) => { metas.push({ type: 'pend', kind: x.kind, company: x.company, ship: x.shipDate, prod: x.prodDate, ids: x.ids || [], packs: x.packs || {} }); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, prod: x.prodDate, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.plan.note } }; });
     const total = Object.fromEntries(cols.map(c => [c.L, R2(col15[c.L])]));
     const stock = Object.fromEntries(cols.map(c => [c.L, R2(r.model.stockByCol[c.L])]));
     // 재고사용 합계(박스): 배차·적재의 업체별 재고사용 + 재고 사용 샘플 (현황판과 같은 기준)
@@ -12403,6 +12404,72 @@ function mnShow(id, keepScroll) {
     inp.addEventListener('blur', () => finish(true));
   }
   function aggBoardResume(force){ setTimeout(() => aggBoardRender(!!force), 50); }
+  // ── 출고 대기 줄 수정·삭제 (생산은 이미 끝남 → 나가는 수량만 바뀌고, 차이는 가용 재고로) ──
+  //  1) 생산일 생산량(전일재고 'D 생산량', previousStock[생산일].made)이 비어 있으면 지금 계산값으로 고정 — 발주를 바꿔도 생산량은 그대로
+  //  2) 발주(미리 생산 = 납품일 발주 / 명일 출고 = 생산일 발주 / 출고일 지정 = 생산일 출고 건) 수정
+  //  3) 생산일 다음 날부터 전일 재고 자동 이월을 다시 계산 → 줄인 만큼 가용 재고 증가, 늘린 만큼 감소
+  function pendTarget(mt){
+    if(mt.kind === 'disp'){
+      const ents = (mt.ids || []).map(id => (dispatchByDate[mt.prod] || []).find(x => x.id === id)).filter(Boolean);
+      return ents.length === 1 ? { kind: 'disp', e: ents[0], get: id => Number((ents[0].items || {})[id]) || 0 } : null;
+    }
+    const odk = mt.kind === 'pre' ? mt.ship : mt.kind === 'order' ? mt.prod : '';
+    if(!odk || ((splitByDate[odk] || {})[mt.company] || []).length) return null;   // 추가 발주가 있는 업체는 예전 표에서
+    const o = (ordersByDate[odk] || {})[mt.company];
+    return o ? { kind: 'ord', odk, get: id => Number(o[id]) || 0 } : null;
+  }
+  function pendFreezeMade(pd, ids){
+    const st = carryEffective(pd, 1), need = carryNeed(pd);
+    const cur = previousStock[pd] || (previousStock[pd] = { raw: {}, product: {} });
+    if(!cur.made) cur.made = {};
+    ids.forEach(id => { if(cur.made[id] != null && cur.made[id] !== '') return; cur.made[id] = carryRound(Math.max(0, (Number(need[id]) || 0) - (Number(st[id]) || 0))); });
+  }
+  function pendRecarry(pd){
+    const days = new Set(Object.keys(previousStock).filter(k => carryIsKey(k) && k > pd));
+    if(currentDateKey > pd) days.add(currentDateKey);
+    [...days].sort().forEach(k => ensureCarryOver(k));
+    if(window.canSaveStock()) savePreviousStock();
+  }
+  // next = { 품목id: 팩 } (바꿀 품목만, 0이면 뺌) · all = 그 줄 전체 삭제
+  function pendApply(mt, next, all){
+    const t = pendTarget(mt); if(!t || !mt.prod){ toast('이 출고 대기 줄은 예전 표·출고일 지정 주문 목록에서 수정해 주세요'); return false; }
+    if(!window.canSaveStock()){ toast('재고까지 바꿔야 해서 생산 / 물류 권한이 필요합니다'); return false; }
+    const ids = all ? Object.keys(mt.packs || {}) : Object.keys(next);
+    // 늘리는 수량은 이미 만든 것(오늘 가용 재고)에서만 — 모자라면 오늘 발주로 넣어야 생산에 잡힘
+    if(!all){
+      const av = carryEffective(currentDateKey, 0);
+      const short = Object.entries(next).map(([id, q]) => ({ id, add: Math.round(((Number(q) || 0) - t.get(id)) * 100) / 100, av: Math.max(0, Number(av[id]) || 0) })).find(x => x.add > x.av + 1e-9);
+      if(short){ const d = dict.find(x => x.id === short.id); const u = d ? Number(d.boxUnitCount) || 0 : 0, f = q => u > 0 ? Math.round(q / u * 100) / 100 + '박스' : q + '팩';
+        toast(`${d ? d.shortName || d.name : ''} 가용 재고(${f(short.av)})보다 많이 늘릴 수 없습니다 — 더 필요한 수량은 오늘 발주로 넣어 생산해 주세요`); renderAggTable(); return false; }
+    }
+    pendFreezeMade(mt.prod, ids);
+    const r2 = x => Math.round(x * 100) / 100;
+    if(t.kind === 'disp'){
+      const e = t.e, orders = ordersByDate[mt.prod] || (ordersByDate[mt.prod] = {}), o = orders[e.company] || (orders[e.company] = {});
+      const prev = Object.assign({}, e.items || {}), nx = all ? {} : Object.assign({}, prev);
+      if(!all) Object.entries(next).forEach(([id, q]) => { if(q > 0) nx[id] = r2(q); else delete nx[id]; });
+      new Set([...Object.keys(prev), ...Object.keys(nx)]).forEach(id => { const delta = (Number(nx[id]) || 0) - (Number(prev[id]) || 0); if(!delta) return; const v = r2(Math.max(0, (Number(o[id]) || 0) + delta)); if(v > 0) o[id] = v; else delete o[id]; });
+      if(!Object.keys(o).some(k => k !== '_meta' && Number(o[k]) > 0)) delete orders[e.company];
+      else o._meta = { enteredBy: getStaffName(), updatedAt: new Date().toISOString() };
+      if(all || !Object.keys(nx).length) dispatchByDate[mt.prod] = (dispatchByDate[mt.prod] || []).filter(x => x !== e && x.id !== e.id);
+      else { e.items = nx; e.editedBy = getStaffName(); e.editedAt = new Date().toISOString(); }
+      saveDispatchByDate();
+    } else {
+      const orders = ordersByDate[t.odk] || (ordersByDate[t.odk] = {}), o = orders[mt.company] || (orders[mt.company] = {});
+      if(all) delete orders[mt.company];
+      else {
+        Object.entries(next).forEach(([id, q]) => { if(q > 0) o[id] = r2(q); else delete o[id]; });
+        if(!Object.keys(o).some(k => k !== '_meta' && Number(o[k]) > 0)) delete orders[mt.company];
+        else o._meta = { enteredBy: getStaffName(), updatedAt: new Date().toISOString() };
+      }
+      if(!orders[mt.company]){ if(extrasRemove(t.odk, mt.company)) saveOrderExtras(); try{ spClearOnDelete(t.odk, mt.company); }catch(e){} }
+    }
+    saveOrdersByDate({ allowClosed: true });   // 생산이 끝난 날짜여도 출고 수량 정정은 받음 (생산량은 위에서 고정)
+    pendRecarry(mt.prod);
+    writeLog('pend_edit', `출고 대기 ${all ? '삭제' : '수정'}: ${mt.company} ${mt.prod} 생산 → ${mt.ship} 출고${all ? '' : ' · ' + Object.entries(next).map(([id, q]) => { const d = dict.find(x => x.id === id); return (d ? d.shortName || d.name : id) + ' ' + q + '팩'; }).join(', ')}`).catch(() => {});
+    renderAggTable(); renderThirdPartyAggTable(); try{ renderProductStockEditor(); }catch(e){}
+    return true;
+  }
   function aggDeleteCompany(dk, company){
     if(prodCloseBlocked(dk)) return;
     const orders = ordersByDate[dk] || {};
@@ -12589,6 +12656,23 @@ function mnShow(id, keepScroll) {
           }));
           return;
         }
+        if(mt.type === 'pend'){
+          if(mt.kind === 'smp') return lock(td, '미리 생산한 샘플입니다 — 샘플 신청 탭에서 수정해 주세요');
+          if(!canOrder) return lock(td, WHY.ro);
+          if(!canPlan) return lock(td, '출고 대기를 바꾸면 재고도 바뀌어서 생산 / 물류 권한이 필요합니다');
+          const t = pendTarget(mt); if(!t) return lock(td, WHY.pend);
+          const L = td.dataset.k.split('|')[1], ids = dict.filter(d => skuColumnMap[d.id] === L);
+          if(ids.length !== 1) return lock(td, '이 열에 품목이 여러 개라 예전 표에서 수정해 주세요');
+          const d = ids[0], unit = Number(d.boxUnitCount) || 0, cur = t.get(d.id);
+          td.classList.add('pbe-ed');
+          td.title = `눌러서 ${d.shortName || d.name} 출고 대기 수량 수정 (${unit > 0 ? '박스' : '팩'} · ${shortDate(mt.prod)} 생산분) — 생산량은 그대로 두고, 줄인 만큼 가용 재고가 늘고 늘린 만큼 줄어듭니다`;
+          td.addEventListener('click', () => aggBoardEdit(td, Math.round((unit > 0 ? cur / unit : cur) * 100) / 100, { numeric: true }, v => {
+            if(v < 0){ toast('0 이상 숫자만 입력해주세요'); renderAggTable(); return; }
+            const packs = unit > 0 ? Math.round(v * unit * 100) / 100 : v, diff = Math.round((cur - packs) * 100) / 100;
+            if(pendApply(mt, { [d.id]: packs })) toast(`${mt.company} · ${d.shortName || d.name} 출고 대기 ${v}${unit > 0 ? '박스' : '팩'}로 수정 — 가용 재고 ${diff >= 0 ? '+' : ''}${aggBx(d, diff)}${unit > 0 ? '박스' : '팩'}`);
+          }));
+          return;
+        }
         if(mt.type === 'disp'){
           // 출고일 지정(쿠팡 등) 줄: 그 출고 건 수량 수정 (업체 발주 합계도 같이 — 출고일 지정 주문 목록의 [수정]과 같음)
           if(!canOrder) return lock(td, WHY.ro);
@@ -12664,6 +12748,11 @@ function mnShow(id, keepScroll) {
           nameTd.appendChild(sb);
         }
         // 추가 발주 딱지는 붙이지 않음(12/1) — 수량 나누기·첫 발주로 합치기는 예전 표의 업체 줄에서
+      }
+      if(nameTd && mt.type === 'pend' && mt.kind !== 'smp' && canOrder && canPlan && pendTarget(mt)){   // 출고 대기 줄 삭제 → 발주 삭제 + 그 수량은 가용 재고로
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'pbe-del'; x.textContent = '✕'; x.title = `${mt.company} 출고 대기 삭제 (${shortDate(mt.prod)} 생산분 — 수량은 가용 재고로 돌아감)`;
+        x.addEventListener('click', ev => { ev.stopPropagation(); if(confirm(`${mt.company} 의 출고 대기(${mt.prod} 생산 → ${mt.ship} 출고)를 삭제할까요?\n발주${mt.kind === 'disp' ? '(출고 건)' : ''}가 삭제되고, 이미 만든 수량은 가용 재고로 돌아갑니다.`) && pendApply(mt, {}, true)) toast(`${mt.company} 출고 대기를 삭제했습니다 — 수량은 가용 재고로 돌아갔습니다`); });
+        nameTd.appendChild(x);
       }
       if(nameTd && mt.type === 'pre' && mt.ship && canOrder){   // 미리 생산 줄: 그 납품일 발주 삭제
         const x = document.createElement('button'); x.type = 'button'; x.className = 'pbe-del'; x.textContent = '✕'; x.title = `${mt.company} 의 ${shortDate(mt.ship)} 납품 발주를 삭제`;
@@ -25760,7 +25849,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const pend = pendG.filter(x => Object.keys(x.colQty).length).map(x => {
       const r = toRow({ name: x.company, colQty: x.colQty, planKey: '#none' });
       const p = x.kind === 'disp' ? planOf(x.prodDate, dispPlanKey(x.company, x.warehouse, x.shipDate, x.seq)) : x.kind === 'smp' ? (x.smp || {}) : planOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company);
-      return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', p.note || ''].filter(Boolean).join(' / ') } });
+      return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, ids: x.ids || [], packs: x.packs || {}, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', p.note || ''].filter(Boolean).join(' / ') } });
     });
     // 품목 열별 합계(발주 + 출고일 지정) · 전일 재고
     const col15 = {};
