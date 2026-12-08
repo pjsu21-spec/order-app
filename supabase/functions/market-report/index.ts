@@ -7,6 +7,10 @@
 //  · 화면(관리자 로그인 토큰 x-app-token)에서 { action: 'run', date, only? } → 그날 자료를 바로 다시 받음 (only: 품목 key 목록이면 그 품목만 받아 끼워 넣음) / { action: 'goods', q } → 품목 코드 찾기 (품목 추가용)
 //  · 공휴일: 같은 키로 '한국천문연구원_특일 정보'(getRestDeInfo)에서 올해·내년 공휴일을 받아 'kr-holidays' = { updatedAt, years, days:{ 'YYYY-MM-DD': 이름 } } 에 저장
 //    (매일 아침 cron 때 7일 지났으면 다시 받음 / 화면 관리자 { action: 'holidays' } → 바로 다시 받음). 화면은 출고일·주간 계획 휴무에 씀
+//  · 과거 시세(예측·시장 추천용): 'mkt-report-hist:품목key:YYYY-MM' = { key, month, days: { 'YYYY-MM-DD': [[시장, 등급, 크기, 거래구분, kg, 금액, 건수, kg당최저, kg당최고], …] } }
+//    진행 상황 'mkt-report-hist-state' = { items:[품목key], done:{ key:{ 날짜: 줄 수 } }, callsDay, calls, stopUntil, lastAt, last }
+//    { action: 'hist-fill' } (밤 cron 10분마다 · 관리자) → 지난 365일 중 빈 날짜를 최근 것부터 100초 동안 받음. 하루 공공데이터 호출은 HIST_CALL_BUDGET 까지
+//    매일 아침 cron 이 어제 리포트를 받을 때 같은 자료로 어제 과거 시세도 저장 (호출 추가 없음)
 //  필요한 비밀값(Supabase → Edge Functions → Secrets): DATA_GO_KR_KEY (공공데이터포털 일반 인증키)
 //  자동으로 있는 값: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (저장용)
 //  배포할 때 'JWT 확인(Verify JWT)'은 끔 — 이 시스템은 자체 로그인 토큰을 씀.
@@ -26,6 +30,10 @@ export const DEFAULT_ITEMS = [
 ];
 const FIELDS = 'whsl_mrkt_nm,gds_sclsf_nm,grd_nm,sz_nm,plor_nm,unit_nm,unit_qty,unit_tot_qty,totprc,lwprc,hgprc,pkg_nm,trd_se';
 const KEEP_DAYS = 180;   // 요약(index)에 남길 날짜 수
+export const HIST_DEFAULT = ['080603'];   // 과거 시세를 쌓을 품목 (기본: 대추방울토마토) — 'mkt-report-hist-state'.items 로 바꿈
+export const HIST_DAYS = 365;             // 지난 몇 날까지 채울지
+const HIST_CALL_BUDGET = 7000;            // 한국 날짜 하루에 과거 시세 채우기로 쓸 공공데이터 호출 수 (매일 리포트 몫은 따로 남김)
+const HIST_RUN_MS = 100e3;                // 한 번 부를 때 받는 시간
 const HOL_API = 'https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo';
 const HOL_REFRESH_MS = 7 * 86400e3;
 
@@ -162,25 +170,33 @@ async function marketsOf(call) {
   return r.items.filter(m => m.whsl_mrkt_cd && !/수산/.test(m.whsl_mrkt_nm || ''));
 }
 
+// 한 시장 · 한 품목 · 하루치 정산 자료 줄
+async function fetchItem(call, m, it, day) {
+  const out = [];
+  for (let p = 1; p <= 20; p++) {
+    const q = { pageNo: p, numOfRows: 1000, selectable: FIELDS, 'cond[trd_clcln_ymd::EQ]': day, 'cond[whsl_mrkt_cd::EQ]': m.whsl_mrkt_cd, 'cond[gds_lclsf_cd::EQ]': it.l };
+    if (it.m) q['cond[gds_mclsf_cd::EQ]'] = it.m;
+    if (it.s) q['cond[gds_sclsf_cd::EQ]'] = it.s;
+    const r = await call('katSale/trades', q);
+    out.push(...r.items);
+    if (p * 1000 >= r.total || !r.items.length) break;
+  }
+  return out;
+}
+
 // 하루치: 시장마다 · 품목마다 정산 자료를 받아 품목별 요약
-export async function buildDay(call, day, items) {
+// raw: 넘기면 품목 key별 원자료 줄을 담아 줌 (과거 시세 저장에 같이 씀)
+export async function buildDay(call, day, items, raw) {
   const markets = await marketsOf(call);
   const got = Object.fromEntries(items.map(it => [it.key, []]));
   const fails = [];
   for (const m of markets) {
     for (const it of items) {
-      try {
-        for (let p = 1; p <= 20; p++) {
-          const q = { pageNo: p, numOfRows: 1000, selectable: FIELDS, 'cond[trd_clcln_ymd::EQ]': day, 'cond[whsl_mrkt_cd::EQ]': m.whsl_mrkt_cd, 'cond[gds_lclsf_cd::EQ]': it.l };
-          if (it.m) q['cond[gds_mclsf_cd::EQ]'] = it.m;
-          if (it.s) q['cond[gds_sclsf_cd::EQ]'] = it.s;
-          const r = await call('katSale/trades', q);
-          got[it.key].push(...r.items);
-          if (p * 1000 >= r.total || !r.items.length) break;
-        }
-      } catch (e) { fails.push(`${m.whsl_mrkt_nm}/${it.name}: ${String(e.message || e).slice(0, 80)}`); }
+      try { got[it.key].push(...(await fetchItem(call, m, it, day))); }
+      catch (e) { fails.push(`${m.whsl_mrkt_nm}/${it.name}: ${String(e.message || e).slice(0, 80)}`); }
     }
   }
+  if (raw) Object.assign(raw, got);
   const out = items.map(it => ({ key: it.key, name: it.name, ...summarize(got[it.key]) }));
   return { date: day, at: new Date().toISOString(), markets: markets.length, fails, empty: out.every(x => x.empty), items: out };
 }
@@ -194,6 +210,25 @@ export function mergeDay(prev, part, items) {
   const names = part.items.map(x => x.name);
   const fails = (prev.fails || []).filter(f => !names.some(n => f.includes('/' + n + ':'))).concat(part.fails || []);
   return { ...prev, at: part.at, markets: part.markets || prev.markets, fails, items: all, empty: all.every(x => x.empty) };
+}
+
+// ── 과거 시세: 원자료 줄 → 시장 × 등급 × 크기 × 거래구분 묶음 [시장, 등급, 크기, 거래구분, kg, 금액, 건수, kg당최저, kg당최고] (물량 많은 순) ──
+export function histRows(items) {
+  const m = new Map();
+  items.map(rowOf).filter(r => r.kg > 0 && r.amt > 0).forEach(r => {
+    const k = [r.market, r.grade, r.size, r.trade].join('\u0001');
+    const g = m.get(k) || { kg: 0, amt: 0, n: 0, lo: Infinity, hi: 0 };
+    g.kg += r.kg; g.amt += r.amt; g.n++;
+    if (r.unitKg > 0) { if (r.lw > 0) g.lo = Math.min(g.lo, r.lw / r.unitKg); if (r.hg > 0) g.hi = Math.max(g.hi, r.hg / r.unitKg); }
+    m.set(k, g);
+  });
+  return [...m.entries()].map(([k, g]) => [...k.split('\u0001'), r1(g.kg), Math.round(g.amt), g.n, isFinite(g.lo) ? Math.round(g.lo) : 0, Math.round(g.hi)]).sort((a, b) => b[4] - a[4]);
+}
+// 채울 날짜: 어제부터 HIST_DAYS 일 전까지 중 아직 없는 날 (최근 것부터)
+export function histMissing(done, now, days = HIST_DAYS) {
+  const out = [];
+  for (let i = 1; i <= days; i++) { const d = kstDay(-i, now); if (!(done && d in done)) out.push(d); }
+  return out;
 }
 
 // 요약(index)에 그날 값 넣기
@@ -311,11 +346,74 @@ export async function handle(req, deps) {
     const st = await kvGet('mkt-report-settings').catch(() => null);
     const items = (st && Array.isArray(st.items) && st.items.length ? st.items : DEFAULT_ITEMS)
       .filter(it => it && it.key && it.name && /^\d{2}$/.test(it.l || '')).slice(0, 12);
+    // ── 과거 시세 (시장 추천·예측용) ──
+    const HS = 'mkt-report-hist-state';
+    const histItemsOf = hs => ((hs && Array.isArray(hs.items) && hs.items.length) ? hs.items : HIST_DEFAULT)
+      .map(k => items.find(it => it.key === k) || DEFAULT_ITEMS.find(it => it.key === k)).filter(Boolean);
+    const histSave = async (key, day, rows) => {
+      const k = `mkt-report-hist:${key}:${day.slice(0, 7)}`;
+      const cur = (await kvGet(k).catch(() => null)) || { key, month: day.slice(0, 7), days: {} };
+      if (!cur.days) cur.days = {};
+      cur.days[day] = rows; cur.at = new Date().toISOString();
+      await kvSet(k, cur);
+    };
+    // 지난 날짜 채우기: 빈 날짜를 최근 것부터, 시간·하루 호출 한도 안에서
+    const histFill = async () => {
+      const t0 = Date.now(), today = kstDay(0, now);
+      const hs = (await kvGet(HS).catch(() => null)) || {};
+      if (hs.callsDay !== today) { hs.callsDay = today; hs.calls = 0; }
+      if (!hs.done) hs.done = {};
+      if (hs.stopUntil && Date.parse(hs.stopUntil) > Date.now()) return { skipped: 'stop', stopUntil: hs.stopUntil };
+      const hItems = histItemsOf(hs);
+      hs.runUntil = new Date(Date.now() + HIST_RUN_MS + 60e3).toISOString(); await kvSet(HS, hs);   // 실행 중 표시 (겹쳐 돌지 않게)
+      let n = 0; const counted = async (path, params) => { hs.calls++; return call(path, params); };
+      const markets = await marketsOf(counted);
+      let stop = '';
+      for (const it of hItems) {
+        const done = hs.done[it.key] = hs.done[it.key] || {};
+        for (const day of histMissing(done, now)) {
+          if (Date.now() - t0 > HIST_RUN_MS) { stop = 'time'; break; }
+          if (hs.calls + markets.length > HIST_CALL_BUDGET) { stop = 'budget'; break; }
+          const rows = [], fails = [];
+          for (const m of markets) {
+            try { rows.push(...(await fetchItem(counted, m, it, day))); }
+            catch (e) { fails.push(String(e.message || e)); }
+          }
+          if (fails.some(f => /요청 제한|LIMITED/.test(f))) { hs.stopUntil = new Date(Date.now() + 60 * 60e3).toISOString(); stop = 'limit'; break; }   // 한도 → 1시간 쉼
+          if (fails.length) { hs.retry = hs.retry || {}; const rk = it.key + ':' + day; hs.retry[rk] = (hs.retry[rk] || 0) + 1; if (hs.retry[rk] < 3) continue; }   // 일부 시장 실패는 두 번까지 다시
+          const hr = histRows(rows);
+          if (hr.length) await histSave(it.key, day, hr);
+          done[day] = hr.length; n++;
+          hs.last = { day, key: it.key, rows: hr.length, fails: fails.length };
+          hs.lastAt = new Date().toISOString();
+          if (n % 3 === 0) await kvSet(HS, hs);   // 중간 저장 (시간 초과로 끊겨도 받은 날은 남게)
+        }
+        if (stop) break;
+      }
+      hs.items = hItems.map(it => it.key); hs.lastAt = new Date().toISOString(); hs.stop = stop || 'done'; delete hs.runUntil;
+      await kvSet(HS, hs);
+      return { filled: n, stop: hs.stop, calls: hs.calls, remaining: hItems.reduce((a, it) => a + histMissing(hs.done[it.key], now).length, 0) };
+    };
     // only: 품목 key 목록 → 그 품목만 받아 그날 리포트에 끼워 넣음 (새로 추가한 품목을 지난 날짜에 채울 때)
     const run = async (day, only) => {
       const pick = Array.isArray(only) && only.length ? items.filter(it => only.includes(it.key)) : null;
       if (pick && !pick.length) throw new Error('품목 설정에 없는 품목입니다 — 품목을 먼저 저장하세요');
-      let rep = await buildDay(call, day, pick || items);
+      const raw = {};
+      let rep = await buildDay(call, day, pick || items, raw);
+      // 그날 받은 자료로 과거 시세도 저장 (전체 받기 · 모든 시장을 받은 날만) — 실패해도 리포트는 그대로
+      if (!pick && !rep.fails.length) {
+        try {
+          const hs = (await kvGet(HS).catch(() => null)) || {};
+          hs.done = hs.done || {};
+          for (const it of histItemsOf(hs)) {
+            if (!raw[it.key]) continue;
+            const hr = histRows(raw[it.key]);
+            if (hr.length) await histSave(it.key, day, hr);
+            (hs.done[it.key] = hs.done[it.key] || {})[day] = hr.length;
+          }
+          await kvSet(HS, hs);
+        } catch (e) { console.error('hist', e); }
+      }
       if (pick) {
         const prev = await kvGet(`mkt-report:${day}`).catch(() => null);
         if (prev && Array.isArray(prev.items)) rep = mergeDay(prev, rep, items);
@@ -326,6 +424,15 @@ export async function handle(req, deps) {
       return rep;
     };
 
+    if (action === 'hist-fill') {
+      // 밤 cron(로그인 없음)은 8분에 한 번만 · 관리자는 바로
+      const admin = await isAdmin();
+      const hs0 = await kvGet(HS).catch(() => null);
+      if (hs0 && hs0.runUntil && Date.parse(hs0.runUntil) > now) return json({ ok: true, skipped: 'running' });
+      if (!admin && hs0 && hs0.lastAt && now - Date.parse(hs0.lastAt) < 8 * 60e3) return json({ ok: true, skipped: 'recent' });
+      if (deps.waitUntil && !body.wait) { deps.waitUntil(histFill().catch(e => console.error('hist-fill', e))); return json({ ok: true, started: true }); }
+      return json({ ok: true, ...(await histFill()) });
+    }
     if (action === 'run') {
       if (!(await isAdmin())) return denied();
       const day = /^\d{4}-\d{2}-\d{2}$/.test(body.date || '') ? body.date : kstDay(-1, now);

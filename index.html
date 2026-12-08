@@ -32670,6 +32670,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       return `<details class="mk-admin" ${M.adminOpen ? 'open' : ''}><summary>⚙ 관리자 — 다시 받기 · 품목 설정</summary><div id="mk-prog" class="mk-prog" ${M.prog ? '' : 'hidden'}>${esc(M.prog)}</div>
         <div class="mk-arow"><input type="date" id="mk-run-day" value="${addD(kstToday(), -1)}" max="${addD(kstToday(), -1)}"> <button type="button" class="btn-ghost small-btn" id="mk-run">🔄 다시 받기</button>
           <button type="button" class="btn-ghost small-btn" id="mk-fill">📅 지난 2주 빈 날짜 채우기</button> <span class="mk-note">하루 받는 데 15초쯤 걸립니다. 자동: 매일 7:40 (8:40·9:40에 한 번 더)</span></div>
+        <div class="mk-arow"><b>과거 시세 쌓기</b> <span id="mk-hist" class="mk-note">불러오는 중…</span> <button type="button" class="btn-ghost small-btn" id="mk-hist-go">⏬ 지금 조금 받기</button>
+          <span class="mk-note">시장 추천·예측용 (시장 × 등급 × 크기). 지난 1년을 밤 1~6시에 10분마다 나눠 받고, 매일 아침 어제 것도 같이 저장합니다</span></div>
         <div class="mk-arow"><b>리포트 품목</b> <span class="mk-note">◀ ▶로 보이는 순서를 바꿉니다 (지난 날짜에도 바로 적용). 품목 추가·삭제는 다음에 받는 날부터 적용 (지난 날짜는 다시 받기)</span></div>
         <div id="mk-items">${items.map((it, i) => `<span class="mk-chip"><button type="button" data-mk-mv="${i}" data-d="-1" title="앞으로" ${i === 0 ? 'disabled' : ''}>◀</button>${esc(it.name)} <small>${esc([it.l, it.m, it.s].filter(Boolean).join('-'))}</small> <button type="button" data-mk-mv="${i}" data-d="1" title="뒤로" ${i === items.length - 1 ? 'disabled' : ''}>▶</button> <button type="button" data-mk-del="${i}" title="삭제">✕</button></span>`).join('')}</div>
         <div class="mk-arow"><input type="text" id="mk-q" placeholder="품목·품종 이름 (예: 방울, 설향, 샤인)" style="width:220px"> <button type="button" class="btn-ghost small-btn" id="mk-find">🔍 찾기</button> <button type="button" class="btn-ghost small-btn" id="mk-def">기본 품목으로</button></div>
@@ -32714,6 +32716,26 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         try{ const r = await runDay(day); toast(r.empty ? `${dLabel(day)}에는 거래 자료가 없습니다` : `${dLabel(day)} 시세를 받았습니다${r.fails ? ` (일부 못 받음 ${r.fails}건)` : ''}`); M.day = day; await load(); render(); }
         catch(err){ toast('받지 못했습니다: ' + err.message); e.target.disabled = false; e.target.textContent = '🔄 다시 받기'; }
         finally{ M.busy = false; }
+      });
+      // 과거 시세 쌓기 진행 상황 (서버 'mkt-report-hist-state')
+      const histShow = async () => {
+        const el = $m('mk-hist'); if(!el) return;
+        const hs = await jget('mkt-report-hist-state').catch(() => null);
+        if(!hs || !hs.done){ el.textContent = '아직 시작 전'; return; }
+        const keys = (hs.items && hs.items.length) ? hs.items : Object.keys(hs.done);
+        const names = k => { const it = curItems().concat(DEF_ITEMS).find(x => x.key === k); return it ? it.name : k; };
+        const STOP = { time: '이어서 받는 중', budget: '오늘 호출 한도 — 내일 이어서', limit: '공공데이터 제한 — 1시간 쉼', done: '' };
+        const parts = keys.map(k => { const d = Object.keys(hs.done[k] || {}).filter(x => x >= addD(kstToday(), -365)); return `${names(k)} ${d.length}/365일`; });
+        const run = hs.runUntil && Date.parse(hs.runUntil) > Date.now();
+        el.textContent = `${parts.join(' · ')}${hs.lastAt ? ` · 마지막 ${new Date(hs.lastAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}${run ? ' · 받는 중…' : (STOP[hs.stop] ? ` · ${STOP[hs.stop]}` : '')}`;
+      };
+      histShow();
+      $m('mk-hist-go').addEventListener('click', async e => {
+        if(testBlock()) return;
+        e.target.disabled = true;
+        try{ const r = await callFn({ action: 'hist-fill' }); toast(r.skipped === 'running' ? '이미 받는 중입니다' : '받기 시작했습니다 (약 2분) — 잠시 뒤 이 줄을 다시 확인해 주세요'); setTimeout(histShow, 3000); setTimeout(histShow, 120e3); }
+        catch(err){ toast('시작하지 못했습니다: ' + err.message); }
+        finally{ setTimeout(() => { if(e.target) e.target.disabled = false; }, 5000); }
       });
       $m('mk-fill').addEventListener('click', async e => {
         if(testBlock() || M.busy) return;
