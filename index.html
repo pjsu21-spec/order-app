@@ -21299,7 +21299,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     const sel = document.getElementById('cost-raw-select'), wrap = document.getElementById('cost-raw-history-wrap');
     const prev = sel.value;
     if(costMatItems === null){ costMatLoad().then(() => { if(document.getElementById('cost-raw-select')) renderCostRaw(); }); }
-    sel.innerHTML = costConfig.rawMaterials.map(r=>`<option value="${r.id}">${escapeHtml(r.name)}${r.code ? ' · ' + escapeHtml(r.code) : ''}</option>`).join('');
+    sel.innerHTML = costConfig.rawMaterials.map(r=>`<option value="${r.id}">${escapeHtml(costRawLabel(r))}</option>`).join('');
     if(costConfig.rawMaterials.some(r=>r.id === prev)) sel.value = prev;
     const fromInput = document.getElementById('cost-raw-from');
     if(!fromInput.value) fromInput.value = costNextSunday();
@@ -21529,6 +21529,8 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(dict.some(s=>s.id === prev)) sel.value = prev;
     document.getElementById('cost-sku-count').textContent = `설정 완료 ${dict.filter(isCfg).length} / 전체 ${dict.length}개`;
     renderCostSkuForm();
+    // 원물 종류 목록에 ERP 코드를 붙이려면 자재 마스터가 필요 — 처음이면 불러온 뒤 글자만 바꿈 (입력 중인 값은 그대로)
+    if(costMatItems === null) costMatLoad().then(() => { const fs = document.getElementById('cost-f-raw'); if(fs) [...fs.options].forEach(o => { const r = costConfig.rawMaterials.find(x => x.id === o.value); if(r) o.textContent = costRawLabel(r); }); });
   }
   function renderCostSkuForm(){
     const wrap = document.getElementById('cost-sku-form');
@@ -21550,7 +21552,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       </div>
       <div class="row" style="align-items:center; flex-wrap:wrap;">
         <label style="font-size:13px;">원물 종류 :</label>
-        <select id="cost-f-raw" style="min-width:140px;">${c.rawMaterials.map(r=>`<option value="${r.id}" ${(fromBom && der.rawId ? der.rawId : cur.rawId) === r.id ? 'selected' : ''}>${escapeHtml(r.name)}${r.code ? ' · ' + escapeHtml(r.code) : ''}</option>`).join('')}</select>
+        <select id="cost-f-raw" style="min-width:140px;">${c.rawMaterials.map(r=>`<option value="${r.id}" ${(fromBom && der.rawId ? der.rawId : cur.rawId) === r.id ? 'selected' : ''}>${escapeHtml(costRawLabel(r))}</option>`).join('')}</select>
         <label style="font-size:13px;">원물 사용량(kg/박스) :</label>
         <input type="number" step="any" id="cost-f-rawkg" value="${val(fromBom && der.rawKgPerBox ? der.rawKgPerBox : cur.rawKgPerBox)}" style="width:90px;" placeholder="예: 2">
       </div>
@@ -21731,7 +21733,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     })), after, { namePlaceholder: '부자재 이름', valuePlaceholder: '단가(원)',
       add: (name, v)=>{ const id = cryptoId(); c.materials.push({ id, name }); costSetHist(`mat|${id}|common`, COST_BASE_FROM, v); } });
     if(costMatItems === null){ costMatLoad().then(() => renderCostCommon()); }
-    costListEditor('cost-c-raws', c.rawMaterials, [{ key: 'name', label: '원물명', type: 'text' }, { key: 'code', label: '이카운트 원물 (품목코드)', type: 'matcode' }],
+    costListEditor('cost-c-raws', c.rawMaterials, [{ key: 'name', label: '원물명', type: 'text' }, { key: 'code', label: '이카운트 원물 (품목코드 · ERP 코드)', type: 'matcode' }],
       { blockDelete: it => usedBySku('raw', it.id) ? '이 원물을 쓰는 SKU 설정이 있어 삭제할 수 없습니다' : null,
         onDelete: it => { delete rawPriceHistory[it.id]; } });
   }
@@ -21743,13 +21745,22 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   // 단가 확인 원물을 이카운트 자재 마스터의 원물(품목코드)과 연결할 때 쓰는 목록
   let costMatItems = null;
   async function costMatLoad(){
+    try{ if(window.erpCodesLoad && window.__erpCodes == null) await window.erpCodesLoad(); }catch(e){ /* ERP 코드 표시는 부가 */ }
     try{ const r = await window.storage.get('mat-master', true); costMatItems = ((r ? JSON.parse(r.value) : {}).items || []).filter(i => i && i.code && !i.off && matIsProduce(i)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko')); }
     catch(e){ costMatItems = []; }
   }
-  const costMatLabel = code => { const it = (costMatItems || []).find(i => String(i.code) === String(code)); return it ? `${it.code} · ${it.name}` : (code ? code + ' (자재 마스터에 없음)' : ''); };
+  // 이카운트 원물 코드 → 기준정보 › ERP 코드에서 그 품목에 지정한 새 ERP 코드 (없거나 코드 전환 후 같으면 '')
+  const costErpOf = code => {
+    if(!code || !window.erpCodeOf) return '';
+    const it = (costMatItems || []).find(i => String(i.code) === String(code)) || (costMatItems || []).find(i => i.ecOld && String(i.ecOld) === String(code));
+    const e = it ? window.erpCodeOf(it.id) : '';
+    return e && String(e) !== String(code) ? e : '';
+  };
+  const costRawLabel = r => { const e = costErpOf(r.code); return `${r.name}${r.code ? ' · ' + r.code : ''}${e ? ' · ERP ' + e : ''}`; };
+  const costMatLabel = code => { const it = (costMatItems || []).find(i => String(i.code) === String(code)); const e = costErpOf(code); return it ? `${it.code} · ${it.name}${e ? ' · ERP ' + e : ''}` : (code ? code + ' (자재 마스터에 없음)' : ''); };
   function costMatSelect(value){
     const sel = document.createElement('select'); sel.style.minWidth = '200px';
-    sel.innerHTML = '<option value="">(이카운트 원물 연결 안 함)</option>' + (costMatItems || []).map(i => `<option value="${escapeHtml(i.code)}">${escapeHtml(i.code)} · ${escapeHtml(i.name)}</option>`).join('');
+    sel.innerHTML = '<option value="">(이카운트 원물 연결 안 함)</option>' + (costMatItems || []).map(i => `<option value="${escapeHtml(i.code)}">${escapeHtml(costMatLabel(i.code))}</option>`).join('');
     if(value && !(costMatItems || []).some(i => String(i.code) === String(value))){ const o = document.createElement('option'); o.value = value; o.textContent = costMatLabel(value); sel.appendChild(o); }
     sel.value = value || '';
     return sel;
