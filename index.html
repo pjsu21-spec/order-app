@@ -351,6 +351,9 @@
   .lg-tbl td.ed{ cursor:pointer; }
   .lg-tbl td.ed:hover{ outline:2px solid var(--accent-soft); outline-offset:-2px; }
   .lg-tbl td.ov{ color:#1f5fbf; font-weight:800; }
+  .lg-tbl td.est{ color:#a8a29e; font-style:italic; }   /* 생산량을 안 적은 날의 추정값 (출고만큼 생산했다고 가정) */
+  .lg-legend{ font-size:11.5px; color:var(--muted); margin:2px 0 4px; }
+  .lg-legend .e{ color:#a8a29e; font-style:italic; } .lg-legend .o{ color:#1f5fbf; font-weight:800; }
   .lg-tbl td.neg{ color:#c0392b; }
   .lg-tbl .lg-in{ width:64px; font-size:11.5px; padding:1px 3px; text-align:right; }
   .lg-sm{ font-size:10px; color:var(--muted); font-weight:400; }
@@ -29287,6 +29290,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const box = calc({ k: `p5_${k}_box`, sec: 'prod', a: '투맛토\n500g×4', b: nm, c: 'BOX', unit: '박스' }, mkProd(out, end, fl[k], 'startB'));
       prodLink(box, sk['b5_' + k], end, d => lgUnit(d) || 1);
       const pack = calc({ k: `p5_${k}_pack`, sec: 'prod', b: nm, c: '팩', unit: '팩' }, d => { const b = val(box, d); return b == null ? undefined : lgR(b * 4); });
+      pack.estOf = box;   // 생산량 미입력 날은 팩도 추정값(회색)
       { const pk1 = rows.pop(), bx1 = rows.pop(); rows.splice(rows.indexOf(out), 0, bx1, pk1); }   // 순서: BOX · 팩 · 출고량 · 재고량
       P[k] = { box, pack, out, end };
     });
@@ -29438,6 +29442,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const wkCols = w => (w.n === 1 ? [['전일재고', wnum(w.start)]] : []).concat([['주간입고', wnum(w.in)], ['사용량', wnum(w.use)], ['현재고', wnum(w.stock)], ['loss율', wpct(w.loss)], ['재고box', wnum(w.end)]]);
     const monthW = { n: '월', in: wsum('in'), use: wsum('use'), stock: (B.weeks.slice().reverse().find(w => w.stock != null) || {}).stock, loss: wl, end: (B.weeks.slice().reverse().find(w => w.end != null) || {}).end };
     let h = `<div class="lg-weeks">${B.weeks.concat([monthW]).map(w => { const cs = w.n === '월' ? [['월입고', wnum(w.in)], ['사용량', wnum(w.use)], ['현재고', wnum(w.stock)], ['loss율', wpct(w.loss)], ['재고box', wnum(w.end)]] : wkCols(w); return `<table class="lg-wb${w.n === '월' ? ' mon' : ''}"><tr><th rowspan="2" class="lg-wn">${w.n === '월' ? '월 합계' : w.n + '주차'}${w.from ? `<div class="lg-sm">${w.from}~${w.to}일</div>` : ''}</th>${cs.map(c => `<th>${c[0]}</th>`).join('')}</tr><tr>${cs.map(c => `<td${c[0] === 'loss율' ? ' class="lg-wl"' : ''}>${c[1]}</td>`).join('')}</tr></table>`; }).join('')}</div>`;
+    h += `<div class="lg-legend">생산실적: <span class="o">파란 숫자</span> = 입력한 생산량 · <span class="e">회색 기울임</span> = 아직 안 적은 날의 추정값(출고만큼 생산했다고 가정 → 재고 0). 칸을 눌러 실제 생산량을 적으면 다음 날 D-1 재고가 자동으로 계산됩니다</div>`;
     h += `<div class="lg-wrap"><table class="lg-tbl"><thead><tr><th class="lg-c0">구분</th><th class="lg-c1">품목</th><th class="lg-c2">항목</th><th class="lg-cD">전월<br>/전일</th>${B.days.map((d, i) => `<th class="${dow(d) === 0 ? 'sun' : dow(d) === 6 ? 'sat' : ''}${B.act[i] ? '' : ' off'}">${d}<div class="lg-sm">${WD[dow(d)]}</div></th>`).join('')}<th class="lg-tot">합계</th></tr></thead><tbody>`;
     let lastSec = '', lastA = '', lastB = '';
     B.rows.forEach(r => {
@@ -29449,7 +29454,9 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const dCell = (r.D !== undefined || r.Dinput) ? `<td class="lg-cD${can && r.Dinput ? ' ed' : ''}${r.Dovd ? ' ov' : ''}" data-k="${escapeHtml(r.k)}" data-d="D" title="${r.Dinput ? '전월 말(1일 직전) 값 — 눌러서 수정' : ''}">${lgFmt(r.D, r)}</td>` : '<td class="lg-cD"></td>';
       h += `<tr class="${r.sub ? 'lg-sub' : ''}"><td class="lg-c0">${escapeHtml(showA).replace(/\n/g, '<br>')}</td><td class="lg-c1">${escapeHtml(showB)}</td><td class="lg-c2">${escapeHtml(r.c || '')}${r.unit ? ` <span class="lg-sm">${escapeHtml(r.unit)}</span>` : ''}</td>${dCell}${B.days.map((d, i) => {
         const v = r.vals[d], neg = isFinite(v) && Number(v) < 0;
-        return `<td class="${ed ? 'ed' : ''}${r.ovd[d] ? ' ov' : ''}${neg ? ' neg' : ''}${B.act[i] ? '' : ' off'}" data-k="${escapeHtml(r.k)}" data-d="${d}"${r.prod ? ` title="${r.ovd[d] ? '전일재고 화면의 D 생산량에 입력된 값 — 여기서 수정하면 그쪽도 같이 바뀝니다 (비우면 생산 필요수량만큼으로 계산)' : '입력 전: 생산 필요수량만큼 생산한 것으로 계산한 값 — 눌러서 실제 생산량을 넣으면 전일재고 화면의 D 생산량에도 들어갑니다'}"` : r.ovd[d] ? ` title="직접 수정한 값 (자동: ${lgFmt(r.auto[d], r) || '없음'}) — 비우면 자동값"` : ''}>${lgFmt(v, r)}</td>`;
+        const pr = r.prod ? r : r.estOf;   // 생산 행(또는 그 행에서 계산한 팩 행): 생산량을 안 적은 날은 추정값 → 회색 (12/10)
+        const est = pr && !pr.ovd[d] && v != null && v !== '' && isFinite(v);
+        return `<td class="${ed ? 'ed' : ''}${r.ovd[d] ? ' ov' : ''}${est ? ' est' : ''}${neg ? ' neg' : ''}${B.act[i] ? '' : ' off'}" data-k="${escapeHtml(r.k)}" data-d="${d}"${r.prod ? ` title="${r.ovd[d] ? '전일재고 화면의 D 생산량에 입력된 값 — 여기서 수정하면 그쪽도 같이 바뀝니다 (비우면 생산 필요수량만큼으로 계산)' : '입력 전: 생산 필요수량만큼 생산한 것으로 계산한 값 — 눌러서 실제 생산량을 넣으면 전일재고 화면의 D 생산량에도 들어갑니다'}"` : r.ovd[d] ? ` title="직접 수정한 값 (자동: ${lgFmt(r.auto[d], r) || '없음'}) — 비우면 자동값"` : ''}>${lgFmt(v, r)}</td>`;
       }).join('')}<td class="lg-tot">${lgFmt(r.total, r)}</td></tr>`;
     });
     h += '</tbody></table></div>';
