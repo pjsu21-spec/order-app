@@ -634,7 +634,6 @@
   #po-board .pr-rep{ width:1040px; color:#111; font-size:17px; }
   .pg-pr .pr-rep{ width:1040px; color:#111; font-size:17px; }
   table.pg-rules{ border-collapse:collapse; font-size:13px; }
-  .sample-fs-quick{ display:flex; align-items:center; gap:4px; font-size:11.5px; font-weight:700; color:#9a5300; margin-top:3px; white-space:nowrap; cursor:pointer; }
   .ib-box{ border:1px solid var(--line, #e5e7eb); border-radius:10px; padding:8px 10px; margin:0 0 10px; background:var(--bg-soft, #fafafa); }
   .ib-box .ib-hd{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; }
   .ib-box .ib-list{ margin-top:6px; display:flex; flex-direction:column; gap:4px; }
@@ -933,7 +932,9 @@
   /* 전일 재고·원물 입력(생산 / 물류 탭): 생산 / 물류 권한이 전체가 아니면 잠금 */
   .stock-ro-note{ display:none; margin:0 0 8px; color:var(--danger,#c0392b); }
   /* 제품 재고 입력: 칸마다 묶음. 휴대폰에서는 품목명을 한 줄 전체로, 아래에 전일·이틀 전·오늘 생산량 3칸을 나란히(칸 이름 표시) */
-  #product-stock-editor .ps-f{ display:flex; align-items:center; gap:4px; }
+  #product-stock-editor .ps-f{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+  #product-stock-editor .ps-cmp{ flex-basis:100%; font-size:11px; color:var(--muted); white-space:nowrap; }   /* 직접 입력한 D-1 재고 아래: 자동 계산값과 차이 */
+  #product-stock-editor .ps-cmp.off{ color:#b42318; font-weight:700; }
   #product-stock-editor table.ps-tbl{ width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px; }
   #product-stock-editor table.ps-tbl col.ps-c-n{ width:auto; }
   #product-stock-editor table.ps-tbl col.ps-c-v{ width:210px; }
@@ -3051,7 +3052,7 @@
         <button type="button" class="btn-primary small-btn" id="sample-bulk-apply">적용</button>
       </div>
       <div id="sample-items"></div>
-      <div class="sub" style="margin:4px 0 0;">생산본부 생산 샘플은 <b>출고일 당일 생산</b>으로 들어갑니다. <span id="sample-pd-hint-req">재고로 보낼지는 주문 취합 담당자가 확인할 때 정합니다(신청 내역의 <b>재고 출고</b>).</span><span id="sample-pd-hint-col" style="display:none;">품목마다 <b>생산</b> 칸에서 <b>전일 생산</b>(전날 생산 → 출고일 재고 사용) · <b>재고에서 출고</b>(생산 없이 있는 재고로)를 고를 수 있습니다.</span></div>
+      <div class="sub" style="margin:4px 0 0;">생산본부 생산 샘플은 <b>출고일 당일 생산</b>으로 들어갑니다. <span id="sample-pd-hint-req">전일 생산·재고에서 출고는 주문 취합 담당자가 확인할 때 정합니다(신청 내역의 <b>생산 구분</b>).</span><span id="sample-pd-hint-col" style="display:none;">품목마다 <b>생산</b> 칸에서 <b>전일 생산</b>(전날 생산·피킹 → 출고일까지 출고 대기) · <b>재고에서 출고</b>(생산 없이 출고일 가용재고에서 차감)를 고를 수 있습니다. 발주서 반영일은 이 선택으로 자동으로 정해집니다.</span></div>
       <div class="row" style="align-items:center; flex-wrap:wrap; margin-top:16px;">
         <label style="font-size:13px; font-weight:600;">용도 <span style="color:var(--danger,#c0392b);">*</span> :</label>
         <input type="text" id="sample-purpose" list="sample-purpose-list" placeholder="예: 품질 확인용 / IR용 / 연구소" style="width:260px;">
@@ -3929,7 +3930,7 @@
 <ol class="mn-flow">
   <li><div><span class="mn-t">신청</span><span class="mn-s">신청자가 출고일시·출고 방식·품목(팩)·생산 방식·용도를 적고 신청합니다.</span></div></li>
   <li><div><span class="mn-t">알림</span><span class="mn-s">관리자와 주문 취합 담당자의 홈 화면 샘플 신청 타일에 미확인 건수가 빨간 숫자로 뜹니다.</span></div></li>
-  <li><div><span class="mn-t">생산·출고 반영</span><span class="mn-s">생산본부 생산 품목은 <b>발주서 반영일</b>(기본: 생산일)의 발주취합 파일 샘플 행, 집계표 합계·생산 필요수량, 생산 현황판에 자동으로 들어갑니다. 취소하지 않은 신청은 확인 전이어도 들어갑니다.</span></div></li>
+  <li><div><span class="mn-t">생산·출고 반영</span><span class="mn-s">생산본부 생산 품목은 <b>발주서 반영일</b>(생산 구분에 따라 자동: 당일 생산·재고에서 출고 = 출고일, 전일 생산 = 출고 전날)의 발주취합 파일 샘플 행, 집계표 합계·생산 필요수량, 생산 현황판에 자동으로 들어갑니다. 취소하지 않은 신청은 확인 전이어도 들어갑니다.</span></div></li>
   <li><div><span class="mn-t">확인</span><span class="mn-s">취합 담당자가 내용을 보고 확인 처리합니다. 확인 뒤에는 신청자가 수정할 수 없습니다.</span></div></li>
 </ol>
 
@@ -3937,7 +3938,8 @@
 <div class="mn-tw"><table>
 <tr><th>생산 방식</th><th>어디에 반영되나</th></tr>
 <tr><td>생산본부 생산 (출고일 당일 생산)</td><td>그날 발주취합 샘플 행·생산 필요수량에 들어가 생산본부가 함께 만듭니다.</td></tr>
-<tr><td>생산본부 생산 + <b>재고 출고</b> (주문 취합 담당자가 체크)</td><td>출고 <b>전날</b>(생산일) 발주서에 생산 지시로 들어가 그날 만들어 두고, <b>출고일</b> 발주서에서는 생산·합계에서 빠지고 맨 아래 <b>📦 출고 대기</b>에 나옵니다(생산일에 가용 재고에서 빠지므로 출고일 아침 재고 = 가용 + 출고 대기). 생산일은 신청 내역의 날짜 칸에서 바꿀 수 있고, 출고일과 같게 두면 생산 없이 있는 재고로 출고합니다. 택배 샘플은 생산일에 3PL 줄로 들어가고 출고일에는 출고 대기에 나옵니다.</td></tr>
+<tr><td>생산본부 생산 + <b>전일 생산</b> (주문 취합 담당자가 생산 구분에서 선택)</td><td>출고 <b>전날</b> 발주서에 생산 지시로 들어가 그날 만들어 피킹해 두고, <b>출고일</b> 발주서에서는 생산·합계에서 빠지고 맨 아래 <b>📦 출고 대기</b>에 나옵니다(전날 가용 재고에서 빠지므로 출고일 아침 재고 = 가용 + 출고 대기). 택배 샘플은 생산일에 3PL 줄로 들어가고 출고일에는 출고 대기에 나옵니다.</td></tr>
+<tr><td>생산본부 생산 + <b>재고에서 출고</b> (주문 취합 담당자가 생산 구분에서 선택)</td><td>생산 없이 <b>출고일</b> 발주서에 <b>(재고 사용)</b> 줄로 들어가고, 출고일 <b>가용 재고에서 바로 빠집니다</b>. 출고 대기에는 들어가지 않습니다. 당일에 신청해도 같습니다.</td></tr>
 <tr><td>연구실 생산 · 기타</td><td>생산본부 생산·재고 계산에는 들어가지 않고, 신청 내역·샘플 취합에만 나옵니다. <b>연구실 생산</b>은 <b>🔬 연구소</b> 탭에 자동으로 모이고, 연구소 직원 홈 화면에 접수 안 한 건수가 뜹니다(따로 연락할 필요 없음).</td></tr>
 </table></div>
 
@@ -3946,7 +3948,7 @@
   <li><b>생산 요청 부서</b>와 <b>출고일시</b>, <b>출고 방식</b>(직접 픽업·택배 발송 요청·퀵서비스·기타)을 입력합니다.</li>
   <li><b>① 품목 고르기</b>: 품목 칩을 눌러 여러 품목을 한 번에 고릅니다(다시 누르면 빠짐, <span class="mn-b">전체</span>는 그 묶음 전부). 위 칸에서 이름으로 찾을 수 있습니다.</li>
   <li><b>② 체크한 품목에 한 번에</b>: 수량(팩)·생산 방식(생산본부 생산 / 연구실 생산)을 골라 <span class="mn-b">적용</span>하면 표에서 체크한 품목에 모두 들어갑니다. 품목마다 표에서 따로 수정할 수도 있습니다. 수량은 박스입수로 박스 수가 자동 환산됩니다(1박스 4팩이면 1팩 = 0.25박스).</li>
-  <li><b>생산일·재고</b>는 고르지 않습니다. 생산본부 생산은 출고일 당일 생산으로 들어가고, 재고로 보낼지는 주문 취합 담당자가 확인하면서 <b>재고 출고</b>로 정합니다.</li>
+  <li><b>생산일·재고</b>는 고르지 않습니다. 생산본부 생산은 출고일 당일 생산으로 들어가고, 전일 생산·재고에서 출고는 주문 취합 담당자가 확인하면서 <b>생산 구분</b>으로 정합니다.</li>
   <li><b>용도</b>(필수)를 적습니다. 발주취합 파일의 샘플 줄 이름이 "신청자 용도 샘플"로 표시됩니다.</li>
   <li>출고 방식이 <b>택배 발송 요청</b>이면 <b>받는 분 · 연락처 · 배송지 주소</b>(필수)와 배송 요청사항 칸이 나옵니다. 3PL 발주서에 그대로 들어가니 정확히 적으세요.</li>
   <li>비고에 포장방법 등을 적고 <span class="mn-b">신청하기</span>.</li>
@@ -3957,7 +3959,7 @@
 <ul>
   <li><b>신청 내역</b>: 출고일 범위, 상태(미확인·확인됨·취소됨), 생산 방식, 검색어로 걸러 봅니다.</li>
   <li><b>샘플 취합</b>: 기간을 정해 품목별 합계를 봅니다(취소 제외 전체 / 확인된 건만).</li>
-  <li><b>발주서 반영일</b>: 신청 내역의 날짜 칸에서 그 신청을 <b>어느 날짜의 발주취합(샘플 행)·집계에 넣을지</b> 바로 고칩니다. 기본은 출고일 당일이고, 출고일보다 늦을 수 없으며 출고일 7일 전까지 고를 수 있습니다. 취합 담당자는 모든 신청, 신청자는 확인 전 본인 신청만 바꿀 수 있습니다.</li>
+  <li><b>생산 구분</b>: 신청 내역의 생산 구분 칸에서 <b>당일 생산 / 전일 생산 / 재고에서 출고</b> 중 하나를 고릅니다(모든 품목에 적용). 발주서 반영일은 자동입니다 — 당일 생산·재고에서 출고는 출고일, 전일 생산은 출고 전날. 이틀 이상 미리 만들 때는 [수정]의 생산 칸에서 <b>미리 생산 (날짜 지정)</b>을 고르세요. 취합 담당자는 모든 신청, 신청자는 확인 전 본인 신청만 바꿀 수 있습니다.</li>
 </ul>
 <div class="mn-tip"><b>팁</b>관리자와 주문 취합 권한이 있는 사람은 홈 화면의 <b>샘플 신청</b> 타일에 미확인 건수가 빨간 숫자로 뜹니다. 타일을 누르면 신청 내역의 미확인 건만 바로 열립니다.</div>
 <div class="mn-note"><b>규칙</b>확인되기 전에는 신청자가 직접 수정·취소할 수 있고, <b>확인된 뒤에는 취합 담당자만</b> 바꿀 수 있습니다. 취소한 신청은 어디에도 반영되지 않습니다.</div>
@@ -4071,7 +4073,7 @@
 <p>🗂 기준정보 › 원물 · 부자재 · 소모품 · 반제품에 원물 자재를 등록하고 이카운트 품목코드를 입력해야 목록에 나옵니다. 코드를 비워 두면 "코드 미입력"으로 표시됩니다.</p></details>
 
 <details><summary>샘플을 신청했는데 발주취합 파일에 안 나와요</summary>
-<p>① 생산 방식이 <b>생산본부 생산</b>인지 확인하세요(연구실 생산은 발주취합에 들어가지 않습니다). ② 신청 내역의 <b>발주서 반영일</b>이 그 날짜인지 확인하세요. ③ 취소된 신청은 빠집니다. 다른 사람이 방금 신청했다면 <span class="mn-b">🔄 새로고침</span>을 누르세요.</p></details>
+<p>① 생산 방식이 <b>생산본부 생산</b>인지 확인하세요(연구실 생산은 발주취합에 들어가지 않습니다). ② 신청 내역의 <b>생산 구분</b>을 확인하세요(전일 생산이면 출고 전날 발주서에 들어갑니다). ③ 취소된 신청은 빠집니다. 다른 사람이 방금 신청했다면 <span class="mn-b">🔄 새로고침</span>을 누르세요.</p></details>
 
 <details><summary>쿠팡을 같은 날 두 번(오전·오후) 출고해요</summary>
 <p>같은 업체·같은 출고일로 다시 입력하면 <span class="mn-b">2차 출고로 구분</span>을 고르세요. 발주취합 파일·현황판·송품장에 줄이 따로 나오고, 소비기한이 1차보다 하루 늦게 표시됩니다.</p></details>
@@ -11099,6 +11101,8 @@ function mnShow(id, keepScroll) {
     const mainTbl = mkTbl(true), moreTbl = mkTbl(false);
     wrap.appendChild(mainTbl); more.appendChild(moreTbl);
     let nMore = 0;
+    // 직접 입력한 D-1 재고와 비교할 자동 계산값 (직전 영업일 가용 + 그날 생산량(수불장) − 그날 출고) — 가용 기준, 팩 (12/9)
+    let calcBase = {}; try{ calcBase = carryFrom(currentDateKey, 0); }catch(e){ console.error(e); }
     dict.forEach(item=>{
       const id = item.id;
       const row = document.createElement('tr');
@@ -11137,6 +11141,7 @@ function mnShow(id, keepScroll) {
       tag.textContent = '자동';
       tag.title = '직전 영업일의 전일 재고 + 그날 생산량 − 그날 출고로 자동 계산한 값입니다. 직접 입력하면 그 값이 우선합니다';
       tag.style.cssText = 'font-size:10.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:100px;padding:1px 7px;';
+      const cmp = document.createElement('span'); cmp.className = 'ps-cmp';   // 직접 입력값 옆: 자동 계산값과 차이
 
       const s1 = mkStock(stock.product, U, raw => {
         if(raw === ''){ delete stock.product[id]; delete stock.auto[id]; ensureCarryOver(currentDateKey); }   // 비우면 자동 계산으로
@@ -11170,6 +11175,13 @@ function mnShow(id, keepScroll) {
         if(PH) phTd.innerHTML = `<b>${toIn(carryRound((Number(stock.product[id]) || 0) + pend))}</b><small> ${U}</small>`;
         s1.input.style.background = isAuto ? 'var(--accent-soft)' : '';
         tag.style.display = isAuto ? '' : 'none';
+        if(hasV && !isAuto){   // 직접 입력: 가용 기준으로 자동 계산값과 비교
+          const calc = carryRound(calcBase[id] || 0), diff = carryRound((Number(stock.product[id]) || 0) - calc), dIn = toIn(Math.abs(diff));
+          cmp.style.display = '';
+          cmp.classList.toggle('off', Math.abs(diff) >= 0.005);
+          cmp.textContent = Math.abs(diff) < 0.005 ? `계산 ${toIn(calc)} · 같음` : `계산 ${toIn(calc)} · 차이 ${diff > 0 ? '+' : '−'}${dIn}`;
+          cmp.title = `자동 계산 = 직전 영업일 가용 재고 + 그날 생산량(D 생산량 · 월간 생산 수불장) − 그날 발주서 출고 (가용 기준, ${U}).\n입력한 가용 재고 − 계산값 = ${diff > 0 ? '+' : diff < 0 ? '−' : ''}${dIn}${U}. 차이가 나면 생산량 기입·출고 누락이나 재고 실사 차이를 확인하세요.`;
+        } else cmp.style.display = 'none';
         s1.upd(physMode && hasV ? carryRound((Number(stock.product[id]) || 0) + pend) : (stock.product[id] ?? 0));
         const need = Math.max(0, carryRound((shipped[id] || 0) - (Number(stock.product[id]) || 0)));
         s3.input.placeholder = need > 0 ? `필요 ${toIn(need)}${per > 0 ? '박스' : ''}` : U;
@@ -11180,7 +11192,7 @@ function mnShow(id, keepScroll) {
       // 칸마다 묶음(휴대폰에서는 이름 아래에 3칸으로 나란히, 칸 이름 표시)
       const field = (label, parts) => { const td = document.createElement('td'); const f = document.createElement('div'); f.className = 'ps-f'; const l = document.createElement('span'); l.className = 'ps-l'; l.textContent = label; f.append(l, ...parts); td.appendChild(f); return td; };
       row.appendChild(field(`D-2 재고(${U})`, [s2.input, s2.span]));
-      row.appendChild(field(`D-1 재고(${U})`, [s1.input, tag, s1.span]));
+      row.appendChild(field(`D-1 재고(${U})`, [s1.input, tag, s1.span, cmp]));
       if(PH){ row.appendChild(pdTd); row.appendChild(phTd); }
       row.appendChild(field(`D 생산량(${U})`, [s3.input, s3.span]));
 
@@ -19843,8 +19855,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   // 출고일과 다른 생산일이면 "생산 11/4(전일)" 같은 글, 같으면 ''
   function sampleProdDayText(r, it){
     const pd = sampleItemProdDay(r, it), sd = sampleDayKey(r.ship_at);
-    if(it && it.from_stock) return `재고 사용 ${Number(pd.slice(5, 7))}/${Number(pd.slice(8))}`;
-    if(pd === sd) return '';
+    if(pd === sd) return it && it.from_stock ? '재고에서 출고' : '';
     const n = sampleDayDiff(sd, pd);
     return `생산 ${Number(pd.slice(5, 7))}/${Number(pd.slice(8))}${n === 1 ? '(전일)' : n > 1 ? `(${n}일 전)` : ''}`;
   }
@@ -19987,8 +19998,16 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     return out;
   }
   const sampleIsParcel = r => /택배/.test((r && r.ship_method) || '');
-  // 생산 칸 선택지: 당일 / 전일 / 날짜 지정 / 재고에서 출고(생산 안 함 → 품목의 from_stock)
-  const SAMPLE_PD_OPTS = [['', '출고일 당일 생산'], ['prev', '전일 생산'], ['custom', '생산일 직접 선택'], ['stock', '재고에서 출고 (생산 안 함)']];
+  // 생산 칸 선택지 (12/9 정리): 당일 생산 / 전일 생산(전날 생산·피킹 → 출고 대기) / 재고에서 출고(가용재고에서 바로, 생산일 = 출고일 + from_stock) / 미리 생산(날짜 지정)
+  //  발주서 반영일(= 생산일)은 이 선택으로 자동으로 정해진다 — 날짜를 따로 고르지 않음
+  const SAMPLE_PD_OPTS = [['', '당일 생산'], ['prev', '전일 생산 (출고 대기)'], ['stock', '재고에서 출고 (가용재고)'], ['custom', '미리 생산 (날짜 지정)']];
+  // 품목 하나의 생산 구분: '' 당일 생산 / 'prev' 전일 생산 / 'stock' 재고에서 출고 / 'custom' 이틀 이상 전 생산
+  //  (예전에 '재고 출고'로 표시한 전날 생산 품목 = from_stock + 생산일 < 출고일 → 전일/미리 생산으로 봄. 재고 이월·출고 대기 계산도 같음)
+  function sampleItemMode(r, it){
+    const pd = sampleItemProdDay(r, it), sd = sampleDayKey(r.ship_at);
+    if(pd === sd) return it && it.from_stock ? 'stock' : '';
+    return pd === sampleAddDays(sd, -1) ? 'prev' : 'custom';
+  }
   const sampleNewItem = skuId => ({ skuId, packs: '', pm: sampleDefaultPm, pmEtc: '', pd: sampleDefaultPd, pdDate: '', on: true });
   // ① 품목 고르기: SKU를 단가그룹(없으면 '기타')별 칩으로 — 누르면 표에 넣고/삭제
   function sampleRenderPicker(){
@@ -20047,7 +20066,8 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     document.querySelectorAll('#sample-items .sample-pd-hint').forEach(el => {
       const it = sampleItems[Number(el.dataset.idx)];
       if(!it || !shipDay){ el.textContent = ''; return; }
-      if(it.pd === 'prev'){ const d = sampleAddDays(shipDay, -1); el.textContent = `= ${Number(d.slice(5, 7))}/${Number(d.slice(8))} 생산`; }
+      if(it.pd === 'prev'){ const d = sampleAddDays(shipDay, -1); el.textContent = `= ${Number(d.slice(5, 7))}/${Number(d.slice(8))} 생산 → 출고 대기`; }
+      else if(it.pd === 'stock') el.textContent = '출고일 발주서 · 가용재고에서';
       else if(it.pd === 'custom' && it.pdDate){ const n = sampleDayDiff(shipDay, it.pdDate); el.textContent = n < 0 ? '⚠ 출고일보다 늦음' : n > SAMPLE_PROD_DAYS_BACK ? `⚠ 출고 ${SAMPLE_PROD_DAYS_BACK}일 전까지만` : (n === 0 ? '출고일 당일' : `출고 ${n}일 전`); }
       else el.textContent = '';
     });
@@ -20103,7 +20123,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       const pmEtc = document.createElement('input'); pmEtc.type = 'text'; pmEtc.className = 'sample-pm-etc'; pmEtc.placeholder = '생산 방식 입력'; pmEtc.value = it.pmEtc || ''; pmEtc.style.display = it.pm === '기타' ? '' : 'none';
       pmSel.addEventListener('change', () => { it.pm = pmSel.value; pmEtc.style.display = it.pm === '기타' ? '' : 'none'; if(it.pm !== '기타') it.pmEtc = ''; });
       pmEtc.addEventListener('input', () => { it.pmEtc = pmEtc.value; }); pmTd.append(pmSel, pmEtc);
-      const pdTd = td(); pdTd.className = 'smp-pd-col'; const pdSel = document.createElement('select'); pdSel.className = 'sample-pd-sel'; pdSel.title = '샘플을 생산하는 날 (출고일시와 별개) 또는 재고에서 출고. 발주취합·집계에는 이 기준으로 반영됩니다';
+      const pdTd = td(); pdTd.className = 'smp-pd-col'; const pdSel = document.createElement('select'); pdSel.className = 'sample-pd-sel'; pdSel.title = '당일 생산: 출고일에 생산 · 전일 생산: 전날 생산(피킹) → 출고일까지 출고 대기 · 재고에서 출고: 생산 없이 출고일 가용재고에서 차감 · 미리 생산: 이틀 이상 전 생산. 발주서 반영일은 이 선택으로 자동으로 정해집니다';
       pdSel.innerHTML = SAMPLE_PD_OPTS.map(([v, t]) => `<option value="${v}" ${(it.pd || '') === v ? 'selected' : ''}>${t}</option>`).join('');
       const pdDate = document.createElement('input'); pdDate.type = 'date'; pdDate.className = 'sample-pd-date'; pdDate.value = it.pdDate || ''; pdDate.style.display = it.pd === 'custom' ? '' : 'none';
       const pdHint = document.createElement('span'); pdHint.className = 'sample-pd-hint sub'; pdHint.dataset.idx = i; pdHint.style.margin = '0';
@@ -20133,7 +20153,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       // 생산일: 당일이면 저장하지 않음(출고일과 같다는 뜻이라 출고일시를 나중에 바꿔도 맞음), 전일/직접 선택은 날짜로 저장
       let pdate = '';
       const fs = it.pd === 'stock';
-      if(fs) pdate = !it.pdDate || it.pdDate === shipDay ? '' : (it.pdDate < shipDay ? it.pdDate : sampleAddDays(shipDay, -1));   // 재고 출고: 정해 둔 생산일 유지 (출고일을 앞당겨 생산일이 더 늦어지면 출고 전날로)
+      if(fs) pdate = '';   // 재고에서 출고: 생산 없이 출고일 가용재고에서 (생산일 = 출고일)
       else if(it.pd === 'prev') pdate = sampleAddDays(shipDay, -1);
       else if(it.pd === 'custom'){
         pdate = it.pdDate || '';
@@ -20227,7 +20247,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     sampleItems = (r.items || []).map(i => {
       const m = sampleItemPm(r, i) || SAMPLE_PROD_METHODS[0];
       const pdk = sampleItemProdDay(r, i);
-      const pdf = i.from_stock ? { pd: 'stock', pdDate: i.production_date || '' } : pdk === shipDay0 ? { pd: '', pdDate: '' } : (pdk === sampleAddDays(shipDay0, -1) ? { pd: 'prev', pdDate: '' } : { pd: 'custom', pdDate: pdk });
+      const md0 = sampleItemMode(r, i), pdf = { pd: md0, pdDate: md0 === 'custom' ? pdk : '' };
       return Object.assign(SAMPLE_PROD_METHODS.includes(m) ? { skuId: i.skuId, packs: i.packs, pm: m, pmEtc: '' } : { skuId: i.skuId, packs: i.packs, pm: '기타', pmEtc: m }, pdf, { on: true });
     });
     if(sampleItems.length) sampleDefaultPm = sampleItems[0].pm === '기타' ? SAMPLE_PROD_METHODS[0] : sampleItems[0].pm;
@@ -20390,17 +20410,22 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(sampleCanDelete(r)) a.push({ label: '완전 삭제', short: '삭제', cls: 'btn-danger', fn: () => sampleDelete(r) });
     return a;
   }
-  // ── 발주서 반영일 (= 생산일): 신청 건을 어느 날짜의 발주취합(샘플 행)·집계에 넣을지. 목록에서 바로 지정 ──
-  //  품목마다 저장되는 production_date 를 그 신청의 모든 품목에 한 번에 적용 (출고일과 같으면 저장하지 않음 = 출고일 당일)
+  // ── 생산 구분 → 발주서 반영일 (= 생산일): 어느 날짜의 발주취합(샘플 행)·집계에 넣을지는 생산 구분으로 자동으로 정해짐 (12/9) ──
   function sampleReqProdDays(r){ return [...new Set((r.items || []).map(i => sampleItemProdDay(r, i)))].sort(); }
   const sampleFmtDay = k => { const [y, m, d] = k.split('-').map(Number); return `${m}/${d}(${sampleWD[new Date(y, m - 1, d).getDay()]})`; };
-  async function sampleSetProdDay(r, day){
-    const shipDay = sampleDayKey(r.ship_at);
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(day || '')){ toast('발주서 반영일을 선택해주세요'); return false; }
-    if(day > shipDay){ toast('발주서 반영일은 출고일보다 늦을 수 없습니다'); return false; }
-    if(day < sampleAddDays(shipDay, -SAMPLE_PROD_DAYS_BACK)){ toast(`발주서 반영일은 출고일 ${SAMPLE_PROD_DAYS_BACK}일 전까지만 지정할 수 있습니다`); return false; }
+  // 신청 전체의 생산 구분을 한 번에 바꿈 (목록의 '생산 구분' 칸): '' 당일 생산 / 'prev' 전일 생산 / 'stock' 재고에서 출고
+  //  발주서 반영일(= 품목의 production_date)은 구분에 따라 자동: 당일·재고 = 출고일(저장 안 함), 전일 = 출고 전날
+  async function sampleSetMode(r, mode){
+    if(!['', 'prev', 'stock'].includes(mode)) return false;
     if(await sampleLabGuard(r.id)){ sampleRenderList(); return false; }
-    const items = (r.items || []).map(i => { const o = Object.assign({}, i); if(day === shipDay) delete o.production_date; else o.production_date = day; return o; });
+    const shipDay = sampleDayKey(r.ship_at), prevDay = sampleAddDays(shipDay, -1);
+    const items = (r.items || []).map(i => {
+      const o = Object.assign({}, i);
+      delete o.from_stock; delete o.production_date;
+      if(mode === 'prev') o.production_date = prevDay;
+      else if(mode === 'stock') o.from_stock = true;
+      return o;
+    });
     let done = false;
     try{
       // 신청자는 확인 전(신청 상태)일 때만, 주문 취합은 취소된 건만 아니면 가능 — 서버 조건으로 한 번 더 확인
@@ -20408,68 +20433,44 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       if(!out.length) toast('이미 확인되었거나 취소된 신청이라 바꿀 수 없습니다');
       else {
         done = true;
-        await writeLog('sample_prod_day', `샘플 발주서 반영일 변경: ${r.requester_name} ${sampleFmtShip(r.ship_at)} → ${day}`);
-        toast(`발주서 반영일을 ${sampleFmtDay(day)}로 바꿨습니다 — 그날 발주취합(샘플 행)과 집계에 들어갑니다`);
+        const lab = SAMPLE_MODE_LABEL[mode];
+        await writeLog('sample_prod_mode', `샘플 생산 구분 변경: ${r.requester_name} ${sampleFmtShip(r.ship_at)} → ${lab}`);
+        toast(mode === 'prev' ? `전일 생산으로 바꿨습니다 — ${sampleFmtDay(prevDay)} 발주서에 생산, ${sampleFmtDay(shipDay)} 출고까지 출고 대기`
+          : mode === 'stock' ? `재고에서 출고로 바꿨습니다 — ${sampleFmtDay(shipDay)} 발주서에 (재고 사용) 줄로 들어가고 가용재고에서 빠집니다`
+          : `당일 생산으로 바꿨습니다 — ${sampleFmtDay(shipDay)} 발주서에 생산으로 들어갑니다`);
       }
     }catch(e){ toast(e.message); }
     await sampleLoad(); sampleRenderList();
     return done;
   }
-  // 신청 전체를 '재고 출고'로 표시/해제 — 표시하면 출고 전날 생산(생산일 = 출고일 −1, 이미 앞날로 정해 뒀으면 그대로) + 출고일 발주서에 (재고 사용) 줄
-  //  해제하면 출고일 당일 생산으로 되돌림. 생산일을 출고일로 바꾸면 '생산 없이 있는 재고로 출고'
-  async function sampleSetFromStock(r, on){
-    if(await sampleLabGuard(r.id)){ sampleRenderList(); return false; }
-    const shipDay = sampleDayKey(r.ship_at), prevDay = sampleAddDays(shipDay, -1);
-    const items = (r.items || []).map(i => {
-      const o = Object.assign({}, i);
-      if(on){ o.from_stock = true; if(!(o.production_date && o.production_date < shipDay)) o.production_date = prevDay; }
-      else { delete o.from_stock; delete o.production_date; }
-      return o;
-    });
-    let done = false;
-    try{
-      const out = await samplePatch(r.id, { items }, sampleCan('collect') ? '&status=neq.취소' : '&status=eq.신청');
-      if(!out.length) toast('이미 확인되었거나 취소된 신청이라 바꿀 수 없습니다');
-      else { done = true; await writeLog('sample_from_stock', `샘플 재고에서 출고 ${on ? '표시' : '해제'}: ${r.requester_name} ${sampleFmtShip(r.ship_at)}`); toast(on ? `재고 출고로 표시했습니다 — ${sampleFmtDay(prevDay)} 발주서에 생산, ${sampleFmtDay(shipDay)} 발주서에 (재고 사용) 줄로 들어갑니다` : '재고 출고를 해제했습니다 — 출고일 당일 생산으로 들어갑니다'); }
-    }catch(e){ toast(e.message); }
-    await sampleLoad(); sampleRenderList();
-    return done;
-  }
-  // 목록의 발주서 반영일 칸: 바꿀 수 있는 사람에게는 날짜 입력, 아니면 글자로
+  const SAMPLE_MODE_LABEL = { '': '당일 생산', prev: '전일 생산', stock: '재고에서 출고', custom: '미리 생산' };
+  // 목록의 생산 구분 칸: 바꿀 수 있는 사람에게는 선택 칸, 아니면 글자로. 아래에 발주서 반영일(출고일과 다를 때)
   function sampleProdDayControl(r){
     const box = document.createElement('div');
+    const items = r.items || [];
+    if(!items.length) return box;
     const shipDay = sampleDayKey(r.ship_at), days = sampleReqProdDays(r);
-    const mixed = days.length > 1, cur = days.length === 1 ? days[0] : '';
-    if(!days.length) return box;
+    const modes = [...new Set(items.map(i => sampleItemMode(r, i)))];
+    const cur = modes.length === 1 ? modes[0] : 'mixed';
+    const curLabel = cur === 'mixed' ? '품목별로 다름' : cur === 'custom' ? `미리 생산 ${sampleFmtDay(days[0])}` : SAMPLE_MODE_LABEL[cur];
     if(sampleCanEditRow(r)){
-      const inp = document.createElement('input');
-      inp.type = 'date'; inp.className = 'sample-pd-quick'; inp.value = cur;
-      inp.min = sampleAddDays(shipDay, -SAMPLE_PROD_DAYS_BACK); inp.max = shipDay;
-      inp.title = '이 신청을 어느 날짜의 발주취합(샘플 행)·집계에 넣을지 정합니다. 모든 품목에 적용됩니다 (출고일보다 늦을 수 없고, 출고일 ' + SAMPLE_PROD_DAYS_BACK + '일 전까지). 발주취합에는 생산본부 생산 품목만 들어갑니다';
-      inp.addEventListener('change', async () => {
-        if(!inp.value || inp.value === cur){ inp.value = cur; return; }
-        inp.disabled = true;
-        const done = await sampleSetProdDay(r, inp.value);   // 저장하면 목록을 다시 그림
-        if(!done){ inp.value = cur; inp.disabled = false; }   // 날짜가 범위 밖이면 원래 값으로
+      const sel = document.createElement('select'); sel.className = 'sample-pd-quick';
+      sel.title = '당일 생산: 출고일 발주서에 생산 · 전일 생산: 전날 발주서에 생산(피킹) → 출고일까지 출고 대기 · 재고에서 출고: 생산 없이 출고일 발주서에 (재고 사용) 줄, 가용재고에서 차감. 모든 품목에 적용됩니다 (품목별로 다르게 하려면 [수정]의 생산 칸)';
+      const opts = [['', '당일 생산'], ['prev', '전일 생산'], ['stock', '재고에서 출고']];
+      if(cur === 'mixed' || cur === 'custom') opts.unshift([cur, curLabel]);
+      sel.innerHTML = opts.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}${v === 'mixed' || v === 'custom' ? ' disabled' : ''}>${escapeHtml(t)}</option>`).join('');
+      sel.addEventListener('change', async () => {
+        if(sel.value === cur) return;
+        sel.disabled = true;
+        const done = await sampleSetMode(r, sel.value);   // 저장하면 목록을 다시 그림
+        if(!done){ sel.value = cur; sel.disabled = false; }
       });
-      box.appendChild(inp);
+      box.appendChild(sel);
     } else {
-      const t = document.createElement('div');
-      t.textContent = mixed ? '' : sampleFmtDay(cur);
-      box.appendChild(t);
+      const t = document.createElement('div'); t.textContent = curLabel; box.appendChild(t);
     }
-    const fsAll = (r.items || []).length && (r.items || []).every(i => i.from_stock);
-    if(sampleCanEditRow(r)){
-      const lb = document.createElement('label'); lb.className = 'sample-fs-quick'; lb.title = '재고로 출고 — 출고 전날 발주서에 생산 지시, 출고일 발주서에 (재고 사용) 줄(출고 시각이 지나면 출고 완료)로 들어갑니다. 생산일은 왼쪽 날짜로 바꿀 수 있고, 출고일과 같게 두면 생산 없이 있는 재고로 출고';
-      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!fsAll;
-      cb.addEventListener('change', async () => { cb.disabled = true; const ok = await sampleSetFromStock(r, cb.checked); if(!ok){ cb.checked = !cb.checked; cb.disabled = false; } });
-      const fsSome = !fsAll && (r.items || []).some(i => i.from_stock);
-      if(fsSome){ cb.indeterminate = true; lb.title = '일부 품목만 재고 출고입니다 (품목별 설정은 [수정]의 생산 칸). 체크하면 모든 품목을 재고 출고로 바꿉니다'; }
-      lb.append(cb, document.createTextNode(fsSome ? ' 일부 재고' : ' 재고 출고'));
-      box.appendChild(lb);
-    } else if((r.items || []).some(i => i.from_stock)){ const t = document.createElement('div'); t.className = 'sample-pd-quick-note'; t.textContent = fsAll ? '재고 출고' : '일부 재고'; box.appendChild(t); }
-    const n = cur ? sampleDayDiff(shipDay, cur) : 0;
-    const note = mixed ? '품목별로 다름 (' + days.map(sampleFmtDay).join(', ') + ')' : n === 1 ? '출고 전일' : n > 1 ? `출고 ${n}일 전` : '';
+    const early = days.filter(d => d !== shipDay);
+    const note = cur === 'mixed' ? '반영 ' + days.map(sampleFmtDay).join(', ') : early.length ? `${sampleFmtDay(early[0])} 생산 → 출고 대기` : cur === 'stock' ? '가용재고에서 차감' : '';
     if(note){ const nd = document.createElement('div'); nd.className = 'sample-pd-quick-note'; nd.textContent = note; box.appendChild(nd); }
     return box;
   }
@@ -20483,7 +20484,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   // 신청 내역 표(PC) 정렬: 머리글을 누르면 그 열 기준으로 정렬 (다시 누르면 반대 방향)
   let sampleSort = { key: null, dir: 1 };
   const SAMPLE_COLS = [
-    { key: 'ship', label: '출고일시' }, { key: 'pd', label: '발주서 반영일' }, { key: 'method', label: '출고 방식' }, { key: 'who', label: '신청자' },
+    { key: 'ship', label: '출고일시' }, { key: 'pd', label: '생산 구분' }, { key: 'method', label: '출고 방식' }, { key: 'who', label: '신청자' },
     { key: 'dept', label: '요청 부서' }, { key: 'pm', label: '생산 방식' }, { key: null, label: '샘플 품목 (팩 · 박스)' },
     { key: null, label: '비고' }, { key: 'status', label: '상태' }, { key: 'confirmer', label: '확인자' }, { key: null, label: '처리' }
   ];
@@ -20614,7 +20615,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
         <div class="sample-btns"></div>`;
       const pdr = card.querySelector('.sample-pdrow');
       if(r.status === '취소') pdr.remove();
-      else { const lb = document.createElement('span'); lb.textContent = '발주서 반영일'; pdr.append(lb, sampleProdDayControl(r)); }
+      else { const lb = document.createElement('span'); lb.textContent = '생산 구분'; pdr.append(lb, sampleProdDayControl(r)); }
       const btns = card.querySelector('.sample-btns');
       sampleAppendButtons(btns, r, false);
       if(!btns.children.length) btns.remove();
