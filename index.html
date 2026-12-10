@@ -25855,18 +25855,20 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     for(const d of planDays){ try{ await spLoad(d); }catch(e){ /* 배차 정보 없이 */ } }
     const planOn = {}, planOf = (d, co) => ((d === dateKey ? plan : (planOn[d] = planOn[d] || spPlanForFill(d, [])))[co]) || {};
     // 출고일 지정 업체 (쿠팡 등): 소비기한 = 출고일 + 4일 + (차수 − 1)일 · 미리 생산(pre)은 쿠팡 아래에 납품일 표시
+    // 출고 건의 납품일(받는 쪽 · 이카운트 매출 일자) → 'SP납품일 12/12(토)' (12/10: 현장 피킹 확인용, 납품담당 칸에 수기로 적던 것 대신)
+    const dlvText = (dk, ids) => { const ds = [...new Set((ids || []).map(id => (dispatchByDate[dk] || []).find(x => x.id === id)).filter(Boolean).map(dispDeliverOf).filter(Boolean))].sort(); return ds.length ? 'SP납품일 ' + ds.map(shortDate).join(', ') : ''; };
     const disp = (built.dispatchRows || []).slice().sort((a, b) => (a.pre ? 1 : 0) - (b.pre ? 1 : 0) || String(a.company).localeCompare(String(b.company)) || String(a.warehouse).localeCompare(String(b.warehouse)) || String(a.shipDate).localeCompare(String(b.shipDate)) || (a.seq || 1) - (b.seq || 1)).map(gr => {
       const r = toRow({ name: gr.company, colQty: gr.colQty, planKey: '#none' });
       if(gr.pre){ const p = planOf(gr.shipDate, gr.company); return Object.assign(r, { company: gr.company, warehouse: '', shipDate: gr.shipDate, seq: 1, pre: true, shelf: p.note || '', pending: false, plan: { driver: p.driver || '', load: p.load || '', stock: '', note: p.note || '' } }); }
       const [y, m, d] = String(gr.shipDate).split('-').map(Number), ex = new Date(y, m - 1, d + 4 + (Math.max(1, Number(gr.seq) || 1) - 1));
       const dispKey = dispPlanKey(gr.company, gr.warehouse, gr.shipDate, gr.seq), pd = planOf(dateKey, dispKey);   // 집계표 현황판에서 수정한 값 (생산일 배차·적재에 저장)
-      return Object.assign(r, { company: /쿠팡/i.test(gr.company) ? 'coupang' : gr.company, warehouse: gr.warehouse || '', shipDate: gr.shipDate, seq: gr.seq || 1, dispKey, dispIds: gr.ids || [], shelf: `소비기한 : ${ex.getMonth() + 1}월 ${ex.getDate()}일까지` + (gr.pending ? ' · 수량 미정 (발주 확정 전)' : ''), pending: !!gr.pending, plan: { driver: pd.driver || '명일출고', load: pd.load || 'kpp', stock: pd.stockText || '', note: '' } });
+      return Object.assign(r, { company: /쿠팡/i.test(gr.company) ? 'coupang' : gr.company, warehouse: gr.warehouse || '', shipDate: gr.shipDate, seq: gr.seq || 1, dispKey, dispIds: gr.ids || [], shelf: [dlvText(dateKey, gr.ids), `소비기한 : ${ex.getMonth() + 1}월 ${ex.getDate()}일까지` + (gr.pending ? ' · 수량 미정 (발주 확정 전)' : '')].filter(Boolean).join(' · '), pending: !!gr.pending, plan: { driver: pd.driver || '명일출고', load: pd.load || 'kpp', stock: pd.stockText || '', note: '' } });
     });
     // 출고 대기 (오늘 아침 창고에 있는데 아직 안 나간 것: 미리 생산 발주 · 쿠팡 등 · 명일 출고) — 합계·생산 수량에는 안 들어감
     const pend = pendG.filter(x => Object.keys(x.colQty).length).map(x => {
       const r = toRow({ name: x.company, colQty: x.colQty, planKey: '#none' });
       const p = x.kind === 'disp' ? planOf(x.prodDate, dispPlanKey(x.company, x.warehouse, x.shipDate, x.seq)) : x.kind === 'smp' ? (x.smp || {}) : planOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company);
-      return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, ids: x.ids || [], packs: x.packs || {}, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', p.note || ''].filter(Boolean).join(' / ') } });
+      return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, ids: x.ids || [], packs: x.packs || {}, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', x.kind === 'disp' ? dlvText(x.prodDate, x.ids) : '', p.note || ''].filter(Boolean).join(' / ') } });
     });
     // 품목 열별 합계(발주 + 출고일 지정) · 전일 재고
     const col15 = {};
