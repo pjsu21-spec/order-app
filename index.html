@@ -25856,7 +25856,9 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const planOn = {}, planOf = (d, co) => ((d === dateKey ? plan : (planOn[d] = planOn[d] || spPlanForFill(d, [])))[co]) || {};
     // 출고일 지정 업체 (쿠팡 등): 소비기한 = 출고일 + 4일 + (차수 − 1)일 · 미리 생산(pre)은 쿠팡 아래에 납품일 표시
     // 출고 건의 납품일(받는 쪽 · 이카운트 매출 일자) → 'SP납품일 12/12(토)' (12/10: 현장 피킹 확인용, 납품담당 칸에 수기로 적던 것 대신)
-    const dlvText = (dk, ids) => { const ds = [...new Set((ids || []).map(id => (dispatchByDate[dk] || []).find(x => x.id === id)).filter(Boolean).map(dispDeliverOf).filter(Boolean))].sort(); return ds.length ? 'SP납품일 ' + ds.map(shortDate).join(', ') : ''; };
+    //  머리말은 창고 이름에서 (12/10): '투맛토(SP창고)' → 'SP납품일' · 괄호가 없으면 '창고명 납품일' · 창고가 없으면 '납품일'
+    const dlvLabel = wh => { const w = String(wh || '').trim(), m = /\(([^)]+?)\s*창고\)/.exec(w) || /\(([^)]+)\)/.exec(w); return m ? m[1].trim() + '납품일' : w ? w + ' 납품일' : '납품일'; };
+    const dlvText = (dk, ids) => { const es = (ids || []).map(id => (dispatchByDate[dk] || []).find(x => x.id === id)).filter(Boolean); const ds = [...new Set(es.map(dispDeliverOf).filter(Boolean))].sort(); return ds.length ? dlvLabel((es[0] || {}).warehouse) + ' ' + ds.map(shortDate).join(', ') : ''; };
     const disp = (built.dispatchRows || []).slice().sort((a, b) => (a.pre ? 1 : 0) - (b.pre ? 1 : 0) || String(a.company).localeCompare(String(b.company)) || String(a.warehouse).localeCompare(String(b.warehouse)) || String(a.shipDate).localeCompare(String(b.shipDate)) || (a.seq || 1) - (b.seq || 1)).map(gr => {
       const r = toRow({ name: gr.company, colQty: gr.colQty, planKey: '#none' });
       if(gr.pre){ const p = planOf(gr.shipDate, gr.company); return Object.assign(r, { company: gr.company, warehouse: '', shipDate: gr.shipDate, seq: 1, pre: true, shelf: p.note || '', pending: false, plan: { driver: p.driver || '', load: p.load || '', stock: '', note: p.note || '' } }); }
