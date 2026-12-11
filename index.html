@@ -317,6 +317,18 @@
   .lab-st-done{ background:#e3f4e8; color:#1e7a3c; }
   .pr-xl td.pr-xl-n{ text-align:right; color:#444; }
   .pr-xl .pr-xl-y{ background:#fff59d; font-weight:700; }
+  /* 📊 주간 생산 보고 */
+  .wk-title{ font-size:15px; font-weight:700; margin:4px 0 8px; }
+  .wk-wrap{ display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; }
+  .wk-left{ overflow-x:auto; max-width:100%; }
+  .wk-right{ min-width:300px; }
+  .wk-rt{ font-weight:700; font-size:13px; margin:2px 0 4px; }
+  .wk-right .lg-wt{ margin-bottom:12px; }
+  .wk-l td.off{ color:#b5aca5; background:#faf8f6; }
+  .wk-l th.wk-g{ text-align:center; vertical-align:middle; background:var(--accent-soft); color:var(--accent); }
+  .wk-l td.wk-t{ font-weight:700; background:#faf6f2; }
+  .wk-l tr.wk-sub td, .wk-l tr.wk-sub th{ font-weight:700; background:#f6f2ee; }
+  .wk-right td.wk-kv{ font-weight:700; min-width:80px; }
   /* 📒 월간 생산 수불장 */
   .lg-weeks{ display:flex; flex-wrap:wrap; gap:8px 12px; margin:0 0 10px; }
   .lg-wb{ border-collapse:collapse; font-size:12px; width:auto !important; flex:0 0 auto; }
@@ -2176,7 +2188,7 @@
         <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">
           생산본부가 엑셀로 쓰던 <b>월간 생산 수불장</b>을 시스템 자료로 채웁니다. 날짜 칸은 그 달 1~31일(발주·생산일 기준), 마지막 칸은 월 합계(재고는 마지막 값, 비율은 월 전체로 계산)입니다.<br>
           <b>자동</b>: ① 원물 사용량 — 500g은 <b>생산일보 생산지시 작업kg</b>, 150g은 생산 팩 × 0.15kg · ② 투맛토 500g×4·③ 150g 생산실적 — 출고 = 그날 발주(샘플 동봉 포함) + 출고한 샘플, 재고 = 전일 재고 + 생산 − 출고(생산량을 적은 날은 그 값), <b>BOX(생산)</b> = 출고 + 재고 − 전일 재고(엑셀과 같은 식) · ④ 용과(투래곤후르츠) · ⑤ 가공kg(500g 팩 × 0.5kg + 150g 팩 × 0.15kg) · ⑥ loss = 1 − 가공kg ÷ 원물kg, 불량율 = 1 − 가공합계 ÷ 사용량 · ⑧ 원물/품질 <b>입고량</b> = 원물선별 원물입고(사입처별).<br>
-          <b>직접 입력</b>: ⑦ 챔버 가동 횟수, ⑧ 3kg 포장 · 포장 외 출고 · 가공 · 재고(실사), 전월 재고. 원물 입고량은 ⑧ 가공 합계(없으면 그날 사용량)가 기본입니다.<br>
+          <b>직접 입력</b>: ⑦ 챔버 가동 횟수, ⑨ 작업 · 인원(맛별 실제 작업시간(분) · 투입 인원 · 생산계획 달성률 · 납기 준수율(% 숫자, 비우면 100%) · 고객 클레임 — 아래 📊 주간 생산 보고에 그대로 들어감), ⑧ 3kg 포장 · 포장 외 출고 · 가공 · 재고(실사), 전월 재고. 원물 입고량은 ⑧ 가공 합계(없으면 그날 사용량)가 기본입니다.<br>
           칸을 누르면 수정할 수 있습니다 — <b>방향키</b>로 위·아래·옆 칸 이동(엑셀처럼, 입력 칸 안을 누르거나 F2를 누르면 ←→는 글자 사이 이동) · <b>Enter</b> 아래 칸 · <b>Tab</b> 오른쪽 칸 · <b>Esc</b> 취소. 수정한 칸은 <b style="color:#1f5fbf;">파란 굵은 글씨</b>, 비우고 저장하면 자동값으로 돌아갑니다. 생산/물류 권한이 있는 직원이 수정할 수 있고, 같이 적어도 서로 덮어쓰지 않습니다. <b>📥 엑셀</b>은 같은 배치로 내려받습니다.
         </div></details>
         <div class="row" style="margin:6px 0;align-items:center;">
@@ -2186,6 +2198,28 @@
           <span class="sub" id="lg-meta" style="margin:0;"></span>
         </div>
         <div id="lg-body"></div>
+      </div>
+    </details>
+  </div>
+  <div class="card" id="wk-card">
+    <details id="wk-fold">
+      <summary style="cursor:pointer; font-size:16px; font-weight:700; color:var(--fg);">📊 주간 생산 보고 <span class="badge">수불장 자료로 자동 · 일~금</span></summary>
+      <div style="margin-top:10px;">
+        <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">
+          생산본부 엑셀 <b>주간 생산 보고</b>와 같은 내용을 위 <b>📒 월간 생산 수불장</b> 자료로 자동으로 만듭니다 — 따로 입력하지 않습니다. 보고일(금요일)을 고르면 그 주 <b>일~금</b> 6일이 나옵니다(토요일은 들어가지 않음).<br>
+          <b>어디서 오나</b>: 원물 사용(맛별 kg) = 수불장 ① 원물 사용량 · 제품생산(kg) = ⑤ 가공kg · 챔버 가동 횟수 = ⑦ · 실제 작업시간 · 투입 인원 · 생산계획 달성률 · 납기 준수율 · 고객 클레임 = ⑨ 작업 · 인원 · 원물 품질 = ⑧ 원물 / 품질(사입처별 입고량 · 부적합량).<br>
+          <b>계산</b>: 가동률 = 그날 원물 사용량 ÷ 가동률 기준(kg) · 표준 시간 = 챔버 횟수가 있으면 40분 + (횟수 − 1) × 20분 · 공손율 = 1 − 표준 시간 ÷ 실제 시간 · 시간당 생산량 = 원물 사용량 ÷ 실제 시간(h) · 인당 생산성 = 원물 사용량 ÷ 투입 인원 · 완제품 불량률 = 원물 ÷ 제품 − 1 · 공손kg = 원물 − 제품.
+          달성률 · 납기 준수율은 비워 두면 생산한 날 100%로 봅니다. 숫자를 고치려면 위 수불장 칸을 고친 뒤 ↻ 새로고침.
+        </div></details>
+        <div class="row" style="margin:6px 0;align-items:center;flex-wrap:wrap;gap:6px;">
+          <span class="sub" style="margin:0;">보고일</span><input type="date" id="wk-date">
+          <button type="button" class="btn-ghost small-btn" id="wk-reload">↻ 새로고침</button>
+          <button type="button" class="btn-ghost small-btn" id="wk-xlsx">📥 엑셀</button>
+          <button type="button" class="btn-ghost small-btn" id="wk-print">🖨 인쇄</button>
+          <span class="sub" style="margin:0 0 0 8px;">가동률 기준</span><input type="number" id="wk-cap" min="1" step="100" style="width:80px;"><span class="sub" style="margin:0;">kg/일</span>
+          <span class="sub" id="wk-meta" style="margin:0;"></span>
+        </div>
+        <div id="wk-body"></div>
       </div>
     </details>
   </div>
@@ -29422,17 +29456,25 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       calc({ k: 'vt_bad', sec: 'vtot', b: '종합', c: '부적합량', unit: 'kg', dec: 0 }, S('bad'));
       calc({ k: 'vt_end', sec: 'vtot', b: '종합', c: '재고(실사)', unit: 'kg', dec: 0, tot: 'last' }, S('vend'));
     }
+    // ⑨ 작업 · 인원 (직접 입력) — 📊 주간 생산 보고에 쓰임 (12/11). 달성률·납기 준수율은 비우면 보고서에서 100%
+    const WT = LG_FLAV.map(([k, nm]) => row({ k: `wt_${k}`, sec: 'work', a: '실제 작업시간', b: nm, unit: '분', dec: 0 }, () => undefined));
+    calc({ k: 'wt_sum', sec: 'work', a: '실제 시간 합계', unit: '분', dec: 0, sub: true }, d => { const v = sumR(WT, d); return v == null ? undefined : v; });
+    row({ k: 'crew', sec: 'work', a: '투입 인원', unit: '명', dec: 0, tot: 'avg' }, () => undefined);
+    row({ k: 'plan_rate', sec: 'work', a: '생산계획 달성률', unit: '%', pctIn: true, tot: 'avg' }, () => undefined);
+    row({ k: 'ontime', sec: 'work', a: '납기 준수율', unit: '%', pctIn: true, tot: 'avg' }, () => undefined);
+    row({ k: 'claim', sec: 'work', a: '고객 클레임', unit: '건', dec: 0 }, () => undefined);
     // 원물 입고량 기본값 = 원물/품질 가공 합계 (없으면 그날 사용량) · 현 재고 = 전월 재고 + 입고 − 사용
     const procTot = d => { const v = sumR(V.map(x => x.pp), d); return v; };
     days.forEach(d => { if(inRaw.ovd[d]) return; const p = procTot(d); const a = p != null ? p : val(use, d); inRaw.auto[d] = a == null ? undefined : lgR(a, 1); inRaw.vals[d] = inRaw.auto[d]; });
     { let cur = inRaw.D == null ? 0 : Number(inRaw.D), started = false; days.forEach(d => { const i2 = val(inRaw, d), u = val(use, d); if(i2 == null && u == null){ stockRaw.vals[d] = started ? undefined : undefined; return; } started = true; cur += (i2 || 0) - (u || 0); stockRaw.auto[d] = lgR(cur, 1); if(!stockRaw.ovd[d]) stockRaw.vals[d] = stockRaw.auto[d]; }); }
     // 구역 순서대로 (같은 구역 안에서는 만든 순서) — 원물 사용량을 맨 위로 (생산본부 엑셀 수불장과 같은 배치, 12/11)
-    const ORDER = ['raw', 'prod', 'p15', 'dragon', 'kg', 'loss', 'chamber', 'vend', 'vtot'];
+    const ORDER = ['raw', 'prod', 'p15', 'dragon', 'kg', 'loss', 'chamber', 'vend', 'vtot', 'work'];
     rows.sort((x, y) => ORDER.indexOf(x.sec) - ORDER.indexOf(y.sec));
     // 합계 열
     rows.forEach(r => {
       if(r.tot === 'sum'){ let t = 0, any = false; days.forEach(d => { const v = val(r, d); if(v != null){ t += v; any = true; } }); r.total = any ? lgR(t, r.dec) : null; }
       else if(r.tot === 'last'){ let l = null; days.forEach(d => { const v = val(r, d); if(v != null) l = v; }); r.total = l; }
+      else if(r.tot === 'avg'){ let t = 0, n2 = 0; days.forEach(d => { const v = val(r, d); if(v != null){ t += v; n2++; } }); r.total = n2 ? lgR(t / n2, 4) : null; }
       else if(r.tot === 'rate' && r.rate){ let a = 0, b = 0; days.forEach(d => { a += r.rate.num(d) || 0; b += r.rate.den(d) || 0; }); r.total = b ? lgR(1 - a / b, 4) : null; if(r.k.startsWith('v_') || r.k === 'vt_badr') r.total = b ? lgR(a / b, 4) : null; }
       else r.total = null;
     });
@@ -29456,7 +29498,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const p = Math.pow(10, r.dec); const x = Math.round(Number(v) * p) / p;
     return x.toLocaleString('ko-KR', { maximumFractionDigits: r.dec });
   };
-  const LG_SEC = { raw: '① 원물 사용량 (kg)', prod: '② 생산실적 — 투맛토 500g×4 (박스)', p15: '③ 생산실적 — 투맛토 150g (팩)', dragon: '④ 용과 (투래곤후르츠)', kg: '⑤ 가공kg · 원물kg', loss: '⑥ loss · 불량율', chamber: '⑦ 챔버 가동 횟수', vend: '⑧ 원물 / 품질 (사입처별)', vtot: '⑧ 원물 / 품질 — 종합' };
+  const LG_SEC = { raw: '① 원물 사용량 (kg)', prod: '② 생산실적 — 투맛토 500g×4 (박스)', p15: '③ 생산실적 — 투맛토 150g (팩)', dragon: '④ 용과 (투래곤후르츠)', kg: '⑤ 가공kg · 원물kg', loss: '⑥ loss · 불량율', chamber: '⑦ 챔버 가동 횟수', vend: '⑧ 원물 / 품질 (사입처별)', vtot: '⑧ 원물 / 품질 — 종합', work: '⑨ 작업 · 인원 (📊 주간 생산 보고용 — 달성률·납기 준수율은 비우면 100%)' };
   function lgRender(){
     const box = document.getElementById('lg-body'); if(!box) return;
     if(LG.busy && !LG.rows){ box.innerHTML = '<div class="sub">불러오는 중… (생산일보·원물선별 자료를 읽습니다)</div>'; return; }
@@ -29538,7 +29580,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const k = td.dataset.k, d = td.dataset.d, cur = (((LG.doc || {}).cells || {})[k] || {})[d];
     const r = LG.rows.rows.find(x => x.k === k); if(!r) return;
     const show = cur != null && cur !== '' ? cur : (d === 'D' ? (r.D ?? '') : (r.vals[d] ?? ''));
-    const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.className = 'lg-in'; inp.value = show === '' ? '' : (r.unit === '%' ? Number(show) : show);
+    const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.className = 'lg-in'; inp.value = show === '' ? '' : (r.unit === '%' ? (r.pctIn ? lgR(Number(show) * 100, 2) : Number(show)) : show);
     td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
     let done = false;
     const finish = async save => {
@@ -29547,7 +29589,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       const raw = inp.value.trim();
       const autoV = d === 'D' ? undefined : r.auto[d];
       // 자동값과 같으면 수정한 값으로 남기지 않음
-      const nv = raw === '' ? '' : Number(raw.replace(/,/g, ''));
+      const nv0 = raw === '' ? '' : Number(raw.replace(/[,%\s]/g, ''));
+      const nv = (r.pctIn && nv0 !== '' && isFinite(nv0)) ? lgR(nv0 / 100, 4) : nv0;   // 달성률 등은 % 숫자로 적음 (100 = 100%)
       if(raw !== '' && !isFinite(nv)){ toast('숫자를 넣어주세요'); lgRender(); return; }
       if(r.prod){   // 생산 칸 → 전일재고 D 생산량
         if(r.ovd[d] && raw !== '' && Math.abs(Number(r.vals[d]) - nv) < 1e-9){ lgRender(); return; }
@@ -29688,6 +29731,222 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     if(mi) mi.addEventListener('change', () => { if(/^\d{4}-\d{2}$/.test(mi.value)){ LG.month = mi.value; lgOpen(); } });
     const rf = document.getElementById('lg-reload'); if(rf) rf.addEventListener('click', () => lgOpen(true));
     const xb = document.getElementById('lg-xlsx'); if(xb) xb.addEventListener('click', () => lgXlsx().catch(e => toast('엑셀을 만들지 못했습니다: ' + (e.message || e))));
+  })();
+
+  // ══════════════════ 📊 주간 생산 보고 (생산본부 엑셀 '주간 생산 보고' — 시트 하나 = 한 주 일~금) ══════════════════
+  //  따로 입력하지 않음: 위 📒 월간 수불장(lgBuild) 행 값을 주 단위로 묶음. 주가 두 달에 걸치면 두 달 수불장을 각각 만들어 씀 (12/11)
+  //  원물 사용 = u5/u15(맛별 kg_*_raw) · 제품생산 = kg_*_pr · 챔버 = ch_* · 작업시간 wt_* · 인원 crew · 달성률 plan_rate · 납기 ontime · 클레임 claim · 원물 품질 = v_*_in/bad
+  //  설정: kv 'prod-plan-weekly-cfg' = { cap: 가동률 기준 kg/일(기본 8100) } — 'prod-plan-' 키라 생산/물류 권한으로 저장
+  const WK = { date: '', busy: false, data: null, cfg: null, err: '' };
+  const WK_CFG = 'prod-plan-weekly-cfg';
+  const WK_DOW = ['일', '월', '화', '수', '목', '금'];
+  const wkCap = () => Number((WK.cfg || {}).cap) > 0 ? Number(WK.cfg.cap) : 8100;
+  const wkStd = n => n > 0 ? 40 + (n - 1) * 20 : 0;   // 표준 작업시간(분): 첫 회 40분 + 회당 20분 (엑셀과 같은 식)
+  const wkKey = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  // 보고일이 든 주의 일~금 날짜
+  function wkDaysOf(dk){ const d = parseDateKey(dk) || new Date(); const s = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()); return Array.from({ length: 6 }, (_, i) => wkKey(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i))); }
+  // 기본 보고일: 이번 주 금요일 (토요일이면 어제)
+  function wkDefaultDate(){ const t = parseDateKey(getTodayKey()) || new Date(); const dw = t.getDay(); return wkKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() + (dw === 6 ? -1 : 5 - dw))); }
+  // 한 달 수불장 만들기 (수불장 화면에서 같은 달을 열어 뒀으면 그 자료로). lgBuild는 LG의 달·자료를 쓰므로 잠깐 바꿔 끼우고 되돌림
+  async function wkBuildMonth(m, dks, force){
+    let doc, inbound, vendors;
+    if(!force && LG.month === m && LG.doc && LG.inbound && LG.rows && !LG.busy){ doc = LG.doc; inbound = LG.inbound; vendors = LG.vendors; }
+    else {
+      const r = await window.storage.get(lgKey(m), true); const v = r && r.value ? JSON.parse(r.value) : null;
+      doc = (v && v.cells) ? v : { v: 1, cells: {} };
+      try{
+        const [vs, ib] = await Promise.all([
+          sbQuery('sorting_vendors', '?select=id,name'),
+          sbQuery('sorting_inbound', `?work_date=gte.${m}-01&work_date=lte.${lgDk(m, lgDays(m))}&select=work_date,vendor_id,weight_kg,item_name`),
+        ]);
+        vendors = new Map((vs || []).map(x => [String(x.id), x.name])); inbound = (ib || []).filter(x => !x.item_name || /토마토/.test(x.item_name));
+      }catch(e){ vendors = new Map(); inbound = []; }
+    }
+    await Promise.all(dks.map(dk => Promise.resolve(prLoad(dk, force)).catch(() => {})));   // 원물 사용량 = 생산일보 생산지시 작업kg
+    const keep = { month: LG.month, doc: LG.doc, inbound: LG.inbound, vendors: LG.vendors };
+    Object.assign(LG, { month: m, doc, inbound, vendors });
+    try{ return lgBuild(); } finally { Object.assign(LG, keep); }
+  }
+  async function wkLoad(force){
+    const dks = wkDaysOf(WK.date), ms = [...new Set(dks.map(x => x.slice(0, 7)))];
+    if(!WK.cfg || force){ try{ const r = await window.storage.get(WK_CFG, true); WK.cfg = r && r.value ? JSON.parse(r.value) : {}; }catch(e){ WK.cfg = WK.cfg || {}; } }
+    const B = {};
+    for(const m of ms) B[m] = await wkBuildMonth(m, dks.filter(x => x.startsWith(m)), force);
+    WK.data = wkModel(dks, B);
+  }
+  // 날짜별 값 모으기
+  function wkModel(dks, B){
+    const rowOf = {}; Object.keys(B).forEach(m => { rowOf[m] = new Map(B[m].rows.map(r => [r.k, r])); });
+    const g = (k, dk) => { const r = rowOf[dk.slice(0, 7)].get(k); if(!r) return null; const v = r.vals[Number(dk.slice(8))]; return v == null || v === '' || !isFinite(v) ? null : Number(v); };
+    const days = dks.map(dk => {
+      const o = { dk, ch: {}, std: {}, wt: {}, raw: {}, pr: {} };
+      LG_FLAV.forEach(([k]) => { o.ch[k] = g('ch_' + k, dk) || 0; o.std[k] = wkStd(o.ch[k]); o.wt[k] = g('wt_' + k, dk) || 0; o.raw[k] = g(`kg_${k}_raw`, dk) || 0; o.pr[k] = g(`kg_${k}_pr`, dk) || 0; });
+      const sum = x => LG_FLAV.reduce((t, [k]) => t + (x[k] || 0), 0);
+      o.rawT = sum(o.raw); o.prT = sum(o.pr); o.stdT = sum(o.std); o.wtT = sum(o.wt);
+      o.kg = g('raw_use', dk) || o.rawT;
+      o.on = o.kg > 0 || o.wtT > 0 || o.prT > 0;   // 생산한 날
+      o.crew = g('crew', dk); o.claim = g('claim', dk) || 0;
+      const pl = g('plan_rate', dk), ot = g('ontime', dk);
+      o.plan = pl != null ? pl : (o.on ? 1 : null); o.ontime = ot != null ? ot : (o.on ? 1 : null);   // 비우면 생산한 날 100%
+      return o;
+    });
+    const vend = new Map();
+    dks.forEach(dk => rowOf[dk.slice(0, 7)].forEach((r, k) => { const mm = /^v_(.+)_(in|bad)$/.exec(k); if(!mm) return; const e = vend.get(mm[1]) || { name: r.b || mm[1], in: 0, bad: 0 }; const v = g(k, dk); if(v != null) e[mm[2]] += v; vend.set(mm[1], e); }));
+    return { dks, days, vend: [...vend.values()].filter(e => e.in || e.bad) };
+  }
+  function wkKpi(D){
+    const ds = D.days, on = ds.filter(x => x.on), S = f => ds.reduce((t, x) => t + (f(x) || 0), 0), avg = a => a.length ? a.reduce((t, v) => t + v, 0) / a.length : null;
+    const kg = S(x => x.kg), wt = S(x => x.wtT), std = S(x => x.stdT), raw = S(x => x.rawT), pr = S(x => x.prT);
+    return {
+      kg, wt, std, raw, pr,
+      util: kg / (wkCap() * ds.length),                         // 설비 가동률: 엑셀과 같이 6일 평균
+      waste: wt ? 1 - std / wt : null,                           // 공손률(시간)
+      plan: avg(on.map(x => x.plan).filter(v => v != null)),
+      perHour: wt ? kg / (wt / 60) : null,
+      perCrew: avg(on.filter(x => x.crew > 0).map(x => x.kg / x.crew)),
+      ontime: avg(on.map(x => x.ontime).filter(v => v != null)),
+      claim: S(x => x.claim),
+      defect: pr ? raw / pr - 1 : null,                          // 완제품 불량률 = 원물 ÷ 제품 − 1
+    };
+  }
+  // 왼쪽 일별 표 묶음 (화면 · 엑셀 같이 씀): { t: 제목, ext: 공손 열 여부, rows: [{ l, v:[6], tot, nf:'n'|'p', sub, x:[공손kg, 공손율] }] }
+  function wkBlocks(D, K){
+    const ds = D.days, F = LG_FLAV, S = a => a.reduce((t, v) => t + (v || 0), 0), A = a => { const b = a.filter(v => v != null && isFinite(v)); return b.length ? S(b) / b.length : null; };
+    const per = (a, b) => b ? a / b : null;
+    const bl = [];
+    const kgs = ds.map(x => x.kg);
+    bl.push({ t: '가동율', rows: [{ l: `원물 사용 kg (기준 ${wkCap().toLocaleString('ko-KR')})`, v: kgs, tot: S(kgs) / ds.length, nf: 'n', note: '일평균' }, { l: '가동률', v: kgs.map(v => v / wkCap()), tot: K.util, nf: 'p', sub: true }] });
+    bl.push({ t: '공손율', rows: [].concat(
+      F.map(([k, nm]) => { const v = ds.map(x => x.ch[k] || null); return { l: `챔버 횟수 · ${nm}`, v, tot: S(v), nf: 'n' }; }),
+      F.map(([k, nm]) => { const v = ds.map(x => x.std[k] || null); return { l: `표준 시간 · ${nm} (분)`, v, tot: S(v), nf: 'n' }; }),
+      [{ l: '표준 시간 합계 (분)', v: ds.map(x => x.stdT), tot: K.std, nf: 'n', sub: true }],
+      F.map(([k, nm]) => { const v = ds.map(x => x.wt[k] || null); return { l: `실제 시간 · ${nm} (분)`, v, tot: S(v), nf: 'n' }; }),
+      [{ l: '실제 시간 합계 (분)', v: ds.map(x => x.wtT), tot: K.wt, nf: 'n', sub: true },
+       { l: '공손율', v: ds.map(x => x.wtT ? 1 - x.stdT / x.wtT : null), tot: K.waste, nf: 'p', sub: true }]) });
+    bl.push({ t: '생산계획', rows: [{ l: '달성율', v: ds.map(x => x.plan), tot: K.plan, nf: 'p' }] });
+    bl.push({ t: '시간당 생산량', rows: [{ l: '생산 kg', v: kgs, tot: K.kg, nf: 'n' }, { l: '시간당 kg', v: ds.map(x => x.wtT ? x.kg / (x.wtT / 60) : null), tot: K.perHour, nf: 'n', sub: true }] });
+    bl.push({ t: '인당 생산성', rows: [{ l: '투입 인원', v: ds.map(x => x.crew), tot: A(ds.filter(x => x.on).map(x => x.crew)), nf: 'n' }, { l: '인당 kg', v: ds.map(x => x.crew > 0 ? x.kg / x.crew : null), tot: K.perCrew, nf: 'n', sub: true }] });
+    bl.push({ t: '납기', rows: [{ l: '준수율', v: ds.map(x => x.ontime), tot: K.ontime, nf: 'p' }] });
+    bl.push({ t: '고객 클레임', rows: [{ l: '건수', v: ds.map(x => x.on || x.claim ? x.claim : null), tot: K.claim, nf: 'n' }] });
+    bl.push({ t: '완제품 불량율', rows: [{ l: '원물 ÷ 제품 − 1', v: ds.map(x => x.prT ? x.rawT / x.prT - 1 : null), tot: K.defect, nf: 'p' }] });
+    bl.push({ t: '원물 사용 (kg)', ext: true, rows: F.map(([k, nm]) => { const v = ds.map(x => x.raw[k] || null), r = S(v), p = S(ds.map(x => x.pr[k])); return { l: nm, v, tot: r, nf: 'n', x: [r - p, per(r - p, r)] }; })
+      .concat([{ l: '종합', v: ds.map(x => x.rawT), tot: K.raw, nf: 'n', sub: true, x: [K.raw - K.pr, per(K.raw - K.pr, K.raw)] }]) });
+    bl.push({ t: '제품 생산 (kg)', rows: F.map(([k, nm]) => { const v = ds.map(x => x.pr[k] || null); return { l: nm, v, tot: S(v), nf: 'n' }; }).concat([{ l: '종합', v: ds.map(x => x.prT), tot: K.pr, nf: 'n', sub: true }]) });
+    return bl;
+  }
+  const wkN = v => v == null || !isFinite(v) ? '' : (Math.round(Number(v) * 100) / 100).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+  const wkP = v => v == null || !isFinite(v) ? '' : (Number(v) * 100).toFixed(1) + '%';
+  const wkF = (v, nf) => nf === 'p' ? wkP(v) : wkN(v);
+  // 오른쪽: 1. KPI · 2. 생산실적 · 3. 원물 품질
+  function wkRight(D, K){
+    const kpi = [['설비 가동률', K.util, 'p'], ['공손률', K.waste, 'p'], ['생산계획 달성률', K.plan, 'p'], ['시간당 생산량(kg/h)', K.perHour, 'n'], ['인당 생산성(kg/인)', K.perCrew, 'n'], ['납기준수율', K.ontime, 'p'], ['고객 클레임(건)', K.claim, 'n'], ['완제품 불량률', K.defect, 'p']];
+    const S = f => D.days.reduce((t, x) => t + (f(x) || 0), 0);
+    const prod = LG_FLAV.map(([k, nm]) => { const pr = S(x => x.pr[k]); return [nm, pr, pr, S(x => x.raw[k]), pr, S(x => x.wt[k]) / 60]; });
+    prod.push(['합계', K.pr, K.pr, K.raw, K.pr, K.wt / 60]);
+    const q = D.vend.map(e => [e.name, e.in, e.bad, e.in ? e.bad / e.in : null]);
+    if(q.length > 1){ const i = q.reduce((t, x) => t + x[1], 0), b = q.reduce((t, x) => t + x[2], 0); q.push(['종합', i, b, i ? b / i : null]); }
+    return { kpi, prod, q };
+  }
+  function wkRender(){
+    const box = document.getElementById('wk-body'); if(!box) return;
+    if(WK.busy){ box.innerHTML = '<div class="sub">불러오는 중… (수불장 · 생산일보 · 원물선별 자료를 읽습니다)</div>'; return; }
+    if(WK.err){ box.innerHTML = `<div class="sub" style="color:var(--danger,#c0392b);">주간 보고를 만들지 못했습니다: ${escapeHtml(WK.err)}</div>`; return; }
+    const D = WK.data; if(!D){ box.innerHTML = ''; return; }
+    const K = wkKpi(D), BL = wkBlocks(D, K), R = wkRight(D, K);
+    const hd = D.dks.map((dk, i) => `<th>${WK_DOW[i]}<div class="lg-sm">${Number(dk.slice(5, 7))}/${Number(dk.slice(8))}</div></th>`).join('');
+    let L = `<table class="lg-wt wk-l"><thead><tr><th>구분</th><th>항목</th>${hd}<th>종합</th><th>공손kg</th><th>공손율</th></tr></thead><tbody>`;
+    BL.forEach(b => { b.rows.forEach((r, i) => {
+      L += `<tr class="${r.sub ? 'wk-sub' : ''}">${i === 0 ? `<th rowspan="${b.rows.length}" class="wk-g">${escapeHtml(b.t)}</th>` : ''}<th>${escapeHtml(r.l)}</th>${r.v.map((v, j) => `<td class="${D.days[j].on ? '' : 'off'}">${wkF(v, r.nf)}</td>`).join('')}<td class="wk-t" title="${r.note || ''}">${wkF(r.tot, r.nf)}</td><td>${r.x ? wkN(r.x[0]) : ''}</td><td>${r.x ? wkP(r.x[1]) : ''}</td></tr>`;
+    }); });
+    L += '</tbody></table>';
+    const tb = (title, heads, rows, fmts) => `<div class="wk-rt">${escapeHtml(title)}</div><table class="lg-wt"><thead><tr>${heads.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => i === 0 ? `<th>${escapeHtml(String(v))}</th>` : `<td>${wkF(v, fmts[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    let Rh = `<div class="wk-rt">1. 생산/품질 KPI</div><table class="lg-wt"><tbody>${R.kpi.map(([t, v, nf]) => `<tr><th>${escapeHtml(t)}</th><td class="wk-kv">${wkF(v, nf)}</td></tr>`).join('')}</tbody></table>`;
+    Rh += tb('2. 생산실적 (kg · 작업시간 h)', ['구분', '생산계획', '실제생산', '원물사용', '제품생산', '작업시간'], R.prod, ['', 'n', 'n', 'n', 'n', 'n']);
+    Rh += R.q.length ? tb('3. 원물 품질', ['품목/공급사', '입고량', '부적합량', '부적합률'], R.q, ['', 'n', 'n', 'p']) : '<div class="wk-rt">3. 원물 품질</div><div class="sub">이 주 원물 입고 · 부적합 자료가 없습니다 (수불장 ⑧ 원물 / 품질)</div>';
+    const s = parseDateKey(D.dks[0]), e = parseDateKey(D.dks[5]);
+    box.innerHTML = `<div class="wk-title">주간 생산 보고 · ${s.getMonth() + 1}/${s.getDate()}(일) ~ ${e.getMonth() + 1}/${e.getDate()}(금)</div><div class="wk-wrap"><div class="wk-left">${L}</div><div class="wk-right">${Rh}</div></div>`
+      + (D.days.some(x => x.on && !x.wtT) ? '<div class="sub" style="margin-top:6px;">⚠ 생산한 날인데 실제 작업시간이 비어 있는 날이 있습니다 — 수불장 ⑨ 작업 · 인원에 맛별 작업시간(분)을 적으면 공손율 · 시간당 생산량이 계산됩니다.</div>' : '');
+  }
+  async function wkOpen(force){
+    if(!WK.date) WK.date = wkDefaultDate();
+    const di = document.getElementById('wk-date'); if(di) di.value = WK.date;
+    WK.busy = true; WK.err = ''; wkRender();
+    try{ await wkLoad(force); }catch(e){ console.error(e); WK.err = (e && e.message) || String(e); }
+    WK.busy = false; wkRender();
+    const ci = document.getElementById('wk-cap'); if(ci){ ci.value = wkCap(); ci.disabled = !lgCan(); }
+    const meta = document.getElementById('wk-meta'); if(meta) meta.textContent = WK.err ? '' : `불러옴 ${new Date().toTimeString().slice(0, 5)}`;
+  }
+  async function wkSaveCap(v){
+    if(!lgCan()){ toast('생산/물류 권한이 있어야 바꿀 수 있습니다'); return; }
+    if(!(v > 0)){ toast('가동률 기준(kg)을 숫자로 넣어 주세요'); return; }
+    try{
+      const r = await window.storage.get(WK_CFG, true); const cur = r && r.value ? JSON.parse(r.value) : {};
+      cur.cap = v; cur.at = Date.now(); cur.by = (window.currentUser && (window.currentUser.display_name || window.currentUser.username)) || '';
+      await window.storage.set(WK_CFG, JSON.stringify(cur), true); WK.cfg = cur; wkRender(); toast(`가동률 기준을 ${v.toLocaleString('ko-KR')}kg으로 저장했습니다`);
+    }catch(e){ toast('저장하지 못했습니다: ' + ((e && e.message) || e)); }
+  }
+  // ── 엑셀 (생산본부 주간 보고와 같은 배치: 왼쪽 A~K 일별 표 · 오른쪽 M~R KPI · 생산실적 · 원물 품질, 시트 이름 = 보고일 MMDD) ──
+  async function wkXlsx(){
+    try{ await pgEnsure(); }catch(e){ toast('엑셀 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
+    if(typeof JSZip === 'undefined' || !window.PoSheet){ toast('엑셀 기능을 불러오지 못했습니다'); return; }
+    const D = WK.data; if(!D){ toast('먼저 보고서를 불러와 주세요'); return; }
+    const K = wkKpi(D), BL = wkBlocks(D, K), R = wkRight(D, K);
+    const L = n => { let t = ''; while(n > 0){ const mm = (n - 1) % 26; t = String.fromCharCode(65 + mm) + t; n = Math.floor((n - 1) / 26); } return t; };
+    const T = 'thin', st = o => Object.assign({ fn: '맑은 고딕', sz: 10, b: 0, fc: '#000000', fill: '', bd: [T, T, T, T], h: 'center', v: 'center', w: 0, nf: '' }, o);
+    const g = { rows: [], merges: [], cols: [], maxRow: 0, zoom: 85 };
+    const put = (r, c, v, o) => { const R2 = g.rows[r] || (g.rows[r] = { h: 18, hidden: false, cells: {} }); R2.cells[L(c)] = { v: v == null || (typeof v === 'number' && !isFinite(v)) ? '' : v, st: st(o || {}) }; if(r > g.maxRow) g.maxRow = r; };
+    const NF = nf => nf === 'p' ? '0.0%' : '#,##0.##';
+    g.cols = [{ w: 13 }, { w: 22 }].concat(D.dks.map(() => ({ w: 9 })), [{ w: 10 }, { w: 9 }, { w: 9 }, { w: 3 }, { w: 20 }, { w: 11 }, { w: 11 }, { w: 11 }, { w: 11 }, { w: 11 }]);
+    const s = parseDateKey(D.dks[0]), e = parseDateKey(D.dks[5]);
+    put(1, 1, `주간 생산 보고 ${s.getMonth() + 1}/${s.getDate()}(일) ~ ${e.getMonth() + 1}/${e.getDate()}(금)`, { sz: 14, b: 1, bd: ['', '', '', ''], h: 'left' }); g.merges.push('A1:I1'); g.rows[1].h = 26;
+    const head = { b: 1, fill: '#E9E9E9' };
+    let r = 3;
+    BL.forEach(b => {
+      put(r, 1, b.t, Object.assign({ w: 1 }, head)); put(r, 2, '구분', head); D.dks.forEach((dk, i) => put(r, 3 + i, `${WK_DOW[i]} ${Number(dk.slice(5, 7))}/${Number(dk.slice(8))}`, head)); put(r, 9, '종합', head);
+      if(b.ext){ put(r, 10, '공손kg', head); put(r, 11, '공손율', head); }
+      b.rows.forEach(x => { r++; const base = x.sub ? { fill: '#F6F6F6', b: 1 } : {};
+        put(r, 1, '', base); put(r, 2, x.l, Object.assign({ h: 'left' }, base));
+        x.v.forEach((v, i) => put(r, 3 + i, v == null ? '' : v, Object.assign({ h: 'right', nf: NF(x.nf) }, base)));
+        put(r, 9, x.tot == null ? '' : x.tot, Object.assign({ h: 'right', nf: NF(x.nf), b: 1, fill: '#FAFAFA' }, base));
+        if(b.ext){ put(r, 10, x.x ? x.x[0] : '', { h: 'right', nf: '#,##0.##' }); put(r, 11, x.x ? x.x[1] : '', { h: 'right', nf: '0.0%' }); }
+      });
+      r += 2;
+    });
+    // 오른쪽
+    const M = 13; let q = 3;
+    put(q, M, '1. 생산/품질 KPI', { b: 1, sz: 11, bd: ['', '', '', ''], h: 'left' }); q++;
+    R.kpi.forEach(([t, v, nf]) => { put(q, M, t, { h: 'left', fill: '#F6F6F6' }); put(q, M + 1, v == null ? '' : v, { h: 'right', nf: NF(nf), b: 1 }); q++; });
+    q++;
+    const tbl = (title, heads, rows, fmts) => { put(q, M, title, { b: 1, sz: 11, bd: ['', '', '', ''], h: 'left' }); q++; heads.forEach((h, i) => put(q, M + i, h, head)); q++; rows.forEach(row => { row.forEach((v, i) => put(q, M + i, i === 0 ? v : (v == null ? '' : v), i === 0 ? { h: 'left', fill: '#F6F6F6' } : { h: 'right', nf: NF(fmts[i]) })); q++; }); q++; };
+    tbl('2. 생산실적 (kg · 작업시간 h)', ['구분', '생산계획', '실제생산', '원물사용', '제품생산', '작업시간'], R.prod, ['', 'n', 'n', 'n', 'n', 'n']);
+    tbl('3. 원물 품질', ['품목/공급사', '입고량', '부적합량', '부적합률'], R.q.length ? R.q : [['(자료 없음)', null, null, null]], ['', 'n', 'n', 'p']);
+    const nm = `${String(e.getMonth() + 1).padStart(2, '0')}${String(e.getDate()).padStart(2, '0')}`;
+    const blob = await window.PoSheet.toXlsx(g, nm);
+    await outSave('prod_weekly', blob, `주간 생산 보고 ${String(e.getFullYear()).slice(2)}${nm}.xlsx`, D.dks[5]);
+    writeLog('prod_weekly', `주간 생산 보고 엑셀 ${D.dks[0]}~${D.dks[5]}`).catch(() => {});
+  }
+  function wkPrint(){
+    const box = document.getElementById('wk-body'); if(!box || !WK.data){ toast('먼저 보고서를 불러와 주세요'); return; }
+    const w = window.open('', '_blank'); if(!w){ toast('팝업이 막혀 인쇄 창을 열지 못했습니다'); return; }
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>주간 생산 보고</title><style>
+      @page{ size:A4 landscape; margin:8mm; } body{ font-family:'맑은 고딕',sans-serif; font-size:10px; margin:0; }
+      .wk-title{ font-size:15px; font-weight:700; margin:0 0 6px; } .wk-wrap{ display:flex; gap:12px; align-items:flex-start; }
+      table{ border-collapse:collapse; margin-bottom:6px; } th, td{ border:1px solid #999; padding:2px 5px; text-align:right; white-space:nowrap; }
+      th{ background:#eee; text-align:center; } tbody th{ text-align:left; font-weight:600; } .wk-sub td, .wk-sub th{ background:#f4f4f4; font-weight:700; }
+      .wk-g{ text-align:center !important; } .wk-t{ font-weight:700; background:#fafafa; } .wk-rt{ font-weight:700; font-size:11px; margin:6px 0 3px; } .lg-sm{ font-size:9px; color:#666; } td.off{ color:#999; } .sub{ display:none; }
+    </style></head><body>${box.innerHTML}<script>window.onload=function(){ window.print(); };<\/script></body></html>`);
+    w.document.close();
+  }
+  window.__wk = { WK, open: wkOpen, model: wkModel, kpi: wkKpi, blocks: wkBlocks, days: wkDaysOf, xlsx: wkXlsx };   // (점검용)
+  (function wireWeekly(){
+    const fold = document.getElementById('wk-fold'); if(!fold) return;
+    fold.addEventListener('toggle', () => { if(fold.open && !WK.data && !WK.busy) wkOpen(); });
+    const di = document.getElementById('wk-date');
+    if(di) di.addEventListener('change', () => { if(parseDateKey(di.value)){ WK.date = di.value; wkOpen(); } });
+    const rf = document.getElementById('wk-reload'); if(rf) rf.addEventListener('click', () => wkOpen(true));
+    const xb = document.getElementById('wk-xlsx'); if(xb) xb.addEventListener('click', () => wkXlsx().catch(e => toast('엑셀을 만들지 못했습니다: ' + (e.message || e))));
+    const pb = document.getElementById('wk-print'); if(pb) pb.addEventListener('click', wkPrint);
+    const ci = document.getElementById('wk-cap'); if(ci) ci.addEventListener('change', () => wkSaveCap(Number(ci.value)));
   })();
 
   // ══════════════════ 🧪 용액 사용관리대장 (생산본부 엑셀 '용액사용관리'와 같은 양식 · 지금은 수기 입력) ══════════════════
@@ -30066,6 +30325,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   const OUT_KINDS = [
     ['prod_close_ppt', '생산 마감 PPT', '생산일보.pptx'],
     ['prod_ledger', '월간 생산 수불장', '엑셀'],
+    ['prod_weekly', '주간 생산 보고', '엑셀'],
     ['solution', '용액 사용관리대장', '엑셀'],
   ];
   const OUT_MODES = [['pc', '이 PC로만 (지금처럼)'], ['share', '공유폴더에만'], ['both', '공유폴더 + 이 PC']];
