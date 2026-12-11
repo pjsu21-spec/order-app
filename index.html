@@ -2175,7 +2175,7 @@
       <div style="margin-top:10px;">
         <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">
           생산본부가 엑셀로 쓰던 <b>월간 생산 수불장</b>을 시스템 자료로 채웁니다. 날짜 칸은 그 달 1~31일(발주·생산일 기준), 마지막 칸은 월 합계(재고는 마지막 값, 비율은 월 전체로 계산)입니다.<br>
-          <b>자동</b>: ① 투맛토 500g×4·② 150g 생산실적 — 출고 = 그날 발주(샘플 동봉 포함) + 출고한 샘플, 재고 = 전일 재고 + 생산 − 출고(생산량을 적은 날은 그 값), <b>BOX(생산)</b> = 출고 + 재고 − 전일 재고(엑셀과 같은 식) · ③ 원물 사용량 — 500g은 <b>생산일보 생산지시 작업kg</b>, 150g은 생산 팩 × 0.15kg · ④ 용과(투래곤후르츠) · ⑤ 가공kg(500g 팩 × 0.5kg + 150g 팩 × 0.15kg) · ⑥ loss = 1 − 가공kg ÷ 원물kg, 불량율 = 1 − 가공합계 ÷ 사용량 · ⑧ 원물/품질 <b>입고량</b> = 원물선별 원물입고(사입처별).<br>
+          <b>자동</b>: ① 원물 사용량 — 500g은 <b>생산일보 생산지시 작업kg</b>, 150g은 생산 팩 × 0.15kg · ② 투맛토 500g×4·③ 150g 생산실적 — 출고 = 그날 발주(샘플 동봉 포함) + 출고한 샘플, 재고 = 전일 재고 + 생산 − 출고(생산량을 적은 날은 그 값), <b>BOX(생산)</b> = 출고 + 재고 − 전일 재고(엑셀과 같은 식) · ④ 용과(투래곤후르츠) · ⑤ 가공kg(500g 팩 × 0.5kg + 150g 팩 × 0.15kg) · ⑥ loss = 1 − 가공kg ÷ 원물kg, 불량율 = 1 − 가공합계 ÷ 사용량 · ⑧ 원물/품질 <b>입고량</b> = 원물선별 원물입고(사입처별).<br>
           <b>직접 입력</b>: ⑦ 챔버 가동 횟수, ⑧ 3kg 포장 · 포장 외 출고 · 가공 · 재고(실사), 전월 재고. 원물 입고량은 ⑧ 가공 합계(없으면 그날 사용량)가 기본입니다.<br>
           칸을 누르면 수정할 수 있습니다 — <b>방향키</b>로 위·아래·옆 칸 이동(엑셀처럼, 입력 칸 안을 누르거나 F2를 누르면 ←→는 글자 사이 이동) · <b>Enter</b> 아래 칸 · <b>Tab</b> 오른쪽 칸 · <b>Esc</b> 취소. 수정한 칸은 <b style="color:#1f5fbf;">파란 굵은 글씨</b>, 비우고 저장하면 자동값으로 돌아갑니다. 생산/물류 권한이 있는 직원이 수정할 수 있고, 같이 적어도 서로 덮어쓰지 않습니다. <b>📥 엑셀</b>은 같은 배치로 내려받습니다.
         </div></details>
@@ -29417,8 +29417,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const procTot = d => { const v = sumR(V.map(x => x.pp), d); return v; };
     days.forEach(d => { if(inRaw.ovd[d]) return; const p = procTot(d); const a = p != null ? p : val(use, d); inRaw.auto[d] = a == null ? undefined : lgR(a, 1); inRaw.vals[d] = inRaw.auto[d]; });
     { let cur = inRaw.D == null ? 0 : Number(inRaw.D), started = false; days.forEach(d => { const i2 = val(inRaw, d), u = val(use, d); if(i2 == null && u == null){ stockRaw.vals[d] = started ? undefined : undefined; return; } started = true; cur += (i2 || 0) - (u || 0); stockRaw.auto[d] = lgR(cur, 1); if(!stockRaw.ovd[d]) stockRaw.vals[d] = stockRaw.auto[d]; }); }
-    // 구역 순서대로 (같은 구역 안에서는 만든 순서)
-    const ORDER = ['prod', 'p15', 'raw', 'dragon', 'kg', 'loss', 'chamber', 'vend', 'vtot'];
+    // 구역 순서대로 (같은 구역 안에서는 만든 순서) — 원물 사용량을 맨 위로 (생산본부 엑셀 수불장과 같은 배치, 12/11)
+    const ORDER = ['raw', 'prod', 'p15', 'dragon', 'kg', 'loss', 'chamber', 'vend', 'vtot'];
     rows.sort((x, y) => ORDER.indexOf(x.sec) - ORDER.indexOf(y.sec));
     // 합계 열
     rows.forEach(r => {
@@ -29447,7 +29447,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const p = Math.pow(10, r.dec); const x = Math.round(Number(v) * p) / p;
     return x.toLocaleString('ko-KR', { maximumFractionDigits: r.dec });
   };
-  const LG_SEC = { prod: '① 생산실적 — 투맛토 500g×4 (박스)', p15: '② 생산실적 — 투맛토 150g (팩)', raw: '③ 원물 사용량 (kg)', dragon: '④ 용과 (투래곤후르츠)', kg: '⑤ 가공kg · 원물kg', loss: '⑥ loss · 불량율', chamber: '⑦ 챔버 가동 횟수', vend: '⑧ 원물 / 품질 (사입처별)', vtot: '⑧ 원물 / 품질 — 종합' };
+  const LG_SEC = { raw: '① 원물 사용량 (kg)', prod: '② 생산실적 — 투맛토 500g×4 (박스)', p15: '③ 생산실적 — 투맛토 150g (팩)', dragon: '④ 용과 (투래곤후르츠)', kg: '⑤ 가공kg · 원물kg', loss: '⑥ loss · 불량율', chamber: '⑦ 챔버 가동 횟수', vend: '⑧ 원물 / 품질 (사입처별)', vtot: '⑧ 원물 / 품질 — 종합' };
   function lgRender(){
     const box = document.getElementById('lg-body'); if(!box) return;
     if(LG.busy && !LG.rows){ box.innerHTML = '<div class="sub">불러오는 중… (생산일보·원물선별 자료를 읽습니다)</div>'; return; }
@@ -29474,7 +29474,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       h += `<tr class="${r.sub ? 'lg-sub' : ''}"><td class="lg-c0">${escapeHtml(showA).replace(/\n/g, '<br>')}</td><td class="lg-c1">${escapeHtml(showB)}</td><td class="lg-c2">${escapeHtml(r.c || '')}${r.unit ? ` <span class="lg-sm">${escapeHtml(r.unit)}</span>` : ''}</td>${dCell}${B.days.map((d, i) => {
         const v = r.vals[d], neg = isFinite(v) && Number(v) < 0;
         const pr = r.prod ? r : r.estOf;   // 생산 행(또는 그 행에서 계산한 팩 행): 생산량을 안 적은 날은 추정값 → 회색 (12/10)
-        const est = pr && !pr.ovd[d] && v != null && v !== '' && isFinite(v);
+        const lc = (LG.doc && LG.doc.cells) || {}, typed = k => !!(k && lc[k] && lc[k][d] != null && lc[k][d] !== '');
+        const est = pr && !pr.ovd[d] && !(pr.prod && (typed(pr.prod.endK) || typed(String(pr.prod.endK).replace(/_end$/, '_out')))) && v != null && v !== '' && isFinite(v);   // 출고량·재고량을 직접 적은 날은 그 값으로 계산한 실적(회색 아님)
         return `<td class="${ed ? 'ed' : ''}${r.ovd[d] ? ' ov' : ''}${est ? ' est' : ''}${neg ? ' neg' : ''}${B.act[i] ? '' : ' off'}" data-k="${escapeHtml(r.k)}" data-d="${d}"${r.prod ? ` title="${r.ovd[d] ? '전일재고 화면의 D 생산량에 입력된 값 — 여기서 수정하면 그쪽도 같이 바뀝니다 (비우면 생산 필요수량만큼으로 계산)' : '입력 전: 생산 필요수량만큼 생산한 것으로 계산한 값 — 눌러서 실제 생산량을 넣으면 전일재고 화면의 D 생산량에도 들어갑니다'}"` : r.ovd[d] ? ` title="직접 수정한 값 (자동: ${lgFmt(r.auto[d], r) || '없음'}) — 비우면 자동값"` : ''}>${lgFmt(v, r)}</td>`;
       }).join('')}<td class="lg-tot">${lgFmt(r.total, r)}</td></tr>`;
     });
