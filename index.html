@@ -16322,9 +16322,18 @@ function mnShow(id, keepScroll) {
           if(!existing.address) existing.address = item.address;
           if(!existing.orderNo) existing.orderNo = item.orderNo;
         };
+        const jmClaimed = new Set();   // 이번 가져오기에서 이미 짝지은 기존 줄 (같은 주문번호의 여러 박스)
         lineItemsToAdd.forEach(item=>{
           const dateKey = item.dateKey || currentDateKey;
           if(!thirdPartyLineItems[dateKey]) thirdPartyLineItems[dateKey] = [];
+          // 1) 우리가 보낸 발주서 줄과 짝짓기: 같은 업체·품목 + 파일 주문번호 = 사내관리번호 또는 원래 주문번호 (송장번호가 아직 없는 줄)
+          //    → 송장번호만 채움. (예전에는 송장번호로만 찾아서 새 줄이 하나 더 생겨 개별 주문이 두 벌이 됐음, 12/11)
+          if(item.orderNo){
+            const L = thirdPartyLineItems[dateKey];
+            const same = r => !jmClaimed.has(r) && r.company === item.company && r.itemId === item.itemId && (r.internalOrderNo === item.orderNo || (r.orderNo && r.orderNo === item.orderNo));
+            const hit = L.find(r => same(r) && item.trackingNo && r.trackingNo === item.trackingNo) || L.find(r => same(r) && !r.trackingNo && !r.importedFromJM);
+            if(hit){ jmClaimed.add(hit); mergeJmItem(hit, item); return; }
+          }
           // 중복 방지: trackingNo+itemId+company 조합이 이미 있으면 병합
           // (같은 파일을 두 번 올려도 중복 등록 안 됨)
           if(item.trackingNo){
