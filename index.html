@@ -1837,7 +1837,7 @@
         <button class="btn-ghost small-btn" id="export-courier-selected-btn">선택 건만 발주서 다운로드</button>
         <button class="btn-ghost small-btn" id="share-courier-form-btn" title="제이엠로지스 발주서(.xls)를 휴대폰·PC 공유 창으로 보냅니다 → 카카오톡 선택. 개별 주문 리스트에 체크한 건이 있으면 그 건만 보낼지 묻습니다">📤 발주서 카톡 공유</button>
       </div>
-      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스마다 들어갈 팩 수를 적으세요("박스당 N팩씩 채우기"·"N박스로 고르게 나누기" 도우미, 같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
+      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스마다 들어갈 팩 수를 적으세요("박스당 N팩씩 채우기"·"N박스로 고르게 나누기" 도우미, 같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 샘플 택배 줄도 같은 버튼으로 나누고(신청 · 품목별로 기억), 개인구매 택배는 개인구매 탭에서 넣을 때 품목마다 <b>📦 박스 나누기</b>로 정할 수 있습니다. 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
 
       <h3>운송장번호 업로드</h3>
       <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">택배사에서 발급된 운송장번호 파일을 업로드하면 개별 주문과 자동 매칭됩니다. 휴대폰에서는 카톡으로 받은 송장 파일을 <b>공유 → 다름달음 오더</b>로 보내면 이 칸으로 바로 열리고, PC는 발주 입력의 <b>📂 카톡 받은 파일 폴더</b>를 연결해 두면 아래 <b>받은 송장 파일</b>에 뜹니다.</div></details>
@@ -13851,13 +13851,13 @@ function mnShow(id, keepScroll) {
 
       const actionTd = document.createElement('td');
       actionTd.style.whiteSpace = 'nowrap';
-      if(!r.sampleKey){   // 샘플 택배 줄은 샘플 신청에서 다시 만들어지므로 제외
+      {   // 샘플 택배 줄은 샘플 신청에서 다시 만들어지므로 나눈 박스를 따로 기억함 (kv smp-box-split)
         const spBtn = document.createElement('button');
         spBtn.className = 'btn-ghost small-btn';
         spBtn.textContent = '📦 박스 나누기';
-        spBtn.title = '이 주문(같은 사내관리번호)의 수량을 박스당 몇 팩씩 다시 나눕니다';
+        spBtn.title = r.sampleKey ? '이 샘플(같은 신청 · 품목)의 수량을 박스당 몇 팩씩 다시 나눕니다' : '이 주문(같은 사내관리번호)의 수량을 박스당 몇 팩씩 다시 나눕니다';
         spBtn.style.marginRight = '4px';
-        spBtn.addEventListener('click', () => tplResplitBoxes(r));
+        spBtn.addEventListener('click', () => r.sampleKey ? tplResplitSample(r) : tplResplitBoxes(r));
         actionTd.appendChild(spBtn);
       }
       const delBtn = document.createElement('button');
@@ -13930,10 +13930,49 @@ function mnShow(id, keepScroll) {
       for(let i = bucket.length - 1; i >= 0; i--) if(same(bucket[i])) bucket.splice(i, 1);
       bucket.splice(Math.min(pos, bucket.length), 0, ...fresh);
       saveLineItems();
+      if(r.ppId && r.itemId) try{ ppSyncRecBoxes(dk, r.ppId, r.itemId, qtys); }catch(e){ /* 신청내역은 부가 */ }
       renderThirdPartyAggTable(); renderThirdPartyLineItems();
       const desc = tplBoxDesc(qtys);
       try{ writeLog('order_edit', `${dk} ${r.company} 3PL ${piiMaskName(r.recipientName)} ${itemNm} ${total}팩 박스 나누기: ${group.length}박스 → ${qtys.length}박스 (${desc})`); }catch(e){}
       toast(`${itemNm} ${total}팩을 ${qtys.length}박스로 나눴습니다 (${desc})`);
+      return true;
+    });
+  }
+  // 샘플 택배 줄 박스 나누기: 나눈 박스를 kv smp-box-split 에 먼저 저장한 뒤 줄을 바꿈 (샘플 동기화가 이 값을 보고 같은 박스로 만듦)
+  function tplResplitSample(r){
+    const dk = currentDateKey;
+    if(prodCloseBlocked(dk)) return;
+    if(window.accessLevel('order') !== 'full'){ toast('발주 입력 권한이 있어야 샘플 박스를 나눌 수 있습니다'); return; }
+    const bucket = currentLineItems();
+    const group = bucket.filter(x => x && x.sampleKey === r.sampleKey);
+    if(!group.length) return;
+    if(group.some(x => x.trackingNo && x.trackingNo.trim())){ toast('운송장번호가 이미 붙은 샘플은 박스를 다시 나눌 수 없습니다 — 먼저 운송장번호를 지워 주세요'); return; }
+    const r2 = n => Math.round(n * 100) / 100;
+    const total = r2(group.reduce((t, x) => t + (Number(x.qty) || 0), 0));
+    const itemNm = r.itemId ? itemNameById(r.itemId) : r.itemNameRaw;
+    tplBoxSplitDialog({ title: `샘플 ${piiMaskName(r.recipientName)} · ${itemNm}`, total, current: group.map(x => Number(x.qty) || 0) }, qtys => {
+      if(prodCloseBlocked(dk)) return false;
+      if(qtys.length === group.length && qtys.every((q, i) => q === Number(group[i].qty))){ toast('지금과 같게 나뉘어 있습니다'); return true; }
+      (async () => {
+        try{
+          const m = (await kvReadJson(SMP_BOX_KEY)) || {};
+          const cut = sampleAddDays(getTodayKey(), -60);
+          Object.keys(m).forEach(k => { if(!m[k] || !m[k].d || m[k].d < cut) delete m[k]; });
+          const def = splitIntoBoxes(total);
+          if(def.length === qtys.length && def.every((x, i) => r2(x) === r2(qtys[i]))) delete m[r.sampleKey]; else m[r.sampleKey] = { q: qtys, t: total, d: dk };
+          await window.storage.set(SMP_BOX_KEY, JSON.stringify(m), true);
+        }catch(e){ console.error('샘플 박스 나누기 저장 실패', e); toast('⚠ 샘플 박스 나누기를 저장하지 못했습니다 — 다시 해 주세요', { error: true }); return; }
+        const cur = bucket.filter(x => x && x.sampleKey === r.sampleKey);
+        const base = cur[0] || group[0], pos = bucket.indexOf(base);
+        const fresh = qtys.map((q, i) => Object.assign({}, base, { id: 'smp-' + base.sampleId + '-' + base.itemId + '-' + (i + 1), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '' }));
+        for(let i = bucket.length - 1; i >= 0; i--) if(bucket[i] && bucket[i].sampleKey === r.sampleKey) bucket.splice(i, 1);
+        bucket.splice(pos < 0 ? bucket.length : Math.min(pos, bucket.length), 0, ...fresh);
+        saveLineItems();
+        renderThirdPartyAggTable(); renderThirdPartyLineItems();
+        const desc = tplBoxDesc(qtys);
+        try{ writeLog('order_edit', `${dk} 샘플 택배 ${piiMaskName(r.recipientName)} ${itemNm} ${total}팩 박스 나누기: ${group.length}박스 → ${qtys.length}박스 (${desc})`); }catch(e){}
+        toast(`샘플 ${itemNm} ${total}팩을 ${qtys.length}박스로 나눴습니다 (${desc})`);
+      })();
       return true;
     });
   }
@@ -15368,6 +15407,11 @@ function mnShow(id, keepScroll) {
   const SMP_PARCEL_CO = '샘플(택배)';          // 발주서(3PL 안 샘플 줄) 구분용 이름
   const SMP_PARCEL_3PL_CO = '다름달음';         // 3PL 개별 주문(택배사 발주서)에 들어가는 업체명
   const isSmpParcelLine = l => !!(l && (l.sampleKey || l.company === SMP_PARCEL_CO));   // 샘플에서 자동으로 만든 3PL 줄 (예전 '샘플(택배)' 줄 포함)
+  const SMP_BOX_KEY = 'smp-box-split';   // 샘플 택배 박스 나누기: { '신청id|품목id': { q: [박스별 팩], t: 합계, d: 날짜 } } — 합계가 신청 수량과 같을 때만 씀
+  function smpBoxesFor(map, key, packs){
+    const o = map && map[key], q = o && Array.isArray(o.q) ? o.q.map(Number) : null;
+    return q && q.length && q.every(x => x > 0 && x <= BOX_CAPACITY) && Math.round(q.reduce((t, x) => t + x, 0) * 100) === Math.round(packs * 100) ? q : splitIntoBoxes(packs);
+  }
   let smpParcelBusy = null;
   async function sampleParcelSync(dk){
     if(!dk || window.accessLevel('order') !== 'full' || typeof sampleRowsForProdDay !== 'function') return false;
@@ -15375,6 +15419,7 @@ function mnShow(id, keepScroll) {
     if(smpParcelBusy){ try{ await smpParcelBusy; }catch(e){} }
     smpParcelBusy = (async () => {
       let rows; try{ rows = await sampleRowsForProdDay(dk, false, false); }catch(e){ return false; }
+      let sbs; try{ sbs = (await kvReadJson(SMP_BOX_KEY)) || {}; }catch(e){ return false; }   // 나눈 박스를 못 읽으면 줄을 건드리지 않음
       const want = [];
       (rows || []).filter(sampleIsParcel).forEach(r => {
         const p = sampleParcelOf(r), who = (r.requester_name || '').trim(), pur = samplePurposeOf(r);
@@ -15389,7 +15434,7 @@ function mnShow(id, keepScroll) {
       const clash = list => { const other = new Set(list.filter(l => !isSmpParcelLine(l)).map(l => l.internalOrderNo).filter(Boolean)); return list.filter(isSmpParcelLine).some(l => other.has(l.internalOrderNo)); };
       const desired = []; let newNo = false;
       want.forEach(w => {
-        const boxes = splitIntoBoxes(w.packs);
+        const boxes = smpBoxesFor(sbs, w.key, w.packs);
         boxes.forEach((q, bi) => desired.push({
           id: 'smp-' + w.r.id + '-' + w.d.id + '-' + (bi + 1), internalOrderNo: '', company: SMP_PARCEL_3PL_CO, orderNo: '',
           recipientName: w.p.name || w.who, recipientPhone: w.p.phone || '', address: w.p.addr || '',
@@ -15543,6 +15588,22 @@ function mnShow(id, keepScroll) {
       unit.value = it.unit; unit.style.width = '70px';
       const conv = document.createElement('span');
       conv.style.fontSize = '12px';
+      // 택배 발송: 품목마다 박스 나누기 (기본은 ${BOX_CAPACITY}팩씩)
+      const bx = document.createElement('button');
+      bx.type = 'button'; bx.className = 'btn-ghost small-btn';
+      const paintBx = () => {
+        const p = it.itemId ? ppPacks(it) : null, v = ppValidBoxes(it.boxes, p);
+        bx.textContent = v ? '📦 ' + tplBoxDesc(v) : '📦 박스 나누기';
+        bx.title = v ? '택배 박스를 이렇게 나눠 보냅니다 — 눌러서 바꾸기' : '택배 박스를 박스마다 몇 팩씩 보낼지 정합니다 (안 정하면 ' + BOX_CAPACITY + '팩씩)';
+        bx.style.display = ppMethod() === 'parcel' ? '' : 'none';
+        bx.style.fontWeight = v ? '700' : '';
+      };
+      bx.addEventListener('click', () => {
+        const p = it.itemId ? ppPacks(it) : null;
+        if(!it.itemId || !(p > 0)){ toast('품목과 수량을 먼저 입력해주세요'); return; }
+        const cur = ppValidBoxes(it.boxes, p) || splitIntoBoxes(p);
+        tplBoxSplitDialog({ title: itemNameById(it.itemId), total: ppR2(p), current: cur }, q => { it.boxes = ppIsDefaultBoxes(q, p) ? null : q; paintBx(); return true; });
+      });
       const paint = ()=>{
         let txt = '', warn = false;
         if(it.unit === '박스' && it.itemId){
@@ -15552,6 +15613,7 @@ function mnShow(id, keepScroll) {
         conv.textContent = txt;
         conv.style.color = warn ? 'var(--danger,#c0392b)' : 'var(--muted)';
         conv.style.fontWeight = warn ? '700' : '400';
+        paintBx();
       };
       sel.addEventListener('change', e => { it.itemId = e.target.value; paint(); });
       qty.addEventListener('input', e => { it.qty = e.target.value; paint(); });
@@ -15560,7 +15622,7 @@ function mnShow(id, keepScroll) {
       del.className = 'btn-ghost small-btn'; del.textContent = '✕'; del.title = '이 줄 삭제';
       del.addEventListener('click', ()=>{ ppItems.splice(idx, 1); if(!ppItems.length) ppItems.push({ itemId: '', qty: '', unit: '팩' }); ppRenderItems(); });
       paint();
-      [sel, qty, unit, conv, del].forEach(x => row.appendChild(x));
+      [sel, qty, unit, conv, bx, del].forEach(x => row.appendChild(x));
       wrap.appendChild(row);
     });
   }
@@ -15585,6 +15647,17 @@ function mnShow(id, keepScroll) {
   const ppReqCanEdit = r => window.ppCan() && (ppReqMine(r) || ppIsBoss());
   const ppReqCanRestore = () => window.ppCan() || window.accessLevel('order') === 'full';
   const ppR2 = x => Math.round((Number(x) || 0) * 100) / 100;
+  // 택배 박스 나누기: 품목마다 박스별 팩 수 [8, 4] (합계가 수량과 같고 박스마다 1~${BOX_CAPACITY}팩일 때만 씀, 아니면 기본 나누기)
+  const ppValidBoxes = (b, packs) => Array.isArray(b) && b.length && packs > 0 && b.every(q => Number(q) > 0 && Number(q) <= BOX_CAPACITY) && ppR2(b.reduce((t, q) => t + Number(q), 0)) === ppR2(packs) ? b.map(Number) : null;
+  const ppIsDefaultBoxes = (q, packs) => { const d = splitIntoBoxes(packs); return d.length === q.length && d.every((x, i) => ppR2(x) === ppR2(q[i])); };
+  const ppBoxesOf = l => ppValidBoxes(l.boxes, l.packs) || splitIntoBoxes(l.packs);
+  // 3PL 개별 주문에서 개인구매 줄의 박스를 다시 나누면 신청서에도 남김 (다시 가져오기 때 같은 박스로)
+  function ppSyncRecBoxes(dk, ppId, itemId, qtys){
+    const k = PPR_PRE + dk + ':' + ppId, rec = ppReqs.get(k); if(!rec) return;
+    const items = rec.items.map(l => { if(l.itemId !== itemId) return l; const o = Object.assign({}, l); if(!ppValidBoxes(qtys, l.packs) || ppIsDefaultBoxes(qtys, l.packs)) delete o.boxes; else o.boxes = qtys.slice(); return o; });
+    const next = Object.assign({}, rec, { items }); ppReqLog(next, 'boxes');
+    ppReqSave(next, rec);
+  }
   const ppT = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
   const ppMd = dk => { const p = String(dk || '').split('-'); return p.length === 3 ? `${Number(p[1])}/${Number(p[2])}` : dk; };
   async function ppReqLoad(){
@@ -15661,7 +15734,7 @@ function mnShow(id, keepScroll) {
     const buyer = rec.buyer, reqNote = rec.recvNote || '';
     rec.items.forEach(l => {
       const internalOrderNo = getNextInternalOrderNo();
-      const boxQtys = splitIntoBoxes(l.packs);
+      const boxQtys = ppBoxesOf(l);
       boxQtys.forEach((boxQty, boxIdx) => {
         bucket.push({
           id: cryptoId(), internalOrderNo, company, orderNo: '', recipientName: rec.recvName || buyer, recipientPhone: rec.recvPhone || '', address: rec.recvAddr || '',
@@ -15690,7 +15763,7 @@ function mnShow(id, keepScroll) {
       const packs = ppPacks(it);
       if(packs == null){ toast(`${itemNameById(it.itemId)}: 박스입수가 없어 박스를 팩으로 바꿀 수 없습니다. SKU 관리에서 박스입수를 입력하거나 단위를 팩으로 바꿔주세요`); return; }
       const same = lines.find(x => x.itemId === it.itemId);
-      if(same) same.packs = ppR2(same.packs + packs); else lines.push({ itemId: it.itemId, packs });
+      if(same){ same.packs = ppR2(same.packs + packs); same.boxes = null; } else lines.push({ itemId: it.itemId, packs, boxes: ppValidBoxes(it.boxes, packs) });
     }
     if(!window.ppCan()){ toast('샘플 신청 권한(신청 · 주문 취합)이 있어야 개인구매를 추가할 수 있습니다'); return; }
     const method = ppMethod();
@@ -15716,7 +15789,7 @@ function mnShow(id, keepScroll) {
     const now = new Date().toISOString(), me = ppMe();
     const rec = oldRec ? Object.assign({}, oldRec) : { v: 1, id: cryptoId(), dk, uid: String(me.id || ''), by: getStaffName(), at: now };
     ['recvName', 'recvPhone', 'recvAddr', 'recvNote', 'piiGone', 'delAt', 'delBy'].forEach(f => delete rec[f]);
-    Object.assign(rec, { method, buyer, items: lines.map(l => ({ itemId: l.itemId, packs: l.packs, name: itemNameById(l.itemId) })), status: 'active' }, recv);
+    Object.assign(rec, { method, buyer, items: lines.map(l => Object.assign({ itemId: l.itemId, packs: l.packs, name: itemNameById(l.itemId) }, method === 'parcel' && l.boxes && !ppIsDefaultBoxes(l.boxes, l.packs) ? { boxes: l.boxes } : {})), status: 'active' }, recv);
     if(oldRec){ rec.upd = now; rec.updBy = getStaffName(); }
     ppReqLog(rec, oldRec ? 'edit' : 'add');
     ppAddToOrders(rec);
@@ -15806,7 +15879,10 @@ function mnShow(id, keepScroll) {
       lines.forEach(l => { if(l.itemId) sum[l.itemId] = ppR2((sum[l.itemId] || 0) + (Number(l.qty) || 0)); });
       ppSetVal('pp-buyer', ppBuyerOfLine(l0)); ppSetMethod('parcel');
       ppSetVal('pp-recv-name', l0.recipientName); ppSetVal('pp-recv-phone', l0.recipientPhone); ppSetVal('pp-recv-addr', l0.address); ppSetVal('pp-recv-note', ppReqOfLine(l0));
-      ppItems = Object.keys(sum).map(itemId => ({ itemId, qty: String(sum[itemId]), unit: '팩' }));
+      ppItems = Object.keys(sum).map(itemId => {   // 지금 3PL 줄의 박스 나눔을 그대로 가져옴
+        const qs = lines.filter(l => l.itemId === itemId).sort((a, b) => (a.boxIndex || 0) - (b.boxIndex || 0)).map(l => Number(l.qty) || 0);
+        return { itemId, qty: String(sum[itemId]), unit: '팩', boxes: ppIsDefaultBoxes(qs, sum[itemId]) ? null : ppValidBoxes(qs, sum[itemId]) };
+      });
       ppEdit = { dk, kind, key: id, label: (ppBuyerOfLine(l0) || l0.recipientName || '') + ' (택배)' };
     }
     if(!ppItems.length) ppItems = [{ itemId: '', qty: '', unit: '팩' }];
@@ -15847,7 +15923,7 @@ function mnShow(id, keepScroll) {
     ppResetForm();
     ppSetVal('pp-buyer', rec.buyer); ppSetMethod(rec.method);
     if(rec.method === 'parcel'){ ppSetVal('pp-recv-name', rec.recvName); ppSetVal('pp-recv-phone', rec.recvPhone); ppSetVal('pp-recv-addr', rec.recvAddr); ppSetVal('pp-recv-note', rec.recvNote); }
-    ppItems = rec.items.map(l => ({ itemId: l.itemId, qty: String(ppR2(l.packs)), unit: '팩' }));
+    ppItems = rec.items.map(l => ({ itemId: l.itemId, qty: String(ppR2(l.packs)), unit: '팩', boxes: ppValidBoxes(l.boxes, l.packs) }));
     if(!ppItems.length) ppItems = [{ itemId: '', qty: '', unit: '팩' }];
     ppEdit = Object.assign(ppRecEntry(rec, key), { label: `${rec.buyer} (${rec.method === 'parcel' ? '택배' : '직접 수령'})` });
     ppRenderItems(); ppPaintEdit(); ppRenderList();
@@ -15994,6 +16070,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('pp-date').addEventListener('change', () => { if(ppEdit) ppResetForm(); ppRenderList(); });
   document.querySelectorAll('input[name="pp-method"]').forEach(r => r.addEventListener('change', ()=>{
     document.getElementById('pp-parcel-box').style.display = ppMethod() === 'parcel' ? 'block' : 'none';
+    ppRenderItems();   // 택배일 때만 박스 나누기 버튼
   }));
 
   // 기준정보 › ERP 코드에서 '코드만 등록' 코드를 새 SKU로 만들 때 (관리자)
