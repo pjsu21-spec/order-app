@@ -1885,15 +1885,15 @@
       </div>
     </div>
     <div class="row">
-      <button class="btn-primary" id="export-btn">전체 엑셀 다운로드</button>
-      <button class="btn-primary small-btn" id="export-production-order-btn" style="background:var(--accent);">📋 발주취합 다운로드</button>
-      <button class="btn-ghost small-btn" id="pg-xlsx-btn" title="서식 파일 없이 프로그램이 지금 서식과 같은 모양으로 발주취합 엑셀을 만듭니다 (시험 중 — 기존 다운로드와 숫자가 같은지 비교해 주세요). 출력·공유용이라 수식 없이 값만 들어갑니다">🆕 새 방식 다운로드 (시험)</button>
-      <button class="btn-ghost small-btn" id="pg-img-btn" title="발주서를 이미지로 만들어 복사·저장·공유합니다 (단체 카톡방 공유용)">🖼 공유용 이미지</button>
-      <button class="btn-ghost small-btn" id="pg-print-btn" title="발주서를 A4 한 장에 꽉 차게 바로 인쇄합니다 (가로·세로 방향 자동)">🖨 인쇄</button>
+      <button class="btn-primary" id="export-btn" style="display:none;">전체 엑셀 다운로드</button>
+      <button class="btn-primary small-btn" id="export-production-order-btn" style="display:none;background:var(--accent);">📋 발주취합 다운로드</button>
+      <button class="btn-primary small-btn" id="pg-xlsx-btn" style="background:var(--accent);" title="지금 발주취합 모양 그대로 엑셀을 만듭니다 (서식 파일 없이 · 수식 없이 값만)">📋 발주취합 다운로드</button>
+      <button class="btn-ghost small-btn" id="pg-img-btn" title="발주서를 이미지로 만들어 복사·저장·공유·인쇄합니다 (단체 카톡방 공유용 · 인쇄는 이 창 안에서)">🖼 공유용 이미지</button>
+      <button class="btn-ghost small-btn" id="pg-print-btn" style="display:none;" title="발주서를 A4 한 장에 꽉 차게 바로 인쇄합니다 (가로·세로 방향 자동)">🖨 인쇄</button>
       <button class="btn-ghost small-btn" id="po-board-btn" title="발주취합 파일에 들어가는 내용을 화면 표로 보여줍니다 (파일 다운로드 없이 확인)">📺 생산 현황판</button>
       <button class="btn-ghost small-btn" id="po-draft-save-btn" title="지금 상태를 초안 공유본으로 저장합니다. 이후 수량이 바뀌거나 새로 생긴 업체는 다운로드할 때 업체명 칸이 노란색으로 표시됩니다">📌 초안 공유본으로 저장</button>
       <button class="btn-ghost small-btn" id="po-draft-clear-btn" style="display:none;" title="저장된 초안 공유본을 해제합니다">초안 해제</button>
-      <button class="btn-ghost small-btn" id="po-check-btn" title="다운로드 전에, 오늘 주문이 서식에 제대로 들어갈지 미리 점검합니다 (파일은 만들지 않고 아무것도 바꾸지 않습니다)">🩺 서식 점검</button>
+      <button class="btn-ghost small-btn" id="po-check-btn" style="display:none;" title="다운로드 전에, 오늘 주문이 서식에 제대로 들어갈지 미리 점검합니다 (파일은 만들지 않고 아무것도 바꾸지 않습니다)">🩺 서식 점검</button>
       <button class="btn-primary" id="export-3pl-btn" style="display:none;">3PL 엑셀 다운로드</button>
       <button class="btn-danger" id="reset-all-btn">이 날짜 초기화</button>
     </div>
@@ -1903,7 +1903,7 @@
 
     <details id="pg-rules-details" style="margin-top:14px;">
       <summary style="cursor:pointer; font-size:13px; font-weight:600; color:var(--accent);">🎨 새 방식 발주서 색 규칙 (거래처 음영 · 납품담당 · 적재방식)</summary>
-      <div class="sub" style="margin:6px 0 8px;">새 방식 다운로드·공유용 이미지·인쇄에 쓰이는 색입니다. 글자가 들어가 있으면 그 색을 칠합니다 — 예) 거래처명에 <b>상장</b>이 들어가면 회색, 납품담당이 <b>박근환</b>이면 연두색. 기본값은 지금 서식의 색 규칙과 같습니다.</div>
+      <div class="sub" style="margin:6px 0 8px;">발주취합 다운로드·공유용 이미지·인쇄에 쓰이는 색입니다. 글자가 들어가 있으면 그 색을 칠합니다 — 예) 거래처명에 <b>상장</b>이 들어가면 회색, 납품담당이 <b>박근환</b>이면 연두색. 기본값은 지금 서식의 색 규칙과 같습니다.</div>
       <div id="pg-rules-wrap" style="overflow-x:auto;"></div>
     </details>
     <details id="po-template-details" style="margin-top:14px;">
@@ -3593,15 +3593,11 @@
 <h3>만들 수 있는 파일과 화면</h3>
 <div class="mn-tw"><table>
 <tr><th>버튼</th><th>하는 일</th></tr>
-<tr><td>전체 엑셀 다운로드</td><td>집계표 전체를 엑셀로 받습니다.</td></tr>
-<tr><td>📋 발주취합 다운로드</td><td>등록된 발주취합 서식 그대로 납품일·전일재고·업체별 박스 수량을 채워 받습니다. 수량이 없는 업체 줄은 숨겨집니다.</td></tr>
-<tr><td>🆕 새 방식 다운로드</td><td>서식 파일을 올리지 않아도 지금 발주취합 모양 그대로 엑셀을 만듭니다. 두 줄로 넘치는 칸은 폭이 자동으로 맞춰집니다.</td></tr>
-<tr><td>🖼 공유용 이미지</td><td>같은 표를 이미지로 만듭니다. <span class="mn-b">이미지 복사</span> 후 카톡 대화창에 Ctrl+V, 또는 <span class="mn-b">파일로 저장</span>. 휴대폰은 <span class="mn-b">공유</span>로 카톡에 바로 보냅니다.</td></tr>
-<tr><td>🖨 인쇄</td><td>같은 표를 바로 인쇄합니다.</td></tr>
+<tr><td>📋 발주취합 다운로드</td><td>서식 파일을 올리지 않아도 지금 발주취합 모양 그대로 엑셀을 만듭니다. 두 줄로 넘치는 칸은 폭이 자동으로 맞춰집니다.</td></tr>
+<tr><td>🖼 공유용 이미지</td><td>같은 표를 이미지로 만듭니다. <span class="mn-b">이미지 복사</span> 후 카톡 대화창에 Ctrl+V, 또는 <span class="mn-b">파일로 저장</span>. 휴대폰은 <span class="mn-b">공유</span>로 카톡에 바로 보냅니다. 인쇄는 이 창의 <span class="mn-b">🖨 인쇄</span>로 합니다(A4 한 장에 맞춤).</td></tr>
 <tr><td>🎨 새 방식 발주서 색 규칙</td><td>거래처 음영·납품담당·적재방식 글자에 따라 칸 색을 정합니다(새 방식 엑셀·이미지·인쇄에 적용).</td></tr>
 <tr><td>📺 생산 현황판</td><td>발주취합 파일에 들어갈 내용을 화면 표로 보여 줍니다(파일 없이 확인).</td></tr>
 <tr><td>📌 초안 공유본으로 저장</td><td>지금 상태를 기준으로 저장합니다. 이후 수량이 바뀌거나 새로 생긴 업체는 파일과 현황판에서 <b>업체명 칸이 노란색</b>으로 표시됩니다. <b>초안 해제</b>로 지웁니다.</td></tr>
-<tr><td>🩺 서식 점검</td><td>다운로드 전에 오늘 주문이 서식에 제대로 들어갈지 미리 점검합니다(아무것도 바꾸지 않음).</td></tr>
 <tr><td>이 날짜 초기화</td><td>그 날짜 데이터를 지웁니다. 되돌릴 수 없으니 신중히 누르세요.</td></tr>
 </table></div>
 
@@ -4098,7 +4094,7 @@
 <p><b>초안 공유본</b>을 저장한 뒤에 수량이 바뀌었거나 새로 생긴 업체입니다. 다운로드한 발주취합 파일에서도 같은 업체가 노란색으로 표시됩니다. 초안이 필요 없으면 집계 / 출고의 <b>초안 해제</b>를 누르세요.</p></details>
 
 <details><summary>발주취합 다운로드에서 빠지는 업체가 있어요</summary>
-<p>다운로드 전에 <span class="mn-b">🩺 서식 점검</span>을 눌러 보세요. 서식에 자리가 없는 업체나 열이 없는 품목을 알려 줍니다. 열이 없는 품목은 파일 맨 아래 표에 따로 적히고, 서식 열 지정에서 열을 정해 주면 해결됩니다.</p></details>
+<p>다운로드하면 아래에 업체 줄 수와 품목 열이 없는 주문 건수가 나옵니다. 열이 없는 품목은 파일 맨 아래 표에 따로 적히고, 서식 열 지정에서 열을 정해 주면 해결됩니다.</p></details>
 
 <details><summary>거래명세서에 인감이 안 나와요</summary>
 <p>인감은 서버에 한 번 등록하면 송장/명세서 권한자 모두가 씁니다. 명세서 설정 → 인감 도장 이미지에 등록돼 있는지 보세요(배경이 투명한 PNG 권장, 등록은 송장/명세서 전체 권한자). 송장/명세서 권한이 없는 계정에는 인감이 내려가지 않습니다.</p></details>
@@ -12358,7 +12354,7 @@ function mnShow(id, keepScroll) {
       ['tab-all-btn', 'tab-3pl-btn'].forEach(id => { const b = document.getElementById(id); if(b) b.classList.remove('active'); });
       ['agg-table-wrap', 'agg-3pl-wrap'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
       const bar = document.getElementById('agg-bulk-bar'); if(bar) bar.style.display = 'none';
-      const eb = document.getElementById('export-btn'); if(eb) eb.style.display = 'inline-block';
+      const eb = document.getElementById('export-btn'); if(eb) eb.style.display = 'none';
       const e3 = document.getElementById('export-3pl-btn'); if(e3) e3.style.display = 'none';
       aggBoardRender(true);
     }
@@ -16840,7 +16836,7 @@ function mnShow(id, keepScroll) {
     document.getElementById('tab-3pl-btn').classList.remove('active');
     document.getElementById('agg-table-wrap').style.display = 'block';
     document.getElementById('agg-3pl-wrap').style.display = 'none';
-    document.getElementById('export-btn').style.display = 'inline-block';
+    document.getElementById('export-btn').style.display = 'none';   // 전체 엑셀 다운로드는 안 씀 (12/15)
     document.getElementById('export-3pl-btn').style.display = 'none';
   });
 
@@ -26364,16 +26360,17 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       return { blob, w: canvas.width, h: canvas.height, canvas };
     } finally { holder.remove(); }
   }
-  async function pgCapture(html, width, fileBase, extraCss){
+  async function pgCapture(html, width, fileBase, extraCss, onPrint){
     if(typeof html2canvas !== 'function'){ toast('캡처 도구를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요'); return; }
     const r = await pgRenderPng(html, width, extraCss);
-    pgImageDialog(r.blob, fileBase + '.png', r.canvas.toDataURL('image/png'));
+    pgImageDialog(r.blob, fileBase + '.png', r.canvas.toDataURL('image/png'), onPrint);
   }
-  function pgImageDialog(blob, name, dataUrl){
+  function pgImageDialog(blob, name, dataUrl, onPrint){
     const wrap = document.createElement('div');
     wrap.innerHTML = `<div class="sub" style="margin:0 0 8px;">단체 카톡방에 올릴 때는 <b>[이미지 복사]</b> 후 카톡 대화창에 붙여넣기(Ctrl+V) 하거나, <b>[파일로 저장]</b>한 뒤 보내세요. 휴대폰에서는 <b>[공유]</b>로 카톡을 바로 고를 수 있습니다.</div><div style="max-height:60vh;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;"><img alt="" style="display:block;max-width:100%;"></div>`;
     wrap.querySelector('img').src = dataUrl;
     const btns = [{ text: '닫기', fn: c => c() }, { text: '💾 파일로 저장', fn: () => pgDownloadBlob(blob, name) }];
+    if(typeof onPrint === 'function') btns.push({ text: '🖨 인쇄', fn: async () => { try{ await onPrint(); }catch(e){ toast('인쇄하지 못했습니다: ' + (e.message || e)); } } });   // 발주서: 인쇄 버튼을 따로 두지 않고 여기서 (12/15)
     if(navigator.clipboard && window.ClipboardItem) btns.push({ text: '📋 이미지 복사', primary: true, fn: async () => { try{ await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('이미지를 복사했습니다. 카톡 대화창에 붙여넣기 하세요'); }catch(e){ toast('복사하지 못했습니다. [파일로 저장]을 이용해주세요'); } } });
     try{ const f = new File([blob], name, { type: 'image/png' }); if(navigator.canShare && navigator.canShare({ files: [f] })) btns.push({ text: '📤 공유', fn: async () => { try{ await navigator.share({ files: [f], title: name }); }catch(e){ /* 취소 */ } } }); }catch(e){ /* 공유 미지원 */ }
     pgModal('🖼 공유용 이미지', wrap, btns);
@@ -26434,18 +26431,18 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const dk = currentDateKey; if(!dk) return;
     const btn = document.getElementById('pg-' + kind + '-btn'); if(btn) btn.disabled = true;
     try{
-      toast(kind === 'xlsx' ? '새 방식으로 발주취합 만드는 중...' : '발주서를 그리는 중...');
+      toast(kind === 'xlsx' ? '발주취합 만드는 중...' : '발주서를 그리는 중...');
       const r = await poGenGrid(dk);
       if(!r.counts.rows && !r.counts.disp && !((r.model.pend || []).length)){ toast('이 날짜에는 채울 주문이 없습니다'); return; }
       if(kind === 'xlsx'){
         const blob = await window.PoSheet.toXlsx(r.grid);
-        pgDownloadBlob(blob, poFileName(dk).replace(/\.xlsx$/, '') + ' (새 방식).xlsx');
+        pgDownloadBlob(blob, poFileName(dk));
         const rep = document.getElementById('po-report');
-        if(rep) rep.innerHTML = `<div style="color:var(--accent);font-weight:700;">🆕 새 방식(시험)으로 만들었습니다 — 업체 ${r.counts.rows}줄${r.counts.disp ? ` · 출고일 지정 ${r.counts.disp}줄` : ''}${r.counts.extras ? ` · 품목 열이 없는 주문 ${r.counts.extras}건(파일 맨 아래)` : ''}. 기존 다운로드 파일과 숫자가 같은지 비교해 주세요.</div>` + r.warn.map(w => `<div style="color:var(--danger,#c0392b);">⚠ ${escapeHtml(w)}</div>`).join('');
-        await writeLog('po_export_new', `발주취합 새 방식 다운로드 ${dk}`);
+        if(rep) rep.innerHTML = `<div style="color:var(--accent);font-weight:700;">📋 발주취합을 만들었습니다 — 업체 ${r.counts.rows}줄${r.counts.disp ? ` · 출고일 지정 ${r.counts.disp}줄` : ''}${r.counts.extras ? ` · 품목 열이 없는 주문 ${r.counts.extras}건(파일 맨 아래)` : ''}</div>` + r.warn.map(w => `<div style="color:var(--danger,#c0392b);">⚠ ${escapeHtml(w)}</div>`).join('');
+        await writeLog('po_export_new', `발주취합 다운로드 ${dk}`);
       } else {
         const h = window.PoSheet.toHtml(r.grid);
-        if(kind === 'img') await pgCapture(h.html, h.width, '발주서_' + pgDateLabel(dk));
+        if(kind === 'img') await pgCapture(h.html, h.width, '발주서_' + pgDateLabel(dk), '', () => pgPrint(h.html, h.width, '', '발주서 ' + dk));
         else await pgPrint(h.html, h.width, '', '발주서 ' + dk);
       }
     }catch(e){ console.error(e); toast('만들지 못했습니다: ' + (e.message || e)); }
