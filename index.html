@@ -3091,7 +3091,6 @@
       </div>
       <div id="sample-items"></div>
       <div class="sub" style="margin:4px 0 0;">생산본부 생산 샘플은 <b>출고일 당일 생산</b>으로 들어갑니다. <span id="sample-pd-hint-req">전일 생산·재고에서 출고는 주문 취합 담당자가 확인할 때 정합니다(신청 내역의 <b>생산 구분</b>).</span><span id="sample-pd-hint-col" style="display:none;">품목마다 <b>생산</b> 칸에서 <b>전일 생산</b>(전날 생산·피킹 → 출고일까지 출고 대기) · <b>재고에서 출고</b>(생산 없이 출고일 가용재고에서 차감)를 고를 수 있습니다. 발주서 반영일은 이 선택으로 자동으로 정해집니다.</span></div>
-      <label id="sample-today-wrap" style="display:none;margin:8px 0 0;font-size:13px;align-items:center;gap:6px;cursor:pointer;" title="출고일이 내일 이후인 생산본부 생산 샘플을 오늘 만들어 두고 출고일에 내보냅니다"><input type="checkbox" id="sample-today-prod"> <b>오늘 생산</b> <span id="sample-today-txt" class="sub" style="margin:0;"></span></label>
       <div class="row" style="align-items:center; flex-wrap:wrap; margin-top:16px;">
         <label style="font-size:13px; font-weight:600;">용도 <span style="color:var(--danger,#c0392b);">*</span> :</label>
         <input type="text" id="sample-purpose" list="sample-purpose-list" placeholder="예: 품질 확인용 / IR용 / 연구소" style="width:260px;">
@@ -3573,6 +3572,7 @@
 <tr><th>현황판 형태에서 누르는 곳</th><th>하는 일</th></tr>
 <tr><td>품목 수량 칸</td><td>그 업체·품목 발주 수량(박스)을 바로 고칩니다. Enter 저장 · Esc 취소.</td></tr>
 <tr><td>업체명 옆 <b>＋샘플</b></td><td>거래처 발주에 함께 보내는 샘플(샘플 동봉)을 넣습니다. 수량 칸에 "+샘플"로 표시되고 비고에 자동으로 붙습니다.</td></tr>
+<tr><td><b>🏭 오늘 생산 · 내일 이후 출고</b> 줄의 <b>＋샘플</b></td><td>오늘 미리 만드는 다른 날 납품 발주에 샘플을 함께 넣습니다. 그 납품일 발주의 샘플 동봉으로 저장되어 오늘 생산 수량에 같이 잡히고, 납품일 발주서 비고·거래명세서에 "샘플 … 포함"으로 나옵니다.</td></tr>
 <tr><td>업체명 옆 <b>➕ 추가 발주</b></td><td>같은 날 두 번째 이후 발주를 나눠 관리하거나 첫 발주로 합칩니다.</td></tr>
 <tr><td>납품담당 · 적재방식 · 비고</td><td>생산 / 물류의 배차·적재와 같은 값입니다.</td></tr>
 <tr><td><b>재고사용</b> 칸</td><td>입력줄이 열리고 품목별 <b>남은 재고</b>(전일·이틀 전)가 보입니다. 품목 드롭다운(그 업체 발주 품목이 위로)·재고·수량을 골라 <span class="mn-b">추가</span>, 또는 <span class="mn-b">발주 품목 재고로 채우기</span>로 발주 수량만큼 자동 배정합니다. 여러 업체에 재고를 나눠 줄 때 씁니다.</td></tr>
@@ -3991,7 +3991,7 @@
   <li><b>생산 요청 부서</b>와 <b>출고일시</b>, <b>출고 방식</b>(직접 픽업·택배 발송 요청·퀵서비스·기타)을 입력합니다.</li>
   <li><b>① 품목 고르기</b>: 품목 칩을 눌러 여러 품목을 한 번에 고릅니다(다시 누르면 빠짐, <span class="mn-b">전체</span>는 그 묶음 전부). 위 칸에서 이름으로 찾을 수 있습니다.</li>
   <li><b>② 체크한 품목에 한 번에</b>: 수량(팩)·생산 방식(생산본부 생산 / 연구실 생산)을 골라 <span class="mn-b">적용</span>하면 표에서 체크한 품목에 모두 들어갑니다. 품목마다 표에서 따로 수정할 수도 있습니다. 수량은 박스입수로 박스 수가 자동 환산됩니다(1박스 4팩이면 1팩 = 0.25박스).</li>
-  <li><b>생산일·재고</b>는 고르지 않습니다. 생산본부 생산은 출고일 당일 생산으로 들어가고, 전일 생산·재고에서 출고는 주문 취합 담당자가 확인하면서 <b>생산 구분</b>으로 정합니다. 출고일이 내일 이후인데 <b>오늘 만들어 두려면</b> 품목 아래 <b>오늘 생산</b>을 체크하세요 — 오늘 발주집계표·발주서 샘플 줄에 들어가고 출고일까지 출고 대기로 나옵니다(생산본부 생산 · 당일 생산 품목).</li>
+  <li><b>생산일·재고</b>는 고르지 않습니다. 생산본부 생산은 출고일 당일 생산으로 들어가고, 전일 생산·재고에서 출고는 주문 취합 담당자가 확인하면서 <b>생산 구분</b>으로 정합니다.</li>
   <li><b>용도</b>(필수)를 적습니다. 발주취합 파일의 샘플 줄 이름이 "신청자 용도 샘플"로 표시됩니다.</li>
   <li>출고 방식이 <b>택배 발송 요청</b>이면 <b>받는 분 · 연락처 · 배송지 주소</b>(필수)와 배송 요청사항 칸이 나옵니다. 3PL 발주서에 그대로 들어가니 정확히 적으세요.</li>
   <li>비고에 포장방법 등을 적고 <span class="mn-b">신청하기</span>.</li>
@@ -12565,11 +12565,12 @@ function mnShow(id, keepScroll) {
     afterTr.after(tr);
     wire(tr.querySelector('.pbe-box'));
   }
-  function aggSampleEditor(body, tr, company){
-    const dk = currentDateKey;
+  // odk: 미리 생산 줄(오늘 생산 · 내일 이후 출고)이면 그 납품일 — 샘플은 그 납품일 발주의 샘플 동봉으로 저장되고 오늘 생산 수량에 같이 잡힘
+  function aggSampleEditor(body, tr, company, odk){
+    const dk = odk || currentDateKey;
     const cur = sampleOf(dk, company);
     const items = dict.filter(d => skuColumnMap[d.id] || cur[d.id]);
-    const spk = splitPartOfKey(dk, company), title = spk ? `${spk.company} · ${spk.part.label || '추가 발주'}` : company;   // 추가 발주 건 샘플
+    const spk = splitPartOfKey(dk, company), title = (spk ? `${spk.company} · ${spk.part.label || '추가 발주'}` : company) + (odk ? ` (${shortDate(odk)} 납품 · 오늘 생산)` : '');   // 추가 발주 건 샘플
     const html = `<div class="pbe-hd">🎁 샘플 동봉 — ${escapeHtml(title)} <span class="sub" style="margin:0 0 0 6px;">발주 수량에 더해져 생산·적재·재고에 잡히고, 비고에 "샘플 … 포함"이 자동으로 붙습니다. 매출·거래명세서·이카운트에는 잡히지 않습니다.</span></div>
       <div class="pbe-grid">${items.map(d => `<label class="pbe-it${cur[d.id] ? ' on' : ''}"><span>${escapeHtml(d.shortName || d.name)}</span><input type="text" inputmode="decimal" data-id="${escapeHtml(d.id)}" value="${cur[d.id] ? aggBx(d, cur[d.id]) : ''}" placeholder="0"><em>${aggUl(d)}</em></label>`).join('')}</div>
       <div class="pbe-bar"><button type="button" class="btn-ghost small-btn" data-close>닫기</button>${Object.keys(cur).length ? '<button type="button" class="btn-ghost small-btn" data-clear>샘플 모두 삭제</button>' : ''}</div>`;
@@ -12807,11 +12808,11 @@ function mnShow(id, keepScroll) {
       if(nameTd && mt.type === 'co' && canOrder && (!mt.part || splitPartOfKey(dk, mt.key))){
         if(sampleAllowed(mt.company)){
           const sk = mt.part ? mt.key : mt.company;   // 추가 발주 줄은 그 출고 건 샘플
-          const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'pbe-chip' + (aggBoardOpen.kind === 'smp' && aggBoardOpen.company === sk ? ' on' : '');
+          const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'pbe-chip' + (aggBoardOpen.kind === 'smp' && !aggBoardOpen.date && aggBoardOpen.company === sk ? ' on' : '');
           const ns = Object.keys(sampleOf(dk, sk) || {}).length;
           sb.textContent = ns ? `🎁 샘플 ${ns}` : '＋샘플'; sb.title = '이 업체에 함께 보낼 샘플(샘플 동봉) 넣기·수정';
           if(isProdClosed(dk)){ sb.title = '🔒 생산 마감된 날짜라 샘플 동봉을 추가·수정할 수 없습니다'; sb.style.opacity = '.45'; }
-          sb.addEventListener('click', ev => { ev.stopPropagation(); if(prodCloseBlocked(dk)) return; aggBoardOpen = aggBoardOpen.kind === 'smp' && aggBoardOpen.company === sk ? { kind: '', company: '' } : { kind: 'smp', company: sk }; aggBoardRender(true); });
+          sb.addEventListener('click', ev => { ev.stopPropagation(); if(prodCloseBlocked(dk)) return; aggBoardOpen = aggBoardOpen.kind === 'smp' && !aggBoardOpen.date && aggBoardOpen.company === sk ? { kind: '', company: '' } : { kind: 'smp', company: sk }; aggBoardRender(true); });
           nameTd.appendChild(sb);
         }
         // 추가 발주 딱지는 붙이지 않음(12/1) — 수량 나누기·첫 발주로 합치기는 예전 표의 업체 줄에서
@@ -12820,6 +12821,16 @@ function mnShow(id, keepScroll) {
         const x = document.createElement('button'); x.type = 'button'; x.className = 'pbe-del'; x.textContent = '✕'; x.title = `${mt.company} 출고 대기 삭제 (${shortDate(mt.prod)} 생산분 — 수량은 가용 재고로 돌아감)`;
         x.addEventListener('click', ev => { ev.stopPropagation(); if(confirm(`${mt.company} 의 출고 대기(${mt.prod} 생산 → ${mt.ship} 출고)를 삭제할까요?\n발주${mt.kind === 'disp' ? '(출고 건)' : ''}가 삭제되고, 이미 만든 수량은 가용 재고로 돌아갑니다.`) && pendApply(mt, {}, true)) toast(`${mt.company} 출고 대기를 삭제했습니다 — 수량은 가용 재고로 돌아갔습니다`); });
         nameTd.appendChild(x);
+      }
+      if(nameTd && mt.type === 'pre' && mt.ship && canOrder && sampleAllowed(mt.company) && !((splitByDate[mt.ship] || {})[mt.company] || []).length){   // 미리 생산 줄(오늘 생산 · 내일 이후 출고): ＋샘플 = 그 납품일 발주의 샘플 동봉
+        const on = aggBoardOpen.kind === 'smp' && aggBoardOpen.date === mt.ship && aggBoardOpen.company === mt.company;
+        const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'pbe-chip' + (on ? ' on' : '');
+        const ns = Object.keys(sampleOf(mt.ship, mt.company) || {}).length;
+        sb.textContent = ns ? `🎁 샘플 ${ns}` : '＋샘플'; sb.title = `${shortDate(mt.ship)} 납품 발주에 함께 보낼 샘플(샘플 동봉) 넣기·수정 — 오늘 생산 수량에 같이 잡힘`;
+        const closed = isProdClosed(dk) || isProdClosed(mt.ship);
+        if(closed){ sb.title = '🔒 생산 마감된 날짜라 샘플 동봉을 추가·수정할 수 없습니다'; sb.style.opacity = '.45'; }
+        sb.addEventListener('click', ev => { ev.stopPropagation(); if(prodCloseBlocked(dk) || prodCloseBlocked(mt.ship)) return; aggBoardOpen = on ? { kind: '', company: '' } : { kind: 'smp', company: mt.company, date: mt.ship }; aggBoardRender(true); });
+        nameTd.appendChild(sb);
       }
       if(nameTd && mt.type === 'pre' && mt.ship && canOrder){   // 미리 생산 줄: 그 납품일 발주 삭제
         const x = document.createElement('button'); x.type = 'button'; x.className = 'pbe-del'; x.textContent = '✕'; x.title = `${mt.company} 의 ${shortDate(mt.ship)} 납품 발주를 삭제`;
@@ -12925,9 +12936,10 @@ function mnShow(id, keepScroll) {
       if(ix.length) aggStockEditor(body, trs[ix[0]], aggBoardOpen.company, metas[ix[0]]); else aggBoardOpen = { kind: '', company: '' };
     } else if(aggBoardOpen.company && canOrder){
       const trs = [...body.querySelectorAll('tr.pb-row')];
-      const idx = metas.map((mt, i) => mt && mt.type === 'co' && (mt.part ? mt.key === aggBoardOpen.company : mt.company === aggBoardOpen.company) ? i : -1).filter(i => i >= 0 && trs[i]);
+      const od = aggBoardOpen.date || '';
+      const idx = metas.map((mt, i) => mt && (od ? mt.type === 'pre' && mt.ship === od && mt.company === aggBoardOpen.company : mt.type === 'co' && (mt.part ? mt.key === aggBoardOpen.company : mt.company === aggBoardOpen.company)) ? i : -1).filter(i => i >= 0 && trs[i]);
       if(!idx.length) aggBoardOpen = { kind: '', company: '' };
-      else if(aggBoardOpen.kind === 'smp') aggSampleEditor(body, trs[idx[0]], aggBoardOpen.company);
+      else if(aggBoardOpen.kind === 'smp') aggSampleEditor(body, trs[idx[0]], aggBoardOpen.company, od);
       else if(aggBoardOpen.kind === 'split') aggSplitEditor(body, trs[idx[idx.length - 1]], aggBoardOpen.company);
     }
   }
@@ -20498,22 +20510,6 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     const v = sEl('sample-ship-at').value;
     sEl('sample-ship-wd').textContent = v ? `${sampleWD[new Date(v).getDay()]}요일` : '';
     sampleUpdatePdHints();
-    sampleTodayProdSync();
-  }
-  // '오늘 생산' 체크: 출고일이 내일 이후면 보임. 체크하면 당일 생산(생산본부 생산) 품목을 오늘 생산으로 → 오늘 발주집계표·발주서 샘플 줄, 출고일까지 출고 대기
-  function sampleTodayDay(){
-    const v = sEl('sample-ship-at').value, today = sampleDayKey(new Date());
-    if(!v) return '';
-    const sd = sampleDayKey(new Date(v));
-    return sd > today && today >= sampleAddDays(sd, -SAMPLE_PROD_DAYS_BACK) ? today : '';
-  }
-  function sampleTodayProdSync(){
-    const w = sEl('sample-today-wrap'), cb = sEl('sample-today-prod'); if(!w || !cb) return;
-    const t = sampleTodayDay();
-    w.style.display = t ? 'inline-flex' : 'none';
-    if(!t){ cb.checked = false; return; }
-    const sd = sampleDayKey(new Date(sEl('sample-ship-at').value));
-    sEl('sample-today-txt').textContent = `— 오늘(${shortDate(t)}) 발주집계표에 넣어 생산하고, 출고일(${shortDate(sd)})까지 출고 대기 (생산본부 생산 · 당일 생산 품목)`;
   }
   // 품목 줄의 생산일 안내("= 11/4 생산"): 출고일시에 맞춰 계산
   function sampleUpdatePdHints(){
@@ -20543,7 +20539,6 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(sEl('sample-pick-q')) sEl('sample-pick-q').value = '';
     ['sample-bulk-qty'].forEach(id => { if(sEl(id)) sEl(id).value = ''; });
     const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
-    if(sEl('sample-today-prod')) sEl('sample-today-prod').checked = false;
     sEl('sample-ship-at').value = sampleLocalInput(d); sampleUpdateWd();
     sEl('sample-ship-method').value = '직접 픽업'; sEl('sample-ship-method-etc').value = ''; sampleMethodToggle();
     sEl('sample-note').value = ''; sEl('sample-purpose').value = '';
@@ -20610,7 +20605,6 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       // 생산일: 당일이면 저장하지 않음(출고일과 같다는 뜻이라 출고일시를 나중에 바꿔도 맞음), 전일/직접 선택은 날짜로 저장
       let pdate = '';
       const fs = it.pd === 'stock';
-      const todayPd = sEl('sample-today-prod') && sEl('sample-today-prod').checked ? sampleTodayDay() : '';
       if(fs) pdate = '';   // 재고에서 출고: 생산 없이 출고일 가용재고에서 (생산일 = 출고일)
       else if(it.pd === 'prev') pdate = sampleAddDays(shipDay, -1);
       else if(it.pd === 'custom'){
@@ -20620,7 +20614,6 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
         if(pdate < sampleAddDays(shipDay, -SAMPLE_PROD_DAYS_BACK)) return { error: `생산일은 출고일 ${SAMPLE_PROD_DAYS_BACK}일 전까지만 지정할 수 있습니다` };
         if(pdate === shipDay) pdate = '';
       }
-      else if(!it.pd && todayPd && pm === '생산본부 생산') pdate = todayPd;   // '오늘 생산' 체크
       const key = it.skuId + '|' + pm + '|' + pdate + '|' + (fs ? 1 : 0);
       const cur = m.get(key) || { skuId: it.skuId, pm, pdate, fs, packs: 0 };
       cur.packs += p; m.set(key, cur);
