@@ -1837,7 +1837,7 @@
         <button class="btn-ghost small-btn" id="export-courier-selected-btn">선택 건만 발주서 다운로드</button>
         <button class="btn-ghost small-btn" id="share-courier-form-btn" title="제이엠로지스 발주서(.xls)를 휴대폰·PC 공유 창으로 보냅니다 → 카카오톡 선택. 개별 주문 리스트에 체크한 건이 있으면 그 건만 보낼지 묻습니다">📤 발주서 카톡 공유</button>
       </div>
-      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스마다 들어갈 팩 수를 적으세요("박스당 N팩씩 채우기"·"N박스로 고르게 나누기" 도우미, 같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 샘플 택배 줄도 같은 버튼으로 나누고(신청 · 품목별로 기억), 개인구매 택배는 개인구매 탭에서 넣을 때 품목마다 <b>📦 박스 나누기</b>로 정할 수 있습니다. 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
+      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스마다 들어갈 팩 수를 적으세요("박스당 N팩씩 채우기"·"N박스로 고르게 나누기" 도우미, 같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 샘플 택배 줄도 같은 버튼으로 나누고(신청 · 품목별로 기억), 개인구매 택배는 개인구매 탭에서 넣을 때 품목마다 <b>📦 박스 나누기</b>로 정할 수 있습니다. 한 고객에게 가는 여러 상품을 박스별로 묶으려면 <b>박스</b> 칸의 <b>N번 박스</b>를 고르세요 — 같은 번호끼리 한 박스(택배사 발주서 받는 분: 1번 = 이름, 2번 = 이름 1 …), 8팩이 넘는 박스는 ⚠ 표시. 개인구매는 품목이 둘 이상이면 입력 때 품목마다 박스 번호를 고릅니다. 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
 
       <h3>운송장번호 업로드</h3>
       <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">택배사에서 발급된 운송장번호 파일을 업로드하면 개별 주문과 자동 매칭됩니다. 휴대폰에서는 카톡으로 받은 송장 파일을 <b>공유 → 다름달음 오더</b>로 보내면 이 칸으로 바로 열리고, PC는 발주 입력의 <b>📂 카톡 받은 파일 폴더</b>를 연결해 두면 아래 <b>받은 송장 파일</b>에 뜹니다.</div></details>
@@ -13721,8 +13721,11 @@ function mnShow(id, keepScroll) {
     // 한 고객(업체+받는 분+연락처+주소)에게 가는 박스 수: 운송장번호가 있으면 운송장 수, 없으면 택배사 발주서의 받는 분 이름(나눈 박스는 '박준수 1'처럼 따로) 수
     const custKey = r => [r.company, r.recipientName, r.recipientPhone, r.address].join('|');
     const custBoxes = new Map();
-    rows.forEach(r => { const k = custKey(r); const s = custBoxes.get(k) || new Set(); s.add(r.trackingNo && r.trackingNo.trim() ? 't:' + r.trackingNo.trim() : 'n:' + (r.boxTotal > 1 && r.boxIndex > 1 ? r.boxIndex - 1 : 0)); custBoxes.set(k, s); });
+    rows.forEach(r => { const k = custKey(r); const s = custBoxes.get(k) || new Set(); s.add(r.trackingNo && r.trackingNo.trim() ? 't:' + r.trackingNo.trim() : 'n:' + tplBoxNo(r)); custBoxes.set(k, s); });
     const multiCust = [];
+    // 박스(같은 고객 + 박스 번호)마다 팩 합계 · 고객별 줄 수 — 박스 번호 고르기용
+    const boxSum = new Map(), custLines = new Map();
+    rows.forEach(r => { const k = custKey(r), bk = k + '#' + tplBoxNo(r); boxSum.set(bk, Math.round(((boxSum.get(bk) || 0) + (Number(r.qty) || 0)) * 100) / 100); custLines.set(k, (custLines.get(k) || 0) + 1); });
     { const seen = new Set(); rows.forEach(r => { const k = custKey(r), n = custBoxes.get(k).size; if(n > 1 && !seen.has(k)){ seen.add(k); multiCust.push({ name: piiShow(r, 'recipientName') || '(이름 없음)', company: r.company, n }); } }); }
     const table = document.createElement('table');
     const thead = document.createElement('thead');
@@ -13821,7 +13824,8 @@ function mnShow(id, keepScroll) {
       const boxTd = document.createElement('td');
       // Use total qty of this tracking number (all SKUs combined) to determine size
       const trackingInfo = r.trackingNo ? trackingTotalMap[r.trackingNo] : null;
-      const sizeLabel = trackingInfo ? trackingInfo.size : getBoxSize(r.qty);
+      const boxQty = boxSum.get(custKey(r) + '#' + tplBoxNo(r)) || Number(r.qty) || 0;
+      const sizeLabel = trackingInfo ? trackingInfo.size : getBoxSize(Math.min(boxQty, BOX_CAPACITY));
       if(r.boxTotal && r.boxTotal > 1){
         boxTd.textContent = `${r.boxIndex}/${r.boxTotal} (${sizeLabel})`;
         boxTd.style.color = 'var(--accent)';
@@ -13830,6 +13834,17 @@ function mnShow(id, keepScroll) {
         boxTd.textContent = sizeLabel || '-';
         boxTd.style.color = sizeLabel === '극소' ? 'var(--muted)' : '';
       }
+      // 같은 받는 분 줄이 여러 개면 박스 번호를 골라 상품을 박스별로 묶음 (같은 번호 = 한 박스)
+      { const nl = custLines.get(custKey(r)) || 1, cur = tplBoxNo(r);
+        if(nl > 1 || cur > 1){
+          const bs = document.createElement('select');
+          bs.title = '같은 받는 분에게 가는 상품 중 같은 번호끼리 한 박스에 담습니다 (택배사 발주서 받는 분: 1번 = 이름, 2번 = 이름 1 …)';
+          bs.style.cssText = 'display:block; margin-top:2px; font-size:11px; padding:1px 2px;';
+          for(let i = 1; i <= Math.max(nl, cur); i++){ const o = document.createElement('option'); o.value = String(i); o.textContent = i + '번 박스'; if(i === cur) o.selected = true; bs.appendChild(o); }
+          bs.addEventListener('change', e => { if(tplSetBoxNo(r, Number(e.target.value)) === false) e.target.value = String(cur); });
+          boxTd.appendChild(bs);
+          if(boxQty > BOX_CAPACITY && !(r.trackingNo && r.trackingNo.trim())){ const w = document.createElement('div'); w.textContent = `⚠ 이 박스 ${boxQty}팩`; w.title = `한 박스 최대 ${BOX_CAPACITY}팩`; w.style.cssText = 'font-size:11px; color:var(--danger,#c0392b); font-weight:700;'; boxTd.appendChild(w); }
+        } }
       tr.appendChild(boxTd);
 
       const noteTd = document.createElement('td');
@@ -13926,7 +13941,7 @@ function mnShow(id, keepScroll) {
       if(prodCloseBlocked(dk)) return false;
       if(qtys.length === group.length && qtys.every((q, i) => q === Number(group[i].qty))){ toast('지금과 같게 나뉘어 있습니다'); return true; }
       const base = group[0], pos = bucket.indexOf(base);
-      const fresh = qtys.map((q, i) => { const o = Object.assign({}, base, { id: cryptoId(), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '' }); delete o.boxPer; return o; });
+      const fresh = qtys.map((q, i) => { const o = Object.assign({}, base, { id: cryptoId(), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '' }); delete o.boxPer; delete o.boxNo; return o; });
       for(let i = bucket.length - 1; i >= 0; i--) if(same(bucket[i])) bucket.splice(i, 1);
       bucket.splice(Math.min(pos, bucket.length), 0, ...fresh);
       saveLineItems();
@@ -13964,7 +13979,7 @@ function mnShow(id, keepScroll) {
         }catch(e){ console.error('샘플 박스 나누기 저장 실패', e); toast('⚠ 샘플 박스 나누기를 저장하지 못했습니다 — 다시 해 주세요', { error: true }); return; }
         const cur = bucket.filter(x => x && x.sampleKey === r.sampleKey);
         const base = cur[0] || group[0], pos = bucket.indexOf(base);
-        const fresh = qtys.map((q, i) => Object.assign({}, base, { id: 'smp-' + base.sampleId + '-' + base.itemId + '-' + (i + 1), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '' }));
+        const fresh = qtys.map((q, i) => { const o = Object.assign({}, base, { id: 'smp-' + base.sampleId + '-' + base.itemId + '-' + (i + 1), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '' }); delete o.boxNo; return o; });
         for(let i = bucket.length - 1; i >= 0; i--) if(bucket[i] && bucket[i].sampleKey === r.sampleKey) bucket.splice(i, 1);
         bucket.splice(pos < 0 ? bucket.length : Math.min(pos, bucket.length), 0, ...fresh);
         saveLineItems();
@@ -13975,6 +13990,42 @@ function mnShow(id, keepScroll) {
       })();
       return true;
     });
+  }
+  // ── 택배 박스 번호 ──
+  //  같은 받는 분 줄 중 번호가 같은 줄끼리 한 박스 (택배사 발주서 받는 분: 1번 = '김종성', 2번 = '김종성 1', 3번 = '김종성 2' …)
+  //  번호를 정하지 않은 줄은 박스 나누기 순번(boxIndex, 나누지 않았으면 1번)
+  function tplBoxNo(r){ const n = Math.round(Number(r && r.boxNo)); return n > 0 ? n : (r && r.boxTotal > 1 && r.boxIndex > 1 ? r.boxIndex : 1); }
+  function tplRecipientLabel(r){ const n = tplBoxNo(r); return n > 1 ? `${r.recipientName} ${n - 1}` : r.recipientName; }
+  const tplBoxNoDefault = r => r.boxTotal > 1 && r.boxIndex > 1 ? r.boxIndex : 1;
+  // 3PL 개별 주문 목록에서 박스 번호를 바꿈 (샘플 줄은 kv smp-box-split 에 먼저 저장, 개인구매 줄은 신청내역에도)
+  function tplSetBoxNo(r, v){
+    const dk = currentDateKey;
+    if(prodCloseBlocked(dk)) return false;
+    if(!(v > 0)) return false;
+    if(r.trackingNo && r.trackingNo.trim()){ toast('운송장번호가 붙은 줄은 박스 번호를 바꿀 수 없습니다 — 먼저 운송장번호를 지워 주세요'); return false; }
+    const def = tplBoxNoDefault(r);
+    const apply = () => {
+      if(v === def) delete r.boxNo; else r.boxNo = v;
+      saveLineItems();
+      if(r.ppId && r.itemId) try{ ppSyncRecBoxNo(dk, r.ppId, r.itemId); }catch(e){ /* 신청내역은 부가 */ }
+      renderThirdPartyAggTable(); renderThirdPartyLineItems();
+      toast(`${piiMaskName(r.recipientName)} · ${r.itemId ? itemNameById(r.itemId) : r.itemNameRaw} → ${v}번 박스`);
+    };
+    if(!r.sampleKey){ apply(); return true; }
+    if(window.accessLevel('order') !== 'full'){ toast('발주 입력 권한이 있어야 샘플 박스 번호를 바꿀 수 있습니다'); return false; }
+    (async () => {
+      try{
+        const m = (await kvReadJson(SMP_BOX_KEY)) || {};
+        const e = Object.assign({}, m[r.sampleKey] || {}); const n = Object.assign({}, e.n || {});
+        if(v === def) delete n[r.boxIndex || 1]; else n[r.boxIndex || 1] = v;
+        if(Object.keys(n).length) e.n = n; else delete e.n;
+        e.d = dk;
+        if(e.q || e.n) m[r.sampleKey] = e; else delete m[r.sampleKey];
+        await window.storage.set(SMP_BOX_KEY, JSON.stringify(m), true);
+      }catch(err){ console.error('샘플 박스 번호 저장 실패', err); toast('⚠ 샘플 박스 번호를 저장하지 못했습니다 — 다시 해 주세요', { error: true }); renderThirdPartyLineItems(); return; }
+      apply();
+    })();
+    return true;
   }
   // 박스별 팩 수 요약: [4,4,4,2] → '4팩×3 + 2팩'
   function tplBoxDesc(qtys){
@@ -15428,7 +15479,7 @@ function mnShow(id, keepScroll) {
           want.push({ key: r.id + '|' + d.id, r, p, d, packs, who, pur, fs: !!i.from_stock });
         });
       });
-      const sig = l => [l.company, l.orderNo, l.sampleKey, l.recipientName, l.recipientPhone, l.address, l.itemId, l.qty, l.boxIndex, l.boxTotal, l.note, l.enteredBy].join('|');
+      const sig = l => [l.company, l.orderNo, l.sampleKey, l.recipientName, l.recipientPhone, l.address, l.itemId, l.qty, l.boxIndex, l.boxTotal, l.note, l.enteredBy, l.boxNo || ''].join('|');
       const cur = (thirdPartyLineItems[dk] || []).filter(isSmpParcelLine);
       // 샘플 줄 번호가 다른 주문 줄 번호와 겹치는지 (예전에 내 브라우저 카운터가 뒤처져 같은 번호가 나간 경우)
       const clash = list => { const other = new Set(list.filter(l => !isSmpParcelLine(l)).map(l => l.internalOrderNo).filter(Boolean)); return list.filter(isSmpParcelLine).some(l => other.has(l.internalOrderNo)); };
@@ -15440,7 +15491,8 @@ function mnShow(id, keepScroll) {
           recipientName: w.p.name || w.who, recipientPhone: w.p.phone || '', address: w.p.addr || '',
           itemNameRaw: itemNameById(w.d.id), itemId: w.d.id, qty: q,
           note: [w.p.req, '샘플'].filter(Boolean).join(' / '),
-          trackingNo: '', enteredBy: w.who || '샘플 신청', boxIndex: bi + 1, boxTotal: boxes.length, sampleId: w.r.id, sampleKey: w.key
+          trackingNo: '', enteredBy: w.who || '샘플 신청', boxIndex: bi + 1, boxTotal: boxes.length, sampleId: w.r.id, sampleKey: w.key,
+          ...(sbs[w.key] && sbs[w.key].n && Number(sbs[w.key].n[bi + 1]) > 0 ? { boxNo: Number(sbs[w.key].n[bi + 1]) } : {})
         }));
       });
       const a = cur.map(sig).sort().join('\n'), b = desired.map(sig).sort().join('\n');
@@ -15597,7 +15649,16 @@ function mnShow(id, keepScroll) {
         bx.title = v ? '택배 박스를 이렇게 나눠 보냅니다 — 눌러서 바꾸기' : '택배 박스를 박스마다 몇 팩씩 보낼지 정합니다 (안 정하면 ' + BOX_CAPACITY + '팩씩)';
         bx.style.display = ppMethod() === 'parcel' ? '' : 'none';
         bx.style.fontWeight = v ? '700' : '';
+        // 박스 번호: 품목이 여러 개이고 이 품목이 한 박스로 갈 때만 (같은 번호 품목끼리 한 박스)
+        const one = !(p > 0) || (v || splitIntoBoxes(p)).length === 1;
+        bn.style.display = ppMethod() === 'parcel' && ppItems.length > 1 && one ? '' : 'none';
+        if(!one && it.boxNo) it.boxNo = null;
       };
+      const bn = document.createElement('select');
+      bn.title = '같은 번호를 고른 품목끼리 한 박스에 담습니다 (예: 4품목은 1번, 1품목은 2번 → 2박스)';
+      for(let i = 1; i <= Math.max(ppItems.length, Number(it.boxNo) || 1); i++){ const o = document.createElement('option'); o.value = String(i); o.textContent = i + '번 박스'; bn.appendChild(o); }
+      bn.value = String(Number(it.boxNo) > 0 ? Number(it.boxNo) : 1);
+      bn.addEventListener('change', e => { const n = Number(e.target.value); it.boxNo = n > 1 ? n : null; });
       bx.addEventListener('click', () => {
         const p = it.itemId ? ppPacks(it) : null;
         if(!it.itemId || !(p > 0)){ toast('품목과 수량을 먼저 입력해주세요'); return; }
@@ -15622,7 +15683,7 @@ function mnShow(id, keepScroll) {
       del.className = 'btn-ghost small-btn'; del.textContent = '✕'; del.title = '이 줄 삭제';
       del.addEventListener('click', ()=>{ ppItems.splice(idx, 1); if(!ppItems.length) ppItems.push({ itemId: '', qty: '', unit: '팩' }); ppRenderItems(); });
       paint();
-      [sel, qty, unit, conv, bx, del].forEach(x => row.appendChild(x));
+      [sel, qty, unit, conv, bn, bx, del].forEach(x => row.appendChild(x));
       wrap.appendChild(row);
     });
   }
@@ -15651,6 +15712,16 @@ function mnShow(id, keepScroll) {
   const ppValidBoxes = (b, packs) => Array.isArray(b) && b.length && packs > 0 && b.every(q => Number(q) > 0 && Number(q) <= BOX_CAPACITY) && ppR2(b.reduce((t, q) => t + Number(q), 0)) === ppR2(packs) ? b.map(Number) : null;
   const ppIsDefaultBoxes = (q, packs) => { const d = splitIntoBoxes(packs); return d.length === q.length && d.every((x, i) => ppR2(x) === ppR2(q[i])); };
   const ppBoxesOf = l => ppValidBoxes(l.boxes, l.packs) || splitIntoBoxes(l.packs);
+  // 3PL 개별 주문에서 개인구매 줄의 박스 번호를 바꾸면 신청서에도 남김 (한 박스로 가는 품목만)
+  function ppSyncRecBoxNo(dk, ppId, itemId){
+    const k = PPR_PRE + dk + ':' + ppId, rec = ppReqs.get(k); if(!rec) return;
+    const ls = (thirdPartyLineItems[dk] || []).filter(l => l && l.ppId === ppId && l.itemId === itemId);
+    if(ls.length !== 1) return;
+    const bn = Math.round(Number(ls[0].boxNo)) || 0;
+    const items = rec.items.map(l => { if(l.itemId !== itemId) return l; const o = Object.assign({}, l); if(bn > 1) o.boxNo = bn; else delete o.boxNo; return o; });
+    const next = Object.assign({}, rec, { items }); ppReqLog(next, 'boxno');
+    ppReqSave(next, rec);
+  }
   // 3PL 개별 주문에서 개인구매 줄의 박스를 다시 나누면 신청서에도 남김 (다시 가져오기 때 같은 박스로)
   function ppSyncRecBoxes(dk, ppId, itemId, qtys){
     const k = PPR_PRE + dk + ':' + ppId, rec = ppReqs.get(k); if(!rec) return;
@@ -15740,7 +15811,8 @@ function mnShow(id, keepScroll) {
           id: cryptoId(), internalOrderNo, company, orderNo: '', recipientName: rec.recvName || buyer, recipientPhone: rec.recvPhone || '', address: rec.recvAddr || '',
           itemNameRaw: itemNameById(l.itemId), itemId: l.itemId, qty: boxQty, note: reqNote ? `${reqNote} (개인구매: ${buyer})` : `개인구매: ${buyer}`,
           trackingNo: '', enteredBy: getStaffName(), boxIndex: boxIdx + 1, boxTotal: boxQtys.length,
-          ppId: rec.id, ppBuyer: buyer, ppReq: reqNote
+          ppId: rec.id, ppBuyer: buyer, ppReq: reqNote,
+          ...(boxQtys.length === 1 && Number(l.boxNo) > 1 ? { boxNo: Number(l.boxNo) } : {})
         });
       });
       if(!restore) orders[company][l.itemId] = ppR2((Number(orders[company][l.itemId]) || 0) + l.packs);
@@ -15763,7 +15835,7 @@ function mnShow(id, keepScroll) {
       const packs = ppPacks(it);
       if(packs == null){ toast(`${itemNameById(it.itemId)}: 박스입수가 없어 박스를 팩으로 바꿀 수 없습니다. SKU 관리에서 박스입수를 입력하거나 단위를 팩으로 바꿔주세요`); return; }
       const same = lines.find(x => x.itemId === it.itemId);
-      if(same){ same.packs = ppR2(same.packs + packs); same.boxes = null; } else lines.push({ itemId: it.itemId, packs, boxes: ppValidBoxes(it.boxes, packs) });
+      if(same){ same.packs = ppR2(same.packs + packs); same.boxes = null; } else lines.push({ itemId: it.itemId, packs, boxes: ppValidBoxes(it.boxes, packs), boxNo: Math.round(Number(it.boxNo)) || 0 });
     }
     if(!window.ppCan()){ toast('샘플 신청 권한(신청 · 주문 취합)이 있어야 개인구매를 추가할 수 있습니다'); return; }
     const method = ppMethod();
@@ -15789,7 +15861,7 @@ function mnShow(id, keepScroll) {
     const now = new Date().toISOString(), me = ppMe();
     const rec = oldRec ? Object.assign({}, oldRec) : { v: 1, id: cryptoId(), dk, uid: String(me.id || ''), by: getStaffName(), at: now };
     ['recvName', 'recvPhone', 'recvAddr', 'recvNote', 'piiGone', 'delAt', 'delBy'].forEach(f => delete rec[f]);
-    Object.assign(rec, { method, buyer, items: lines.map(l => Object.assign({ itemId: l.itemId, packs: l.packs, name: itemNameById(l.itemId) }, method === 'parcel' && l.boxes && !ppIsDefaultBoxes(l.boxes, l.packs) ? { boxes: l.boxes } : {})), status: 'active' }, recv);
+    Object.assign(rec, { method, buyer, items: lines.map(l => Object.assign({ itemId: l.itemId, packs: l.packs, name: itemNameById(l.itemId) }, method === 'parcel' && l.boxes && !ppIsDefaultBoxes(l.boxes, l.packs) ? { boxes: l.boxes } : {}, method === 'parcel' && l.boxNo > 1 && ppBoxesOf(l).length === 1 ? { boxNo: l.boxNo } : {})), status: 'active' }, recv);
     if(oldRec){ rec.upd = now; rec.updBy = getStaffName(); }
     ppReqLog(rec, oldRec ? 'edit' : 'add');
     ppAddToOrders(rec);
@@ -15881,7 +15953,8 @@ function mnShow(id, keepScroll) {
       ppSetVal('pp-recv-name', l0.recipientName); ppSetVal('pp-recv-phone', l0.recipientPhone); ppSetVal('pp-recv-addr', l0.address); ppSetVal('pp-recv-note', ppReqOfLine(l0));
       ppItems = Object.keys(sum).map(itemId => {   // 지금 3PL 줄의 박스 나눔을 그대로 가져옴
         const qs = lines.filter(l => l.itemId === itemId).sort((a, b) => (a.boxIndex || 0) - (b.boxIndex || 0)).map(l => Number(l.qty) || 0);
-        return { itemId, qty: String(sum[itemId]), unit: '팩', boxes: ppIsDefaultBoxes(qs, sum[itemId]) ? null : ppValidBoxes(qs, sum[itemId]) };
+        const one = lines.filter(l => l.itemId === itemId);
+        return { itemId, qty: String(sum[itemId]), unit: '팩', boxes: ppIsDefaultBoxes(qs, sum[itemId]) ? null : ppValidBoxes(qs, sum[itemId]), boxNo: one.length === 1 && Number(one[0].boxNo) > 1 ? Number(one[0].boxNo) : null };
       });
       ppEdit = { dk, kind, key: id, label: (ppBuyerOfLine(l0) || l0.recipientName || '') + ' (택배)' };
     }
@@ -15923,7 +15996,7 @@ function mnShow(id, keepScroll) {
     ppResetForm();
     ppSetVal('pp-buyer', rec.buyer); ppSetMethod(rec.method);
     if(rec.method === 'parcel'){ ppSetVal('pp-recv-name', rec.recvName); ppSetVal('pp-recv-phone', rec.recvPhone); ppSetVal('pp-recv-addr', rec.recvAddr); ppSetVal('pp-recv-note', rec.recvNote); }
-    ppItems = rec.items.map(l => ({ itemId: l.itemId, qty: String(ppR2(l.packs)), unit: '팩', boxes: ppValidBoxes(l.boxes, l.packs) }));
+    ppItems = rec.items.map(l => ({ itemId: l.itemId, qty: String(ppR2(l.packs)), unit: '팩', boxes: ppValidBoxes(l.boxes, l.packs), boxNo: Number(l.boxNo) > 1 ? Number(l.boxNo) : null }));
     if(!ppItems.length) ppItems = [{ itemId: '', qty: '', unit: '팩' }];
     ppEdit = Object.assign(ppRecEntry(rec, key), { label: `${rec.buyer} (${rec.method === 'parcel' ? '택배' : '직접 수령'})` });
     ppRenderItems(); ppPaintEdit(); ppRenderList();
@@ -16065,7 +16138,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('pp-range').addEventListener('change', () => ppRenderList());
   document.getElementById('pp-cancel-edit-btn').addEventListener('click', () => { ppResetForm(); ppRenderList(); });
 
-  document.getElementById('pp-add-item-btn').addEventListener('click', ()=>{ ppItems.push({ itemId: '', qty: '', unit: '팩' }); ppRenderItems(); });
+  document.getElementById('pp-add-item-btn').addEventListener('click', ()=>{ ppItems.push({ itemId: '', qty: '', unit: '팩' }); ppRenderItems(); });   // 품목이 늘면 박스 번호 칸이 보임
   document.getElementById('pp-submit-btn').addEventListener('click', ppSubmit);
   document.getElementById('pp-date').addEventListener('change', () => { if(ppEdit) ppResetForm(); ppRenderList(); });
   document.querySelectorAll('input[name="pp-method"]').forEach(r => r.addEventListener('change', ()=>{
@@ -19214,7 +19287,7 @@ function mnShow(id, keepScroll) {
     const body = rows.map(r=>{
       const itemName = r.itemId ? (dict.find(d=>d.id===r.itemId)?.shortName || itemNameById(r.itemId)) : r.itemNameRaw;
       const customerOrderNo = r.orderNo || r.internalOrderNo;
-      const recipientLabel = (r.boxTotal && r.boxTotal > 1 && r.boxIndex > 1) ? `${r.recipientName} ${r.boxIndex - 1}` : r.recipientName;
+      const recipientLabel = tplRecipientLabel(r);   // 박스 번호 2번부터 '김종성 1'
       return ['','',senderName,senderPhone,recipientLabel,r.recipientPhone,r.recipientPhone,'',r.address,r.note,r.trackingNo||'',customerOrderNo,itemName,r.qty,r.company];
     });
     const wb = XLSX.utils.book_new();
@@ -19270,8 +19343,7 @@ function mnShow(id, keepScroll) {
       const itemName = r.itemId ? (dict.find(d=>d.id===r.itemId)?.shortName || itemNameById(r.itemId)) : r.itemNameRaw;
       const customerOrderNo = r.orderNo || r.internalOrderNo;
       // 박스 분리 시 두 번째 박스부터 이름 뒤 숫자 붙이기 (박준수 1)
-      const recipientLabel = (r.boxTotal && r.boxTotal > 1 && r.boxIndex > 1)
-        ? `${r.recipientName} ${r.boxIndex - 1}` : r.recipientName;
+      const recipientLabel = tplRecipientLabel(r);
       return ['','',senderName,senderPhone,recipientLabel,r.recipientPhone,r.recipientPhone,
         '',r.address,r.note,r.trackingNo||'',customerOrderNo,itemName,r.qty,r.company];
     });
@@ -19296,8 +19368,7 @@ function mnShow(id, keepScroll) {
     const makeRows = (rowList) => rowList.map(r=>{
       const itemName = r.itemId ? (dict.find(d=>d.id===r.itemId)?.shortName || itemNameById(r.itemId)) : r.itemNameRaw;
       const customerOrderNo = r.orderNo || r.internalOrderNo;
-      const recipientLabel = (r.boxTotal && r.boxTotal > 1 && r.boxIndex > 1)
-        ? `${r.recipientName} ${r.boxIndex - 1}` : r.recipientName;
+      const recipientLabel = tplRecipientLabel(r);
       return ['','',senderName,senderPhone,recipientLabel,r.recipientPhone,r.recipientPhone,
         '',r.address,r.note,r.trackingNo||'',customerOrderNo,itemName,r.qty,r.company];
     });
