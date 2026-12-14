@@ -1837,7 +1837,7 @@
         <button class="btn-ghost small-btn" id="export-courier-selected-btn">선택 건만 발주서 다운로드</button>
         <button class="btn-ghost small-btn" id="share-courier-form-btn" title="제이엠로지스 발주서(.xls)를 휴대폰·PC 공유 창으로 보냅니다 → 카카오톡 선택. 개별 주문 리스트에 체크한 건이 있으면 그 건만 보낼지 묻습니다">📤 발주서 카톡 공유</button>
       </div>
-      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스마다 들어갈 팩 수를 적으세요("박스당 N팩씩 채우기"·"N박스로 고르게 나누기" 도우미, 같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 샘플 택배 줄도 같은 버튼으로 나누고(신청 · 품목별로 기억), 개인구매 택배는 개인구매 탭에서 넣을 때 품목마다 <b>📦 박스 나누기</b>로 정할 수 있습니다. 한 고객에게 가는 여러 상품을 박스별로 묶으려면 <b>박스</b> 칸의 <b>N번 박스</b>를 고르세요 — 같은 번호끼리 한 박스(택배사 발주서 받는 분: 1번 = 이름, 2번 = 이름 1 …), 8팩이 넘는 박스는 ⚠ 표시. 개인구매는 품목이 둘 이상이면 입력 때 품목마다 박스 번호를 고릅니다. 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
+      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:4px; color:var(--accent);">※ 추가발주 등 일부 건만 출력할 때는 위 개별 주문 리스트에서 체크 후 "선택 건만" 버튼을 사용하세요.</div><div class="sub" style="margin-top:4px;">※ 주문은 8팩이 넘으면 8팩씩 박스로 자동으로 나뉩니다. 고객이 "4팩씩 나눠 보내 주세요"처럼 요청하면 개별 주문 리스트에서 그 줄의 <b>📦 박스 나누기</b>를 눌러 박스마다 들어갈 팩 수를 적으세요("박스당 N팩씩 채우기"·"N박스로 고르게 나누기" 도우미, 같은 사내관리번호 전체가 다시 나뉨, 운송장번호가 붙기 전에만). 샘플 택배 줄도 같은 버튼으로 나누고(신청 · 품목별로 기억), 개인구매 택배는 개인구매 탭에서 넣을 때 품목마다 <b>📦 박스 나누기</b>로 정할 수 있습니다. 한 고객에게 가는 여러 상품을 박스별로 묶으려면 <b>박스</b> 칸의 <b>N번 박스</b>를 고르세요 — 같은 번호끼리 한 박스(택배사 발주서 받는 분: 박스가 여러 개면 이름1, 이름2 …), 8팩이 넘는 박스는 ⚠ 표시. 개인구매는 품목이 둘 이상이면 입력 때 품목마다 박스 번호를 고릅니다. 한 고객에게 여러 박스가 가면 받는 분 이름 옆에 <b>📦 총 N박스</b>, 리스트 위에 여러 박스 고객 목록이 나옵니다.</div></details>
 
       <h3>운송장번호 업로드</h3>
       <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin-top:0;">택배사에서 발급된 운송장번호 파일을 업로드하면 개별 주문과 자동 매칭됩니다. 휴대폰에서는 카톡으로 받은 송장 파일을 <b>공유 → 다름달음 오더</b>로 보내면 이 칸으로 바로 열리고, PC는 발주 입력의 <b>📂 카톡 받은 파일 폴더</b>를 연결해 두면 아래 <b>받은 송장 파일</b>에 뜹니다.</div></details>
@@ -13718,7 +13718,7 @@ function mnShow(id, keepScroll) {
     }
     // Build total-qty per tracking number so box size reflects the full shipment, not just one row
     const trackingTotalMap = buildTrackingTotalMap(rows.filter(r=>r.trackingNo&&r.trackingNo.trim()));
-    // 한 고객(업체+받는 분+연락처+주소)에게 가는 박스 수: 운송장번호가 있으면 운송장 수, 없으면 택배사 발주서의 받는 분 이름(나눈 박스는 '박준수 1'처럼 따로) 수
+    // 한 고객(업체+받는 분+연락처+주소)에게 가는 박스 수: 운송장번호가 있으면 운송장 수, 없으면 택배사 발주서의 받는 분 이름(여러 박스면 '박준수1', '박준수2'처럼 따로) 수
     const custKey = r => [r.company, r.recipientName, r.recipientPhone, r.address].join('|');
     const custBoxes = new Map();
     rows.forEach(r => { const k = custKey(r); const s = custBoxes.get(k) || new Set(); s.add(r.trackingNo && r.trackingNo.trim() ? 't:' + r.trackingNo.trim() : 'n:' + tplBoxNo(r)); custBoxes.set(k, s); });
@@ -13838,7 +13838,7 @@ function mnShow(id, keepScroll) {
       { const nl = custLines.get(custKey(r)) || 1, cur = tplBoxNo(r);
         if(nl > 1 || cur > 1){
           const bs = document.createElement('select');
-          bs.title = '같은 받는 분에게 가는 상품 중 같은 번호끼리 한 박스에 담습니다 (택배사 발주서 받는 분: 1번 = 이름, 2번 = 이름 1 …)';
+          bs.title = '같은 받는 분에게 가는 상품 중 같은 번호끼리 한 박스에 담습니다 (택배사 발주서 받는 분: 박스가 여러 개면 이름1, 이름2 …)';
           bs.style.cssText = 'display:block; margin-top:2px; font-size:11px; padding:1px 2px;';
           for(let i = 1; i <= Math.max(nl, cur); i++){ const o = document.createElement('option'); o.value = String(i); o.textContent = i + '번 박스'; if(i === cur) o.selected = true; bs.appendChild(o); }
           bs.addEventListener('change', e => { if(tplSetBoxNo(r, Number(e.target.value)) === false) e.target.value = String(cur); });
@@ -13992,10 +13992,18 @@ function mnShow(id, keepScroll) {
     });
   }
   // ── 택배 박스 번호 ──
-  //  같은 받는 분 줄 중 번호가 같은 줄끼리 한 박스 (택배사 발주서 받는 분: 1번 = '김종성', 2번 = '김종성 1', 3번 = '김종성 2' …)
+  //  같은 받는 분 줄 중 번호가 같은 줄끼리 한 박스 (택배사 발주서 받는 분: 박스가 여러 개면 '김종성1', '김종성2' …)
   //  번호를 정하지 않은 줄은 박스 나누기 순번(boxIndex, 나누지 않았으면 1번)
   function tplBoxNo(r){ const n = Math.round(Number(r && r.boxNo)); return n > 0 ? n : (r && r.boxTotal > 1 && r.boxIndex > 1 ? r.boxIndex : 1); }
-  function tplRecipientLabel(r){ const n = tplBoxNo(r); return n > 1 ? `${r.recipientName} ${n - 1}` : r.recipientName; }
+  // 택배사 발주서 받는 분: 한 고객(업체+받는 분+연락처+주소)에게 박스가 여러 개면 박스마다 이름 뒤에 1, 2, 3 … (예: 정윤석 이사1, 정윤석 이사2), 한 박스면 이름 그대로
+  //  번호는 그날 3PL 개별 주문 전체 기준 (선택 건만 받는 추가 발주서도 같은 번호)
+  function tplRecipientLabel(r){
+    const ck = x => [x.company, x.recipientName, x.recipientPhone, x.address].join('|'), me = ck(r);
+    const pool = (currentLineItems() || []).filter(x => x && ck(x) === me);
+    if(!pool.includes(r)) pool.push(r);
+    const nos = [...new Set(pool.map(tplBoxNo))].sort((a, b) => a - b);
+    return nos.length > 1 ? `${r.recipientName}${nos.indexOf(tplBoxNo(r)) + 1}` : r.recipientName;
+  }
   const tplBoxNoDefault = r => r.boxTotal > 1 && r.boxIndex > 1 ? r.boxIndex : 1;
   // 3PL 개별 주문 목록에서 박스 번호를 바꿈 (샘플 줄은 kv smp-box-split 에 먼저 저장, 개인구매 줄은 신청내역에도)
   function tplSetBoxNo(r, v){
@@ -19287,7 +19295,7 @@ function mnShow(id, keepScroll) {
     const body = rows.map(r=>{
       const itemName = r.itemId ? (dict.find(d=>d.id===r.itemId)?.shortName || itemNameById(r.itemId)) : r.itemNameRaw;
       const customerOrderNo = r.orderNo || r.internalOrderNo;
-      const recipientLabel = tplRecipientLabel(r);   // 박스 번호 2번부터 '김종성 1'
+      const recipientLabel = tplRecipientLabel(r);   // 여러 박스면 '김종성1', '김종성2' …
       return ['','',senderName,senderPhone,recipientLabel,r.recipientPhone,r.recipientPhone,'',r.address,r.note,r.trackingNo||'',customerOrderNo,itemName,r.qty,r.company];
     });
     const wb = XLSX.utils.book_new();
@@ -19342,7 +19350,7 @@ function mnShow(id, keepScroll) {
     const makeRows = (rowList) => rowList.map(r=>{
       const itemName = r.itemId ? (dict.find(d=>d.id===r.itemId)?.shortName || itemNameById(r.itemId)) : r.itemNameRaw;
       const customerOrderNo = r.orderNo || r.internalOrderNo;
-      // 박스 분리 시 두 번째 박스부터 이름 뒤 숫자 붙이기 (박준수 1)
+      // 박스가 여러 개면 박스마다 이름 뒤 숫자 (박준수1, 박준수2)
       const recipientLabel = tplRecipientLabel(r);
       return ['','',senderName,senderPhone,recipientLabel,r.recipientPhone,r.recipientPhone,
         '',r.address,r.note,r.trackingNo||'',customerOrderNo,itemName,r.qty,r.company];
