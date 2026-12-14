@@ -1797,6 +1797,7 @@
       <div class="row" style="margin-top:0;align-items:center;gap:8px;flex-wrap:wrap;">
         <span id="agg-board-meta" class="sub" style="margin:0;">불러오는 중…</span>
         <button type="button" class="btn-ghost small-btn" id="agg-board-refresh">🔄 새로고침</button>
+        <button type="button" class="btn-ghost small-btn" id="agg-smp-pull-btn" style="display:none;" title="내일 생산 예정인 샘플(내일 출고 등)을 골라 오늘 생산으로 당겨 이 집계표·발주서에 넣습니다 (출고일까지 출고 대기)">🎁 내일 출고 샘플 오늘 생산</button>
         <button type="button" class="btn-ghost small-btn" id="agg-rs-btn" title="납품담당으로 고른 기사님별 운행표 (이미지 · 엑셀 · 인쇄)">🚚 운행표</button>
         <label class="sub" style="margin:0;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="agg-board-fit" checked> 화면 폭에 맞추기</label>
         <span class="sub" style="margin:0;">파란 테두리가 생기는 칸은 눌러서 바로 수정할 수 있습니다 (Enter 저장 · Esc 취소). 잠긴 칸은 마우스를 올리면 어디서 수정하는지 나옵니다</span>
@@ -3576,6 +3577,7 @@
 <tr><td>납품담당 · 적재방식 · 비고</td><td>생산 / 물류의 배차·적재와 같은 값입니다.</td></tr>
 <tr><td><b>재고사용</b> 칸</td><td>입력줄이 열리고 품목별 <b>남은 재고</b>(전일·이틀 전)가 보입니다. 품목 드롭다운(그 업체 발주 품목이 위로)·재고·수량을 골라 <span class="mn-b">추가</span>, 또는 <span class="mn-b">발주 품목 재고로 채우기</span>로 발주 수량만큼 자동 배정합니다. 여러 업체에 재고를 나눠 줄 때 씁니다.</td></tr>
 <tr><td>품목 묶음 · 열 <b>머리글</b></td><td>머리글 이름(예: 대추방울토마토 750g)을 직접 고칩니다. 공유용 이미지·인쇄·새 방식 엑셀에도 같이 나오고, 비우면 서식 기본값으로 돌아갑니다(발주 수정 권한).</td></tr>
+<tr><td>위쪽 <b>🎁 내일 출고 샘플 오늘 생산</b> (샘플 취합 권한)</td><td>내일 생산 예정인 샘플(내일 출고 당일 생산 등)을 품목별로 골라 오늘 생산으로 당깁니다. 오늘 집계표·발주서 샘플 줄(생산 필요수량)에 들어가고 출고일까지 <b>📦 출고 대기</b>로 나옵니다. 반대로 오늘 생산 샘플 줄의 <b>→ 내일 생산</b>은 하루 뒤로 미룹니다.</td></tr>
 <tr><td>잠긴 칸</td><td>마우스를 올리면 어디서 수정하는지 안내가 나옵니다(샘플 신청 줄, 출고일 지정 주문 등).</td></tr>
 </table></div>
 <ul>
@@ -12946,6 +12948,7 @@ function mnShow(id, keepScroll) {
     if(aggBoardBusy){ aggBoardAgain = true; return; }
     { const ae = document.activeElement; if(ae && ae.tagName === 'INPUT' && body.contains(ae)){ aggBoardSchedule(); return; } }   // 칸을 수정하는 중이면 나중에
     aggBoardBusy = true; aggBoardSig = sig;
+    { const pb = document.getElementById('agg-smp-pull-btn'); if(pb){ const ok = typeof sampleCan === 'function' && sampleCan('collect'); pb.style.display = ok ? '' : 'none'; pb.style.opacity = isProdClosed(dk) ? '.45' : ''; } }
     if(meta) meta.textContent = '불러오는 중…';
     try{
       aggBoardCss();
@@ -12969,6 +12972,7 @@ function mnShow(id, keepScroll) {
     const b = document.getElementById('tab-board-btn'); if(!b) return;
     b.addEventListener('click', () => aggTabSet('board'));
     document.getElementById('agg-board-refresh').addEventListener('click', () => aggBoardRender(true));
+    { const pb = document.getElementById('agg-smp-pull-btn'); if(pb) pb.addEventListener('click', () => samplePullProdPrev(currentDateKey)); }
     document.getElementById('agg-board-fit').addEventListener('change', aggBoardFit);
     window.addEventListener('resize', () => { if(aggTab === 'board') aggBoardFit(); });
     document.getElementById('agg-board-body').addEventListener('toggle', e => { if(e.target.classList && e.target.classList.contains('pb-shipbox')) aggBoardFit(); }, true);
@@ -20817,6 +20821,64 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     }
     try{ await writeLog('sample_prod_move', `샘플 생산일 변경 ${dk} → ${next}: ${label} — ${picked.map(c => c.name).join(', ')} (${ok}개)`); }catch(e){}
     toast(ok ? `샘플 품목 ${ok}개를 ${shortDate(next)} 생산으로 옮겼습니다` : '옮기지 못했습니다 (권한 또는 인터넷 연결 확인)');
+    try{ await carrySmpRefresh(); }catch(e){}
+    try{ renderAggTable(); }catch(e){}
+  }
+  // 샘플 신청의 생산일을 하루 앞으로 (sampleMoveProdNext 반대): 다음 날(dk+1) 생산하기로 한 '생산본부 생산' 품목(내일 출고 당일 생산 등) → dk 생산
+  //  고른 품목만 dk 집계표·발주서 샘플 줄에 들어가고, 출고일까지 출고 대기. 출고일이 dk+1이면 '전일 생산'과 같음. 샘플 취합 권한
+  async function samplePullProdPrev(dk){
+    if(!sampleCan('collect')){ toast('샘플 취합 권한이 있어야 생산일을 바꿀 수 있습니다'); return; }
+    if(prodCloseBlocked(dk)) return;
+    const next = sampleAddDays(dk, 1);
+    let mapped = [];
+    try{ mapped = await window.getSampleRequestsForDate(next, { productionMethod: '생산본부 생산' }); }catch(e){ toast('샘플 신청을 불러오지 못했습니다. 인터넷 연결을 확인해주세요'); return; }
+    const ids = [...new Set((mapped || []).filter(r => (r.items || []).some(i => !i.fromStock)).map(r => r.id))];
+    if(!ids.length){ toast(`${shortDate(next)} 생산 예정인 샘플이 없습니다`); return; }
+    let rows = [];
+    try{ rows = await sbQuery('sample_requests', `?id=in.(${ids.map(encodeURIComponent).join(',')})`); }catch(e){ toast('샘플 신청을 불러오지 못했습니다'); return; }
+    const cand = [];   // { r, idx, name, qty, sd }
+    (rows || []).forEach(r => {
+      if(r.status === '취소') return;
+      const sd = sampleDayKey(r.ship_at);
+      (r.items || []).forEach((i, idx) => {
+        if(sampleItemPm(r, i) !== '생산본부 생산' || i.from_stock || sampleItemProdDay(r, i) !== next || sd < next) return;
+        const d = dict.find(x => String(x.id) === String(i.skuId)), u = d ? Number(d.boxUnitCount) || 0 : 0, p = Number(i.packs) || 0;
+        cand.push({ r, idx, name: d ? (d.shortName || d.name) : (i.name || i.skuId), qty: u > 0 ? `${Math.round(p / u * 100) / 100}박스 (${p}팩)` : `${p}팩`, sd });
+      });
+    });
+    if(!cand.length){ toast(`${shortDate(next)} 생산 예정인 샘플이 없습니다`); return; }
+    const picked = await new Promise(resolve => {
+      const body = document.createElement('div');
+      body.innerHTML = `<div class="sub" style="margin:0 0 8px;">${shortDate(next)} 생산 예정 샘플입니다. 고른 품목은 <b>${shortDate(dk)} 생산</b>으로 옮겨 이 날짜 집계표·발주서 샘플 줄(생산 필요수량)에 들어가고, 출고일까지 <b>📦 출고 대기</b>로 나옵니다. 택배는 ${shortDate(dk)} 3PL 개별 주문으로 들어갑니다.</div>
+        <table class="mat-t" style="width:100%;"><thead><tr><th style="width:34px;"><input type="checkbox" data-all></th><th>품목</th><th>수량</th><th>신청 · 출고</th></tr></thead><tbody>${cand.map((c, k) => `<tr><td style="text-align:center;"><input type="checkbox" data-k="${k}"></td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.qty)}</td><td>${escapeHtml((c.r.requester_name || '') + (c.r.purpose ? ' · ' + c.r.purpose : '') + ' · ' + sampleFmtShip(c.r.ship_at) + ' 출고')}</td></tr>`).join('')}</tbody></table>`;
+      const all = body.querySelector('[data-all]'), boxes = [...body.querySelectorAll('input[data-k]')];
+      all.addEventListener('change', () => boxes.forEach(x => { x.checked = all.checked; }));
+      boxes.forEach(x => x.addEventListener('change', () => { all.checked = boxes.every(y => y.checked); }));
+      let done = false;
+      pgModal(`내일 출고 샘플 ${shortDate(dk)} 생산으로 당기기`, body, [
+        { text: '취소', fn: c => { done = true; c(); resolve(null); } },
+        { text: '고른 품목 오늘 생산', primary: true, fn: c => { const sel = boxes.filter(x => x.checked).map(x => cand[Number(x.dataset.k)]); if(!sel.length){ toast('당길 품목을 하나 이상 고르세요'); return; } done = true; c(); resolve(sel); } }
+      ]);
+      const ov = body.closest('div[style*="position:fixed"]'); if(ov) ov.addEventListener('click', e => { if(e.target === ov && !done){ done = true; resolve(null); } });
+    });
+    if(!picked) return;
+    const plan = [];
+    picked.forEach(c => {
+      let p = plan.find(x => x.r === c.r);
+      if(!p){ p = { r: c.r, items: (c.r.items || []).map(i => Object.assign({}, i)) }; plan.push(p); }
+      const n = p.items[c.idx];
+      delete n.from_stock; n.production_date = dk;
+    });
+    const cd = [...new Set(plan.flatMap(p => sampleClosedDays(Object.assign({}, p.r, { items: p.items })).concat(sampleClosedDays(p.r))))].sort();
+    if(cd.length){ toast(sampleClosedMsg(cd)); return; }
+    let ok = 0;
+    for(const p of plan){
+      try{ const out = await samplePatch(p.r.id, { items: p.items }, '&status=neq.취소'); if(out && out.length) ok += picked.filter(c => c.r === p.r).length; }
+      catch(e){ toast(e.message || String(e)); }
+    }
+    try{ await writeLog('sample_prod_move', `샘플 생산일 변경 ${next} → ${dk}: ${picked.map(c => (c.r.requester_name || '') + ' ' + c.name).join(', ')} (${ok}개)`); }catch(e){}
+    toast(ok ? `샘플 품목 ${ok}개를 ${shortDate(dk)} 생산으로 당겼습니다 — 집계표·발주서에 들어갑니다` : '옮기지 못했습니다 (권한 또는 인터넷 연결 확인)');
+    try{ aggSample.at = 0; aggSampleEnsure(); }catch(e){}
     try{ await carrySmpRefresh(); }catch(e){}
     try{ renderAggTable(); }catch(e){}
   }
