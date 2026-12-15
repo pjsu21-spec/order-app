@@ -1507,6 +1507,12 @@
   .mk-tbl td.b{ font-weight:700; }
   .mk-tbl td.mu{ color:var(--muted); }
   .mk-note{ font-size:11px; color:var(--muted); font-weight:400; }
+  .mk-rec{ margin:12px 0 4px; max-width:900px; }
+  .mk-rec-bar{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:12px; margin:2px 0 6px; }
+  .mk-rec-bar select{ font-size:12px; padding:2px 4px; }
+  .mk-tbl td.up{ color:#c0392b; font-weight:700; } .mk-tbl td.dn{ color:#1f5fbf; font-weight:700; }
+  .mk-tbl tr.mk-base td{ background:var(--hover); }
+  .mk-tbl tr.mk-few td{ color:var(--muted); }
   .mk-admin{ margin-top:16px; border-top:1px dashed var(--line); padding-top:8px; font-size:13px; }
   .mk-admin summary{ cursor:pointer; font-weight:600; }
   .mk-prog{ margin:8px 0; padding:6px 10px; border-radius:8px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:600; }
@@ -33253,6 +33259,87 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         list.map(r => { const b = pk ? boxOf(r) : null; return `<tr><td>${esc(r.name)}</td><td class="n">${vol(r.kg)}</td><td class="n">${total ? Math.round(r.kg / total * 100) : 0}%</td><td class="n b">${won(r.avg)}</td>${pk ? `<td class="n b${b.est ? ' mu' : ''}" ${b.est ? `title="${esc(pk.label)} 거래가 없어 kg당 평균 × ${pk.unitKg}kg 로 환산"` : ''}>${b.est ? '≈' : ''}${won(b.v)}</td><td class="n mu">${b.est ? '-' : range(r.boxLo, r.boxHi)}</td>` : `<td class="n mu">${range(r.lo, r.hi)}</td>`}</tr>`; }).join('')
       }</tbody></table>${o.top && (o.of || rows.length) > Math.min(o.top, rows.length) ? `<div class="mk-note">거래량 상위 ${Math.min(o.top, rows.length)}곳 (전체 ${o.of || rows.length}곳)</div>` : ''}</div>`;
     }
+    // ── 🏆 시장 추천 (12/15): 과거 시세 'mkt-report-hist:품목:YYYY-MM' days[날짜] = [시장, 등급, 크기, 거래구분, kg, 금액, 건수, kg당최저, kg당최고]
+    //  경매만 · 고른 등급(·크기)끼리 날마다 '그 시장 kg당 ÷ 같은 날 가락 kg당'을 구해 물량 가중 평균 → 가락 대비 %. 운송비는 아직 반영 안 함
+    M.hist = {}; M.rec = { grade: '특', size: '', days: 20 };
+    const prevMo = mo => { const [y, m] = mo.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+    async function recDays(key, upto, n){
+      const out = {}; let mo = upto.slice(0, 7);
+      for(let k = 0; k < 14; k++){
+        const ck = key + ':' + mo;
+        if(!(ck in M.hist)) M.hist[ck] = await jget('mkt-report-hist:' + ck).catch(() => null);
+        const v = M.hist[ck];
+        if(v && v.days) Object.assign(out, v.days);
+        else if(k > 0) break;
+        if(Object.keys(out).filter(d => d <= upto && (out[d] || []).length).length >= n) break;
+        mo = prevMo(mo);
+      }
+      return out;
+    }
+    function recCalc(days, upto, o){
+      const ds = Object.keys(days).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= upto && (days[d] || []).length).sort().reverse().slice(0, o.days);
+      const per = {}, gs = {}, zs = {};
+      let used = 0;
+      ds.forEach(d => {
+        const agg = {};
+        days[d].forEach(r => {
+          if(r[3] !== '경매' || !(r[4] > 0 && r[5] > 0)) return;
+          gs[r[1]] = (gs[r[1]] || 0) + r[4];
+          if(o.grade && r[1] !== o.grade) return;
+          zs[r[2]] = (zs[r[2]] || 0) + r[4];
+          if(o.size && r[2] !== o.size) return;
+          const a = agg[r[0]] || (agg[r[0]] = { kg: 0, amt: 0 }); a.kg += r[4]; a.amt += r[5];
+        });
+        const g = agg['서울가락']; if(!g || g.kg < 100) return;   // 그날 가락 같은 등급·크기 거래가 없으면 비교 못 함
+        used++;
+        const gp = g.amt / g.kg;
+        Object.entries(agg).forEach(([m, a]) => { const p = per[m] || (per[m] = { kg: 0, amt: 0, n: 0, rs: [], ws: [] }); p.kg += a.kg; p.amt += a.amt; p.n++; p.rs.push(a.amt / a.kg / gp); p.ws.push(a.kg); });
+      });
+      const rows = Object.entries(per).map(([m, p]) => {
+        const W = p.ws.reduce((x, y) => x + y, 0) || 1, r = p.rs.reduce((x, v, i) => x + v * p.ws[i], 0) / W;
+        const sd = Math.sqrt(p.rs.reduce((x, v, i) => x + p.ws[i] * (v - r) * (v - r), 0) / W);
+        return { m, kg: p.kg, avg: p.amt / p.kg, n: p.n, r, sd, win: p.rs.filter(x => x > 1.005).length, perDay: p.kg / p.n };
+      });
+      const minN = Math.max(3, Math.ceil(used * 0.3));
+      const top = (o2, k) => Object.entries(o2).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, k);
+      return { used, from: ds[ds.length - 1] || '', to: ds[0] || '', minN, garak: rows.find(x => x.m === '서울가락'),
+        ok: rows.filter(x => x.m !== '서울가락' && x.n >= minN).sort((a, b) => b.r - a.r),
+        few: rows.filter(x => x.m !== '서울가락' && x.n < minN).sort((a, b) => b.kg - a.kg),
+        grades: top(gs, 8), sizes: top(zs, 10) };
+    }
+    async function recFill(){
+      const el = document.querySelector('#mkt-body [data-mk-rec]'); if(!el || !M.rep) return;
+      const key = el.dataset.mkRec, upto = M.rep.date, o = M.rec;
+      el.innerHTML = '<div class="mk-th">🏆 시장 추천</div><div class="sub" style="margin:4px 0;">과거 시세를 불러오는 중…</div>';
+      let days = {};
+      try{ days = await recDays(key, upto, o.days); }catch(e){ days = {}; }
+      if(!el.isConnected) return;
+      if(!Object.keys(days).length){ el.innerHTML = ''; return; }   // 과거 시세를 쌓지 않는 품목
+      const c = recCalc(days, upto, o);
+      const pctS = r => { const p = (r - 1) * 100; return `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p).toFixed(1)}%`; };
+      const cls = r => Math.abs(r - 1) < 0.005 ? '' : r > 1 ? ' up' : ' dn';
+      const sel = (id, list, cur, lab) => `<label>${lab} <select data-rec="${id}">${list.map(([v, t]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+      const gl = c.grades.includes(o.grade) || !o.grade ? c.grades : [o.grade].concat(c.grades);
+      const zl = !o.size || c.sizes.includes(o.size) ? c.sizes : [o.size].concat(c.sizes);
+      const row = (x, i, kind) => `<tr class="${kind || ''}"><td class="n">${kind === 'mk-base' ? '기준' : kind ? '' : i + 1}</td><td>${esc(x.m)}</td><td class="n${kind === 'mk-base' ? '' : cls(x.r)}">${kind === 'mk-base' ? '100%' : pctS(x.r)}</td><td class="n">${kind === 'mk-base' ? '-' : `${x.win}/${x.n}일`}</td><td class="n">${kind === 'mk-base' ? '-' : '±' + (x.sd * 100).toFixed(0) + '%'}</td><td class="n b">${won(x.avg)}</td><td class="n">${x.n}일</td><td class="n">${vol(x.perDay)}</td></tr>`;
+      const head = '<tr><th>순위</th><th>시장</th><th title="같은 날 가락시장 kg당 가격과 비교한 평균 (물량 가중)">가락 대비</th><th title="그 시장이 가락보다 비싸게 받은 날 / 거래한 날">가락보다 높은 날</th><th title="날마다 가락 대비 %가 얼마나 흔들리는지 (작을수록 안정)">들쭉날쭉</th><th>kg당 평균</th><th>거래일</th><th>하루 물량</th></tr>';
+      const TOP = 15;
+      el.innerHTML = `<div class="mk-th">🏆 시장 추천 — 가락시장보다 비싸게 받는 시장 (경매 · 같은 등급·크기끼리 비교)</div>
+        <div class="mk-rec-bar">${sel('grade', [['', '전체 등급']].concat(gl.map(g => [g, g])), o.grade, '등급')}
+          ${sel('size', [['', '전체 크기']].concat(zl.map(z => [z, z])), o.size, '크기')}
+          ${sel('days', [[10, '최근 2주(10거래일)'], [20, '최근 4주(20거래일)'], [60, '최근 3개월'], [250, '최근 1년']].map(([v, t]) => [String(v), t]), String(o.days), '기간')}
+          <span class="mk-note">${c.used ? `${dLabel(c.from)} ~ ${dLabel(c.to)} 중 비교한 날 ${c.used}일` : ''}</span></div>
+        ${!c.used || !c.garak ? '<div class="sub" style="margin:4px 0;">이 조건으로는 가락시장 거래가 없어 비교할 수 없습니다. 등급·크기를 바꿔 보세요.</div>'
+          : `<div class="mk-tbl-wrap"><table class="mk-tbl"><thead>${head}</thead><tbody>${row(c.garak, 0, 'mk-base')}${c.ok.slice(0, TOP).map((x, i) => row(x, i)).join('')}</tbody></table></div>
+            ${!c.ok.length ? '<div class="sub" style="margin:4px 0;">가락 말고는 이 조건으로 거래일이 충분한 시장이 없습니다. 지방 시장 대부분은 크기를 “미표시”로 올려서, 크기를 고르면 비교할 시장이 거의 없습니다 — 전체 크기로 보세요.</div>' : ''}${c.ok.length > TOP ? `<div class="mk-note">거래일이 충분한 ${c.ok.length}곳 중 상위 ${TOP}곳</div>` : ''}
+            ${c.few.length ? `<details style="margin-top:4px;"><summary class="mk-note" style="cursor:pointer;">거래일이 ${c.minN}일 미만이라 순위에서 뺀 시장 ${c.few.length}곳</summary><div class="mk-tbl-wrap"><table class="mk-tbl"><tbody>${c.few.map(x => row(x, 0, 'mk-few')).join('')}</tbody></table></div></details>` : ''}`}
+        <div class="mk-note" style="margin-top:4px;">운송비·수수료는 아직 빼지 않았습니다. '전체 크기'는 시장마다 크기 구성이 달라 차이가 조금 섞입니다(지방 시장은 대부분 크기 미표시). 자료가 쌓일수록(최대 1년) 기간을 늘려 볼 수 있습니다.</div>`;
+      el.querySelectorAll('select[data-rec]').forEach(sl => sl.addEventListener('change', () => {
+        const k = sl.dataset.rec; M.rec[k] = k === 'days' ? Number(sl.value) : sl.value;
+        if(k === 'grade') M.rec.size = '';
+        recFill();
+      }));
+    }
     // 수도권·지방 도매시장 Top10 (예전 리포트는 시장 전체 표 하나)
     const mkTables = it => it.marketsCap
       ? tableHtml('수도권 도매시장 Top10', it.marketsCap, it, { top: 10, of: it.marketCount && it.marketCount.cap }) + tableHtml('지방 도매시장 Top10', it.marketsLocal, it, { top: 10, of: it.marketCount && it.marketCount.local })
@@ -33284,6 +33371,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
           ${(it.areas || []).length ? `<div>${esc(areaLine(it))}</div>` : ''}
           <div class="mk-ihc">${chg(pct(it.avg, c.pv && c.pv.avg), '전일' + (c.prev ? `(${c.prev.slice(5).replace('-', '/')})` : ''))} ${chg(pct(it.avg, c.wv && c.wv.avg), '전주' + (c.wk ? `(${c.wk.slice(5).replace('-', '/')})` : ''))}</div></div>
         <div class="mk-th">최근 흐름 · kg당 평균 (원)</div>${trendSvg(it.key, rep.date)}
+        <div class="mk-rec" data-mk-rec="${esc(it.key)}"></div>
         <div class="mk-grid2">
           ${mkTables(it)}
           ${tableHtml('등급별', it.grades, it)}
@@ -33336,6 +33424,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
       }
       const adm = box.querySelector('.mk-admin'); if(adm) adm.addEventListener('toggle', () => { M.adminOpen = adm.open; });
       box.querySelectorAll('[data-mk-get]').forEach(b => b.addEventListener('click', () => fillItem(b.dataset.mkGet, [M.day])));
+      recFill().catch(() => {});
       bindAdmin();
     }
 
