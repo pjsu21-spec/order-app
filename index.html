@@ -16848,7 +16848,7 @@ function mnShow(id, keepScroll) {
     document.getElementById('tab-all-btn').classList.remove('active');
     document.getElementById('agg-3pl-wrap').style.display = 'block';
     document.getElementById('agg-table-wrap').style.display = 'none';
-    document.getElementById('export-3pl-btn').style.display = 'inline-block';
+    document.getElementById('export-3pl-btn').style.display = 'none';   // 3PL 엑셀 다운로드는 안 씀 (12/15)
     document.getElementById('export-btn').style.display = 'none';
     renderDeliveryCount();
   });
