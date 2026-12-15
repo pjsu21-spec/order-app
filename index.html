@@ -500,6 +500,7 @@
   .pm-table tr.pm-on td{ background:var(--accent-soft); }
   .pm-table tr.pm-grp td{ background:var(--hover,#f6f0ec); font-size:13px; padding-top:6px; padding-bottom:6px; }
   .pm-table tr.pm-grp td:last-child{ text-align:left; }
+  body.agg-3pl-mode .po-only{ display:none !important; }   /* 3PL 출고 집계 탭: 발주취합 다운로드·공유용 이미지·생산 현황판·초안·색 규칙·서식 숨김 */
   .smp-tbl .smp-pd-col{ display:none; }   /* 신청자는 생산일·재고를 고르지 않음 (출고일 당일 생산이 기본, 재고 출고는 주문 취합 담당자가) */
   .smp-tbl.smp-pd-on .smp-pd-col{ display:table-cell; }   /* 주문 취합 권한: 품목별로 생산일·재고 출고 지정 */
   .smp-tbl tr.smp-stock td{ background:#fff7e6; }
@@ -1887,26 +1888,26 @@
     <div class="row">
       <button class="btn-primary" id="export-btn" style="display:none;">전체 엑셀 다운로드</button>
       <button class="btn-primary small-btn" id="export-production-order-btn" style="display:none;background:var(--accent);">📋 발주취합 다운로드</button>
-      <button class="btn-primary small-btn" id="pg-xlsx-btn" style="background:var(--accent);" title="지금 발주취합 모양 그대로 엑셀을 만듭니다 (서식 파일 없이 · 수식 없이 값만)">📋 발주취합 다운로드</button>
-      <button class="btn-ghost small-btn" id="pg-img-btn" title="발주서를 이미지로 만들어 복사·저장·공유·인쇄합니다 (단체 카톡방 공유용 · 인쇄는 이 창 안에서)">🖼 공유용 이미지</button>
+      <button class="btn-primary small-btn po-only" id="pg-xlsx-btn" style="background:var(--accent);" title="지금 발주취합 모양 그대로 엑셀을 만듭니다 (서식 파일 없이 · 수식 없이 값만)">📋 발주취합 다운로드</button>
+      <button class="btn-ghost small-btn po-only" id="pg-img-btn" title="발주서를 이미지로 만들어 복사·저장·공유·인쇄합니다 (단체 카톡방 공유용 · 인쇄는 이 창 안에서)">🖼 공유용 이미지</button>
       <button class="btn-ghost small-btn" id="pg-print-btn" style="display:none;" title="발주서를 A4 한 장에 꽉 차게 바로 인쇄합니다 (가로·세로 방향 자동)">🖨 인쇄</button>
-      <button class="btn-ghost small-btn" id="po-board-btn" title="발주취합 파일에 들어가는 내용을 화면 표로 보여줍니다 (파일 다운로드 없이 확인)">📺 생산 현황판</button>
-      <button class="btn-ghost small-btn" id="po-draft-save-btn" title="지금 상태를 초안 공유본으로 저장합니다. 이후 수량이 바뀌거나 새로 생긴 업체는 다운로드할 때 업체명 칸이 노란색으로 표시됩니다">📌 초안 공유본으로 저장</button>
-      <button class="btn-ghost small-btn" id="po-draft-clear-btn" style="display:none;" title="저장된 초안 공유본을 해제합니다">초안 해제</button>
+      <button class="btn-ghost small-btn po-only" id="po-board-btn" title="발주취합 파일에 들어가는 내용을 화면 표로 보여줍니다 (파일 다운로드 없이 확인)">📺 생산 현황판</button>
+      <button class="btn-ghost small-btn po-only" id="po-draft-save-btn" title="지금 상태를 초안 공유본으로 저장합니다. 이후 수량이 바뀌거나 새로 생긴 업체는 다운로드할 때 업체명 칸이 노란색으로 표시됩니다">📌 초안 공유본으로 저장</button>
+      <button class="btn-ghost small-btn po-only" id="po-draft-clear-btn" style="display:none;" title="저장된 초안 공유본을 해제합니다">초안 해제</button>
       <button class="btn-ghost small-btn" id="po-check-btn" style="display:none;" title="다운로드 전에, 오늘 주문이 서식에 제대로 들어갈지 미리 점검합니다 (파일은 만들지 않고 아무것도 바꾸지 않습니다)">🩺 서식 점검</button>
       <button class="btn-primary" id="export-3pl-btn" style="display:none;">3PL 엑셀 다운로드</button>
       <button class="btn-danger" id="reset-all-btn" style="display:none;">이 날짜 초기화</button>
     </div>
-    <div id="po-draft-status" class="sub" style="margin:6px 0 0;"></div>
+    <div id="po-draft-status" class="sub po-only" style="margin:6px 0 0;"></div>
     <div id="po-check-report" style="font-size:12px;margin:8px 0 0;"></div>
     <div id="po-report" style="font-size:12px;margin:8px 0 0;"></div>
 
-    <details id="pg-rules-details" style="margin-top:14px;">
+    <details id="pg-rules-details" class="po-only" style="margin-top:14px;">
       <summary style="cursor:pointer; font-size:13px; font-weight:600; color:var(--accent);">🎨 새 방식 발주서 색 규칙 (거래처 음영 · 납품담당 · 적재방식)</summary>
       <div class="sub" style="margin:6px 0 8px;">발주취합 다운로드·공유용 이미지·인쇄에 쓰이는 색입니다. 글자가 들어가 있으면 그 색을 칠합니다 — 예) 거래처명에 <b>상장</b>이 들어가면 회색, 납품담당이 <b>박근환</b>이면 연두색. 기본값은 지금 서식의 색 규칙과 같습니다.</div>
       <div id="pg-rules-wrap" style="overflow-x:auto;"></div>
     </details>
-    <details id="po-template-details" style="margin-top:14px;">
+    <details id="po-template-details" class="po-only" style="margin-top:14px;">
       <summary style="cursor:pointer; font-size:13px; font-weight:600; color:var(--accent);">📊 발주취합 서식 (등록 · 교체 · 품목별 열 지정)</summary>
       <div style="margin-top:10px;">
         <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin:0 0 8px;">발주취합 서식(.xlsx)을 한 번 등록해 두면, 다운로드할 때 그 서식 그대로 납품일 · 전일재고 · 업체별 품목 수량(박스 단위)만 채워서 받습니다. 수량이 없는 업체 행은 숨겨지고, 서식이 바뀌면 새 파일로 교체하세요. 박스입수가 입력된 품목은 박스 수로 자동 계산됩니다.</div></details>
@@ -12344,6 +12345,7 @@ function mnShow(id, keepScroll) {
   let aggTab = (() => { try{ return localStorage.getItem('agg-tab') || 'board'; }catch(e){ return 'board'; } })();
   let aggBoardSig = '', aggBoardTimer = null, aggBoardBusy = false, aggBoardAgain = false;
   function aggTabSet(t){
+    document.body.classList.toggle('agg-3pl-mode', t === '3pl');   // 3PL 출고 집계 탭에서는 발주취합 버튼·설정을 숨김 (12/15)
     aggTab = t; try{ localStorage.setItem('agg-tab', t); }catch(e){}
     try{ renderDispatchList(); }catch(e){}
     const on = t === 'board';
