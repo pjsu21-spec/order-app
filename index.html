@@ -26086,7 +26086,8 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
           colQty[col] = (colQty[col] || 0) + toBox(d, q);
         });
         const place = ccPlaceOf(meta);   // 구분·지역은 거래처 분류에서 (분류가 없으면 발주 구분·지역)
-        if(Object.keys(colQty).length) entries.push({ name, registered: !!metaFound, category: place.category || '', region: place.region || '', market: meta.marketName || '', corp: meta.listedMarketName || '', isThirdParty: !!meta.isThirdParty, colQty, partOf: isPart ? name : '', planKey: planKey || name, srcKey: planKey || name, src: Object.fromEntries(Object.entries(itemsObj).filter(([k, v]) => k !== '_meta' && Number(v) > 0)) });
+        // 구분이 없는(또는 목록에 없는) 'OOO 개인 구매' 업체는 개인구매로 (12/17 — 미분류 줄로 빠지던 것)
+        if(Object.keys(colQty).length) entries.push({ name, registered: !!metaFound, category: place.category || (String(name).endsWith(PP_PICKUP_SUFFIX) ? '개인구매' : ''), region: place.region || '', market: meta.marketName || '', corp: meta.listedMarketName || '', isThirdParty: !!meta.isThirdParty, colQty, partOf: isPart ? name : '', planKey: planKey || name, srcKey: planKey || name, src: Object.fromEntries(Object.entries(itemsObj).filter(([k, v]) => k !== '_meta' && Number(v) > 0)) });
       };
       mk(name, al.base, false);
       al.parts.forEach(o => mk(name + ' (추가 발주)', o.items, true, name + '#' + o.part.id));
