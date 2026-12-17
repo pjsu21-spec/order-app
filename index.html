@@ -1822,7 +1822,7 @@
       <h3>품목별 합계</h3>
       <div id="agg-3pl-check" style="display:none;"></div>
       <div id="agg-3pl-summary-wrap" style="overflow-x:auto;"></div>
-      <h3>개별 주문(택배) 리스트</h3>
+      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button></h3>
       <div id="pii-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;"></div>
       <div id="pp-miss-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--hover);font-size:13px;"></div>
       <div id="agg-3pl-detail-wrap" class="tbl-scroll"></div>
@@ -3616,6 +3616,7 @@
   <li>제이엠에서 카톡으로 받은 <b>송장 파일</b>은 휴대폰에서 <b>공유 → 다름달음 오더</b>로 보내면 운송장번호 업로드 칸에 바로 열립니다. PC는 발주 입력의 <b>📂 카톡 받은 파일 폴더</b>를 연결해 두면 운송장번호 업로드 위 <b>📥 받은 송장 파일</b>에 뜨니 <span class="mn-b">송장으로 열기</span>를 누르세요. <b>제이엠 송장 양식</b>(운송장번호·고객주문번호 칸이 있고 운송장번호가 채워진 파일)이나 한 번 저장한 송장 열 설정과 같은 양식만 송장으로 봅니다. 파일 이름에 3PL 업체명이 있거나 예전에 그 업체 발주서로 불러온 양식이면 발주서로 봅니다. 받은 발주서 목록에서 <b>🚚 송장 파일</b> 줄은 <span class="mn-b">발주서로</span>, 발주서 줄은 <span class="mn-b">🚚</span>로 구분을 바꿀 수 있습니다. 송장으로 열려도 <span class="mn-b">운송장번호 매칭 적용</span>을 누르기 전에는 아무것도 바뀌지 않고, 적용해도 운송장번호가 비어 있는 주문만 채웁니다.</li>
   <li><b>택배 건수 집계</b>에서 업체별·사이즈별(극소 1~4팩, 소 5~8팩) 건수를 보고 엑셀로 받아 택배비 청구에 씁니다.</li>
 </ol>
+<div class="mn-note"><b>🔁 재발송</b>택배 사고 등으로 예전 3PL 주문을 다시 보낼 때: 집계 / 출고 › 3PL 출고 집계 › 개별 주문(택배) 리스트의 <b>🔁 재발송 추가</b>에서 원래 주문 날짜와 주문을 고르면, 보고 있는 날짜의 3PL 개별 주문(택배사 발주서)에 들어갑니다. 업체 주문번호는 <b>재발송</b>, 사내관리번호는 새로 매기고, 배송 요청사항 끝에 "재발송"이 붙습니다. 생산·재고·현황판 수량에는 들어가고 <b>거래명세서·매출·이카운트·택배비 정산에는 다시 잡히지 않습니다</b>. 받는 사람 정보를 옮기므로 「3PL 개인정보」 권한자만, 최근 30일 주문만 할 수 있습니다.</div>
 <div class="mn-note"><b>샘플 택배</b>샘플 신청에서 "택배 발송 요청"을 고른 신청은 발주서 반영일의 3PL 개별 주문에 자동으로 들어갑니다. 업체명 <b>다름달음</b>, 업체 주문번호 빈칸, 담당자 = 신청자 이름, 배송 요청사항 = "샘플"(신청서에 적은 배송 요청사항이 있으면 앞에). 신청을 수정하거나 취소하면 따라 바뀌고, 매출에는 잡히지 않습니다. 사내관리번호는 그날 3PL 줄 중 가장 큰 번호 다음으로 매겨져 다른 직원 주문과 겹치지 않습니다.</div>
 
 <details><summary>반품 / 환불 등록</summary>
@@ -9797,7 +9798,25 @@ function mnShow(id, keepScroll) {
     return [sampleNoteShort(dateKey, company), unitNote(dateKey, company)].filter(Boolean).join(' / ');
   }
   // 실물 기준 수량 = 발주 + 샘플 동봉 (생산·적재·재고·자재 차감용). 샘플이 없으면 발주 자료 그대로 돌려줌. 돌려준 값은 읽기 전용으로만 쓸 것.
+  // ── 3PL 재발송 (12/17) ──
+  //  예전 날짜 3PL 개별 주문 줄을 오늘 3PL 개별 주문에 다시 넣음: 줄에 resend = { from: 원래 날짜, id: 원래 줄 id, no: 원래 사내관리번호, orderNo: 원래 업체 주문번호 }, 업체 주문번호 = '재발송'.
+  //  발주 수량(ordersByDate)에는 넣지 않음 → 거래명세서·매출·이카운트·택배비 정산에 다시 잡히지 않음. 생산·재고·현황판(실물)에는 ordersPhys 로 더함
+  const RESEND_NO = '재발송';
+  const isResendLine = l => !!(l && l.resend);
+  function resendOf(dk){
+    const m = {};
+    (thirdPartyLineItems[dk] || []).forEach(l => { if(!isResendLine(l) || !l.itemId || !l.company) return; const c = m[l.company] || (m[l.company] = {}); c[l.itemId] = Math.round(((c[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
+    return m;
+  }
   function ordersPhys(dateKey){
+    const rs = resendOf(dateKey), rk = Object.keys(rs);
+    const base = ordersPhysBase(dateKey);
+    if(!rk.length) return base;
+    const out = Object.assign({}, base);
+    rk.forEach(c => { const co = Object.assign({}, out[c] || {}); Object.entries(rs[c]).forEach(([id, q]) => { co[id] = Math.round(((Number(co[id]) || 0) + q) * 100) / 100; }); out[c] = co; });
+    return out;
+  }
+  function ordersPhysBase(dateKey){
     const orders = ordersByDate[dateKey] || {}, ex = orderExtras[dateKey];
     if(!ex) return orders;
     let out = null;
@@ -13306,7 +13325,8 @@ function mnShow(id, keepScroll) {
     // 3PL 업체는 한 줄로 묶어서 오프라인 발주 업체 줄들 바로 아래(합계 위)에 보여줌. 이름을 누르면 업체별로 펼침. 합계·재고 계산에는 그대로 포함됨.
     const isThreePl = name => { const m = companies.find(c => c.name === name); return !!(m && m.isThirdParty); };
     // 개인구매(택배)는 3PL 합산 줄에 숨기지 않고 바로 아래에 따로 보여 줌 (합계에는 그대로 포함)
-    const tplCompanies = orderCompanies.filter(c => isThreePl(c) && c !== PP_PARCEL_COMPANY && !preOwnSet.has(c));
+    const physOnly = Object.keys(phys || {}).filter(c => c !== '_meta' && !orderCompanies.includes(c) && isThreePl(c));   // 그날 재발송만 있는 3PL 업체
+    const tplCompanies = orderCompanies.concat(physOnly).filter(c => isThreePl(c) && c !== PP_PARCEL_COMPANY && !preOwnSet.has(c));
     const ppParcelShown = orderCompanies.includes(PP_PARCEL_COMPANY);
     orderCompanies.filter(c => !isThreePl(c) && !preOwnSet.has(c)).forEach(company => {
       tbody.appendChild(makeCompanyRow(company, false));
@@ -13331,7 +13351,7 @@ function mnShow(id, keepScroll) {
       sumTr.appendChild(tplTotalTd);
       let tplTotal = 0;
       cols.forEach(d=>{
-        const v = tplCompanies.reduce((s, c) => s + (Number(orders[c][d.id]) || 0), 0);
+        const v = tplCompanies.reduce((s, c) => s + (Number((phys[c] || {})[d.id]) || 0), 0);   // 재발송 포함 (실물)
         tplTotal += toBox(d, v);
         const td = document.createElement('td');
         td.style.fontWeight = '600';
@@ -13341,7 +13361,15 @@ function mnShow(id, keepScroll) {
       tplTotalTd.textContent = fmt(tplTotal);
       sumTr.appendChild(document.createElement('td'));
       tbody.appendChild(sumTr);
-      if(agg3plOpen) tplCompanies.forEach(company => tbody.appendChild(makeCompanyRow(company, true)));
+      if(agg3plOpen) tplCompanies.filter(c => orders[c]).forEach(company => tbody.appendChild(makeCompanyRow(company, true)));
+      { const rs = {}; Object.values(resendOf(currentDateKey)).forEach(m => Object.entries(m).forEach(([id, q]) => { rs[id] = (rs[id] || 0) + q; }));
+        if(agg3plOpen && Object.keys(rs).length){
+          const tr = document.createElement('tr'); tr.style.background = '#f4f8ff';
+          tr.innerHTML = '<td></td><td class="name-cell">🔁 재발송 <span style="font-size:10.5px;color:var(--muted);">(위 3PL 합산에 포함 · 매출 없음)</span></td><td></td>';
+          const tt = document.createElement('td'); tt.className = 'totals-col'; tr.appendChild(tt); let rt = 0;
+          cols.forEach(d => { const p = Number(rs[d.id]) || 0; rt += toBox(d, p); const td = document.createElement('td'); td.textContent = p > 0 ? fmt(toBox(d, p)) : ''; tr.appendChild(td); });
+          tt.textContent = fmt(rt); tr.appendChild(document.createElement('td')); tbody.appendChild(tr);
+        } }
     }
     if(ppParcelShown){
       const tr = makeCompanyRow(PP_PARCEL_COMPANY, false);
@@ -13441,7 +13469,7 @@ function mnShow(id, keepScroll) {
     const colTotals = [];
     cols.forEach(d=>{
       let colTotal = 0;
-      orderCompanies.forEach(c=>{ if(!preOwnSet.has(c)) colTotal += Number((phys[c] || {})[d.id]) || 0; });   // 샘플 동봉 포함 · 미리 만든 발주는 빠짐
+      orderCompanies.concat(physOnly).forEach(c=>{ if(!preOwnSet.has(c)) colTotal += Number((phys[c] || {})[d.id]) || 0; });   // 샘플 동봉 포함 · 미리 만든 발주는 빠짐
       colTotal += Number(preItems[d.id]) || 0;   // 오늘 미리 만드는 다른 날 납품 발주
       colTotal += Number(sampleTot[d.id]) || 0;   // 샘플(생산본부 생산)도 합계·생산 필요수량에 포함
       grandTotal += toBox(d, colTotal);
@@ -13618,6 +13646,9 @@ function mnShow(id, keepScroll) {
     // 샘플 택배 발송 → 3PL 개별 주문으로 들어간 줄도 합계에 (업체명 '다름달음(샘플)')
     { const sm = {}; (currentLineItems() || []).filter(l => l && l.sampleKey && l.itemId).forEach(l => { sm[l.itemId] = Math.round(((sm[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
       if(Object.keys(sm).length) filtered['다름달음(샘플)'] = sm; }
+    // 재발송 줄 (발주 수량엔 없고 실물만 나감)
+    { const rs = {}; (currentLineItems() || []).filter(l => isResendLine(l) && l.itemId).forEach(l => { rs[l.itemId] = Math.round(((rs[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
+      if(Object.keys(rs).length) filtered['🔁 재발송'] = rs; }
     try{ tplCheckRender(orders, threePlNames); }catch(e){ console.error(e); }
     const table = buildReadonlyAggTable(filtered, '택배 출고 합계', { boxRow: true });
     if(!table){
@@ -13634,7 +13665,7 @@ function mnShow(id, keepScroll) {
     const box = document.getElementById('agg-3pl-check');
     if(!box) return;
     const r2 = n => Math.round(n * 100) / 100;
-    const lines = (currentLineItems() || []).filter(l => l && !l.sampleKey);
+    const lines = (currentLineItems() || []).filter(l => l && !l.sampleKey && !isResendLine(l));   // 재발송 줄은 발주 수량에 없음
     const L = {}, cnt = {};
     lines.forEach(l => {
       const c = l.company || ''; cnt[c] = (cnt[c] || 0) + 1;
@@ -13668,7 +13699,7 @@ function mnShow(id, keepScroll) {
         try{ writeLog('order_company_delete', `${dk} ${c} 3PL 합계만 있던 발주 삭제`); }catch(e){}
         toast(`${c} 합계를 삭제했습니다`);
       } else {
-        const m = {}; (currentLineItems() || []).forEach(l => { if(l && !l.sampleKey && l.company === c && l.itemId) m[l.itemId] = r2((m[l.itemId] || 0) + (Number(l.qty) || 0)); });
+        const m = {}; (currentLineItems() || []).forEach(l => { if(l && !l.sampleKey && !isResendLine(l) && l.company === c && l.itemId) m[l.itemId] = r2((m[l.itemId] || 0) + (Number(l.qty) || 0)); });
         if(!confirm(`${c} 의 ${dk} 품목별 합계를 개별 주문 리스트 수량으로 바꿀까요?`)) return;
         const o = currentOrders(); o[c] = Object.assign(m, { _meta: { enteredBy: getStaffName(), updatedAt: new Date().toISOString() } });
         saveOrdersByDate(); renderAggTable(); renderThirdPartyAggTable();
@@ -13790,6 +13821,7 @@ function mnShow(id, keepScroll) {
 
       const orderNoTd = document.createElement('td');
       orderNoTd.textContent = r.orderNo;
+      if(isResendLine(r)){ orderNoTd.style.cssText = 'color:#1d4ed8; font-weight:700;'; orderNoTd.textContent = '🔁 ' + (r.orderNo || RESEND_NO); orderNoTd.title = `재발송 — 원래 ${shortDate(r.resend.from)} 주문 ${r.resend.orderNo || ''} (사내관리번호 ${r.resend.no || '-'}) · 매출·명세서엔 안 잡힘`; }
       tr.appendChild(orderNoTd);
 
       const nameTd = document.createElement('td');
@@ -13824,6 +13856,7 @@ function mnShow(id, keepScroll) {
         r.itemId = e.target.value || null;
         // keep the aggregate total in sync with the corrected match
         const orders = currentOrders();
+        if(isResendLine(r)){ saveLineItems(); renderAggTable(); renderThirdPartyAggTable(); return; }   // 재발송 줄은 발주 수량에 없음
         if(!orders[r.company]) orders[r.company] = {};
         if(oldItemId){ orders[r.company][oldItemId] = (orders[r.company][oldItemId] || 0) - r.qty; }
         if(r.itemId){ orders[r.company][r.itemId] = (orders[r.company][r.itemId] || 0) + r.qty; }
@@ -13907,7 +13940,7 @@ function mnShow(id, keepScroll) {
         }
         clearTimeout(delArmT); delArmT = 0;
         const orders = currentOrders();
-        if(r.itemId && orders[r.company]){
+        if(r.itemId && orders[r.company] && !isResendLine(r)){
           orders[r.company][r.itemId] = (orders[r.company][r.itemId] || 0) - r.qty;
         }
         const bucket = currentLineItems();
@@ -14056,6 +14089,87 @@ function mnShow(id, keepScroll) {
     const parts = []; qtys.forEach(q => { const p = parts[parts.length - 1]; if(p && p.q === q) p.n++; else parts.push({ q, n: 1 }); });
     return parts.map(p => p.n > 1 ? `${p.q}팩×${p.n}` : `${p.q}팩`).join(' + ');
   }
+  // 🔁 재발송 추가: 예전 날짜 3PL 개별 주문(같은 사내관리번호 = 한 주문)을 골라 지금 날짜 3PL 개별 주문에 다시 넣음 (매출·명세서엔 안 잡힘 — isResendLine)
+  //  받는 사람 정보를 그대로 옮겨야 해서 「3PL 개인정보」 권한자만 (30일 지나 정보가 지워진 주문은 못 함)
+  function tplResendDialog(){
+    const T = currentDateKey;
+    if(prodCloseBlocked(T)) return;
+    if(window.accessLevel('order') !== 'full'){ toast('발주 입력 권한이 있어야 재발송을 넣을 수 있습니다'); return; }
+    if(!window.piiCan()){ toast('🔒 받는 사람 정보를 옮겨야 해서 「3PL 개인정보」 권한이 있는 사람만 재발송을 넣을 수 있습니다'); return; }
+    const dates = Object.keys(thirdPartyLineItems || {}).filter(d => carryIsKey(d) && d < T && d >= piiCutoff() && (thirdPartyLineItems[d] || []).some(l => l && l.itemId)).sort();
+    if(!dates.length){ toast(`최근 ${PII_KEEP_DAYS}일 안에 3PL 개별 주문이 있는 날짜가 없습니다`); return; }
+    const sent = new Set(); Object.values(thirdPartyLineItems).forEach(a => (a || []).forEach(l => { if(isResendLine(l)) sent.add(l.resend.from + '|' + (l.resend.no || l.resend.id)); }));
+    const gkey = l => l.internalOrderNo || l.id;
+    const groupsOf = d => { const m = new Map(); (thirdPartyLineItems[d] || []).forEach(l => { if(!l || !l.itemId) return; piiApply(l, d); const k = gkey(l); if(!m.has(k)) m.set(k, []); m.get(k).push(l); }); return [...m.entries()].map(([k, ls]) => ({ k, ls })); };
+    const bg = document.createElement('div');
+    bg.style.cssText = 'position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px;';
+    bg.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff; border-radius:14px; width:min(860px,100%); max-height:calc(100vh - 32px); display:flex; flex-direction:column; box-shadow:0 18px 50px rgba(0,0,0,.3);">
+      <div style="padding:14px 16px 8px; border-bottom:1px solid var(--line,#e5e5e5);">
+        <div style="font-weight:800; font-size:16px;">🔁 재발송 추가 → ${escapeHtml(shortDate(T))} 3PL 발주서</div>
+        <div class="sub" style="margin:2px 0 0;">예전 주문을 골라 이 날짜 3PL 개별 주문에 다시 넣습니다. 업체 주문번호는 <b>재발송</b>, 사내관리번호는 새로 매깁니다. 생산·출고 수량에는 들어가고 <b>거래명세서·매출·택배비 정산에는 다시 잡히지 않습니다</b>.</div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; font-size:13px;">
+          <label>원래 주문 날짜 <select data-rs="date">${dates.slice().reverse().map(d => `<option value="${d}">${escapeHtml(shortDate(d))}</option>`).join('')}</select></label>
+          <input data-rs="q" type="text" placeholder="받는 분 · 업체 · 주문번호 검색" style="flex:1; min-width:180px;">
+        </div>
+      </div>
+      <div data-rs="list" style="padding:8px 16px; overflow:auto; min-height:120px;"></div>
+      <div style="padding:10px 16px 14px; border-top:1px solid var(--line,#e5e5e5); display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <span data-rs="sum" style="font-size:13px; font-weight:700;"></span>
+        <span style="margin-left:auto; display:flex; gap:6px;"><button type="button" class="btn-ghost" data-rs="cancel">취소</button><button type="button" class="btn-primary" data-rs="ok" disabled>재발송 추가</button></span>
+      </div></div>`;
+    const $ = k => bg.querySelector(`[data-rs="${k}"]`);
+    const pick = new Set();   // 'date|key'
+    let cur = [];
+    const draw = () => {
+      const d = $('date').value, q = String($('q').value || '').trim().toLowerCase();
+      cur = groupsOf(d).filter(g => !q || g.ls.some(l => [l.recipientName, l.company, l.orderNo, l.internalOrderNo, l.recipientPhone].some(v => String(v || '').toLowerCase().includes(q))));
+      $('list').innerHTML = cur.length ? `<table style="width:100%; font-size:13px;"><thead><tr><th></th><th>사내관리번호</th><th class="name-cell">업체</th><th>업체 주문번호</th><th>받는 분</th><th class="name-cell">품목 · 수량</th><th>운송장</th></tr></thead><tbody>${cur.map(g => {
+        const l = g.ls[0], key = d + '|' + g.k, done = sent.has(key), lost = g.ls.some(x => x._pii === 'mask');
+        const items = {}; g.ls.forEach(x => { const n = itemNameById(x.itemId) || x.itemNameRaw; items[n] = Math.round(((items[n] || 0) + (Number(x.qty) || 0)) * 100) / 100; });
+        return `<tr${lost ? ' style="opacity:.5"' : ''}><td><input type="checkbox" data-k="${escapeHtml(g.k)}"${pick.has(key) ? ' checked' : ''}${lost ? ' disabled title="받는 사람 정보가 없어 재발송할 수 없습니다"' : ''}></td><td>${escapeHtml(l.internalOrderNo || '-')}</td><td class="name-cell">${escapeHtml(l.company || '')}</td><td>${escapeHtml(l.orderNo || '')}</td><td>${escapeHtml(piiShow(l, 'recipientName'))}${done ? ' <span style="color:#b26a00; font-weight:700; font-size:11px;">이미 재발송함</span>' : ''}</td><td class="name-cell">${Object.entries(items).map(([n, v]) => `${escapeHtml(n)} ${v}팩`).join(', ')}</td><td>${escapeHtml([...new Set(g.ls.map(x => x.trackingNo).filter(Boolean))].join(', '))}</td></tr>`;
+      }).join('')}</tbody></table>` : '<div class="empty">이 날짜에 맞는 주문이 없습니다</div>';
+      $('sum').textContent = pick.size ? `${pick.size}건 선택` : '';
+      $('ok').disabled = !pick.size;
+    };
+    $('list').addEventListener('change', e => { const k = e.target.dataset.k; if(k == null) return; const key = $('date').value + '|' + k; if(e.target.checked) pick.add(key); else pick.delete(key); $('sum').textContent = pick.size ? `${pick.size}건 선택` : ''; $('ok').disabled = !pick.size; });
+    $('date').addEventListener('change', draw);
+    $('q').addEventListener('input', draw);
+    const close = () => { document.removeEventListener('keydown', onKey); bg.remove(); };
+    const onKey = e => { if(e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    $('cancel').addEventListener('click', close);
+    $('ok').addEventListener('click', () => {
+      if(prodCloseBlocked(T)) return;
+      const again = [...pick].filter(k => sent.has(k)).length;
+      if(again && !confirm(`이미 재발송한 주문 ${again}건이 들어 있습니다. 한 번 더 재발송할까요?`)) return;
+      const bucket = thirdPartyLineItems[T] || (thirdPartyLineItems[T] = []);
+      const who = getStaffName(), add = [], names = [];
+      [...pick].forEach(key => {
+        const i = key.indexOf('|'), d = key.slice(0, i), k = key.slice(i + 1);
+        const g = groupsOf(d).find(x => x.k === k); if(!g || g.ls.some(x => x._pii === 'mask')) return;
+        const ino = getNextInternalOrderNo(T);
+        g.ls.forEach(l => {
+          const o = Object.assign({}, l, { id: cryptoId(), internalOrderNo: ino, orderNo: RESEND_NO, trackingNo: '', enteredBy: who,
+            note: [String(l.note || '').trim(), '재발송'].filter(Boolean).join(' / '),
+            resend: { from: d, id: l.id, no: l.internalOrderNo || '', orderNo: l.orderNo || '', at: new Date().toISOString(), by: who } });
+          ['sampleKey', 'sampleId', 'ppId', 'ppBuyer', 'ppReq', 'sourceBatchId', 'sourceRowIndex', 'unitPrice', 'setPrice', 'setQ', '_piiFail', '_real', 'pm'].forEach(f => delete o[f]);
+          o._pii = 'real';
+          add.push(o);
+        });
+        names.push(`${piiMaskName(g.ls[0].recipientName)}(${shortDate(d)} ${g.ls[0].orderNo || g.ls[0].internalOrderNo || ''})`);
+      });
+      if(!add.length){ toast('넣을 주문이 없습니다'); return; }
+      bucket.push(...add);
+      saveInternalOrderCounters(); saveLineItems();
+      try{ renderAggTable(); renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ console.error(e); }
+      try{ writeLog('order_edit', `${T} 3PL 재발송 ${names.length}건 추가: ${names.join(', ')}`); }catch(e){}
+      toast(`재발송 ${names.length}건을 ${shortDate(T)} 3PL 개별 주문에 넣었습니다 (매출·명세서엔 안 잡힘)`);
+      close();
+    });
+    document.body.appendChild(bg);
+    draw();
+  }
+  { const b = document.getElementById('tpl-resend-btn'); if(b) b.addEventListener('click', () => tplResendDialog()); }
   // 박스 나누기 창: 박스마다 팩 수를 직접 적음 (박스당 N팩씩 채우기 · 박스 수로 고르게 나누기 도우미)
   //  onOk(qtys) → true면 창을 닫음
   function tplBoxSplitDialog(o, onOk){
@@ -15804,7 +15918,7 @@ function mnShow(id, keepScroll) {
   function ppRecountParcel(dk){
     const orders = ordersByDate[dk] || (ordersByDate[dk] = {});
     const sum = {};
-    (thirdPartyLineItems[dk] || []).forEach(l => { if(l && l.company === PP_PARCEL_COMPANY && l.itemId) sum[l.itemId] = ppR2((sum[l.itemId] || 0) + (Number(l.qty) || 0)); });
+    (thirdPartyLineItems[dk] || []).forEach(l => { if(l && !isResendLine(l) && l.company === PP_PARCEL_COMPANY && l.itemId) sum[l.itemId] = ppR2((sum[l.itemId] || 0) + (Number(l.qty) || 0)); });
     if(!Object.keys(sum).length){ delete orders[PP_PARCEL_COMPANY]; return; }
     orders[PP_PARCEL_COMPANY] = Object.assign(sum, { _meta: { enteredBy: getStaffName(), updatedAt: new Date().toISOString() } });
   }
@@ -16963,14 +17077,14 @@ function mnShow(id, keepScroll) {
   }
   // 온라인(직접입점) 주문 중 마켓 판매가가 없는 줄(판매가 기능 전에 올린 주문 등) → 보관한 원본 엑셀에서 판매가를 다시 붙임 (수량·송장은 그대로)
   function mkPriceMissing(dk){
-    return (thirdPartyLineItems[dk] || []).filter(r => r.itemId && !(Number(r.unitPrice) > 0) && !r.sampleKey && isOnlineDirect(r.company));
+    return (thirdPartyLineItems[dk] || []).filter(r => r.itemId && !(Number(r.unitPrice) > 0) && !r.sampleKey && !isResendLine(r) && isOnlineDirect(r.company));
   }
   function renderMkPriceNote(){
     const el = document.getElementById('ec-mkprice-note'); if(!el) return;
     const dk = ecountDateKey(), miss = mkPriceMissing(dk);
     const full = window.accessLevel && window.accessLevel('order') === 'full';
     if(!miss.length){
-      const src = (thirdPartyLineItems[dk] || []).filter(r => r.itemId && !r.sampleKey && r.sourceBatchId && isOnlineDirect(r.company));
+      const src = (thirdPartyLineItems[dk] || []).filter(r => r.itemId && !r.sampleKey && !isResendLine(r) && r.sourceBatchId && isOnlineDirect(r.company));
       if(!src.length || !full){ el.style.display = 'none'; el.innerHTML = ''; return; }
       el.style.display = ''; el.style.background = 'var(--hover)';
       el.innerHTML = '온라인(직접입점) 매출 금액은 업체별 기준(기본: 할인 후 정산 금액 — 🗂 기준정보 › 온라인 › 마켓별 옵션에서 설정)으로 들어갑니다. 기준을 바꿨다면 <button type="button" class="btn-ghost small-btn" id="ec-mkprice-re">원본 엑셀로 판매가 다시 계산</button>';
@@ -16987,7 +17101,7 @@ function mnShow(id, keepScroll) {
     const miss = mkPriceMissing(dk); if(!miss.length && !force){ renderMkPriceNote(); return; }
     let done = 0, noFile = 0, noPrice = 0;
     const byRow = new Map();   // 원본 묶음+행 → 그 행에서 나온 주문 줄들 (판매가가 없는 줄만이 아니라 같은 행 전체로 배분)
-    (thirdPartyLineItems[dk] || []).forEach(r => { if(!r.itemId || r.sampleKey || !r.sourceBatchId || r.sourceRowIndex == null || !isOnlineDirect(r.company)) return; const k = r.company + '|' + r.sourceBatchId + '|' + r.sourceRowIndex; (byRow.get(k) || byRow.set(k, []).get(k)).push(r); });
+    (thirdPartyLineItems[dk] || []).forEach(r => { if(!r.itemId || r.sampleKey || isResendLine(r) || !r.sourceBatchId || r.sourceRowIndex == null || !isOnlineDirect(r.company)) return; const k = r.company + '|' + r.sourceBatchId + '|' + r.sourceRowIndex; (byRow.get(k) || byRow.set(k, []).get(k)).push(r); });
     for(const [k, rows] of byRow){
       if(!force && !rows.some(r => !(Number(r.unitPrice) > 0))) continue;
       const [company, batchId] = k.split('|');
@@ -17140,7 +17254,7 @@ function mnShow(id, keepScroll) {
     const lineItems = thirdPartyLineItems[dateKey] || [];
     const feeItemsBySize = {};
     deliveryFeeItems.forEach(fi=>{ feeItemsBySize[fi.size] = fi; });
-    const trackingSet = buildTrackingSetByCompany(lineItems.filter(r=> r.trackingNo && r.trackingNo.trim() && !r.sampleKey));   // 샘플 택배비는 자가사용 엑셀로
+    const trackingSet = buildTrackingSetByCompany(lineItems.filter(r=> r.trackingNo && r.trackingNo.trim() && !r.sampleKey && !isResendLine(r)));   // 샘플 택배비는 자가사용 엑셀로
     const feeCountByCompany = {};
     Object.entries(trackingSet).forEach(([companyName, trackMap])=>{
       feeCountByCompany[companyName] = {};
@@ -19560,7 +19674,7 @@ function mnShow(id, keepScroll) {
       const bucket = currentLineItems();
       const orders = currentOrders();
       bucket.forEach(r=>{
-        if(idsToDelete.has(r.id) && r.itemId && orders[r.company]){
+        if(idsToDelete.has(r.id) && r.itemId && orders[r.company] && !isResendLine(r)){
           orders[r.company][r.itemId] = (orders[r.company][r.itemId] || 0) - r.qty;
         }
       });
