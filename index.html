@@ -3616,7 +3616,7 @@
   <li>제이엠에서 카톡으로 받은 <b>송장 파일</b>은 휴대폰에서 <b>공유 → 다름달음 오더</b>로 보내면 운송장번호 업로드 칸에 바로 열립니다. PC는 발주 입력의 <b>📂 카톡 받은 파일 폴더</b>를 연결해 두면 운송장번호 업로드 위 <b>📥 받은 송장 파일</b>에 뜨니 <span class="mn-b">송장으로 열기</span>를 누르세요. <b>제이엠 송장 양식</b>(운송장번호·고객주문번호 칸이 있고 운송장번호가 채워진 파일)이나 한 번 저장한 송장 열 설정과 같은 양식만 송장으로 봅니다. 파일 이름에 3PL 업체명이 있거나 예전에 그 업체 발주서로 불러온 양식이면 발주서로 봅니다. 받은 발주서 목록에서 <b>🚚 송장 파일</b> 줄은 <span class="mn-b">발주서로</span>, 발주서 줄은 <span class="mn-b">🚚</span>로 구분을 바꿀 수 있습니다. 송장으로 열려도 <span class="mn-b">운송장번호 매칭 적용</span>을 누르기 전에는 아무것도 바뀌지 않고, 적용해도 운송장번호가 비어 있는 주문만 채웁니다.</li>
   <li><b>택배 건수 집계</b>에서 업체별·사이즈별(극소 1~4팩, 소 5~8팩) 건수를 보고 엑셀로 받아 택배비 청구에 씁니다.</li>
 </ol>
-<div class="mn-note"><b>🔁 재발송</b>택배 사고 등으로 예전 3PL 주문을 다시 보낼 때: 집계 / 출고 › 3PL 출고 집계 › 개별 주문(택배) 리스트의 <b>🔁 재발송 추가</b>에서 원래 주문 날짜와 주문을 고르면, 보고 있는 날짜의 3PL 개별 주문(택배사 발주서)에 들어갑니다. 업체 주문번호는 <b>재발송</b>, 사내관리번호는 새로 매기고, 배송 요청사항 끝에 "재발송"이 붙습니다. 생산·재고·현황판 수량에는 들어가고 <b>거래명세서·매출·이카운트·택배비 정산에는 다시 잡히지 않습니다</b>. 받는 사람 정보를 옮기므로 「3PL 개인정보」 권한자만, 최근 30일 주문만 할 수 있습니다.</div>
+<div class="mn-note"><b>🔁 재발송</b>택배 사고 등으로 예전 3PL 주문을 다시 보낼 때: 집계 / 출고 › 3PL 출고 집계 › 개별 주문(택배) 리스트의 <b>🔁 재발송 추가</b>에서 원래 주문 날짜와 주문을 고르면, 보고 있는 날짜의 3PL 개별 주문(택배사 발주서)에 들어갑니다. 업체 주문번호는 <b>재발송</b>, 사내관리번호는 새로 매기고, 배송 요청사항 끝에 "재발송"이 붙습니다. 생산·재고·현황판 수량에는 들어가고 <b>거래명세서(품목·택배비)·매출·이카운트·택배 건수 집계에는 다시 잡히지 않습니다</b>. 받는 사람 정보를 옮기므로 「3PL 개인정보」 권한자만, 최근 30일 주문만 할 수 있습니다.</div>
 <div class="mn-note"><b>샘플 택배</b>샘플 신청에서 "택배 발송 요청"을 고른 신청은 발주서 반영일의 3PL 개별 주문에 자동으로 들어갑니다. 업체명 <b>다름달음</b>, 업체 주문번호 빈칸, 담당자 = 신청자 이름, 배송 요청사항 = "샘플"(신청서에 적은 배송 요청사항이 있으면 앞에). 신청을 수정하거나 취소하면 따라 바뀌고, 매출에는 잡히지 않습니다. 사내관리번호는 그날 3PL 줄 중 가장 큰 번호 다음으로 매겨져 다른 직원 주문과 겹치지 않습니다.</div>
 
 <details><summary>반품 / 환불 등록</summary>
@@ -7158,7 +7158,7 @@ function mnShow(id, keepScroll) {
     Object.keys(thirdPartyLineItems).filter(k => k.startsWith(monthKey)).sort().forEach(dk => {
       const groups = new Map();   // key -> { co, qty, est }
       (thirdPartyLineItems[dk] || []).forEach(r => {
-        if(!r || !r.company) return;
+        if(!r || !r.company || isResendLine(r)) return;   // 재발송 택배 제외 (원래 발주 날짜에서 셈)
         const tn = String(r.trackingNo || '').trim();
         const key = tn ? r.company + '__T__' + tn : r.company + '__O__' + (r.orderNo || r.internalOrderNo || r.id) + '|' + (r.recipientName || '') + '|' + (r.boxIndex || 1);
         const g = groups.get(key) || { co: r.company, qty: 0, est: !tn };
@@ -12049,7 +12049,7 @@ function mnShow(id, keepScroll) {
 
     // Count by unique tracking number per company, using TOTAL qty per tracking number
     // (e.g. 자몽 2팩 + 망고 2팩 with same tracking = 4팩 total = 극소, not 2×극소)
-    const trackingSet = buildTrackingSetByCompany(rows.filter(r=> r.trackingNo && r.trackingNo.trim()));
+    const trackingSet = buildTrackingSetByCompany(rows.filter(r=> r.trackingNo && r.trackingNo.trim() && !isResendLine(r)));   // 재발송 택배 제외 (원래 발주에서 잡힘)
 
     if(Object.keys(trackingSet).length === 0){
       wrap.innerHTML = '<div class="empty">운송장번호가 매칭된 주문이 없습니다. 5. 운송장번호 업로드를 먼저 진행해주세요.</div>';
@@ -16979,7 +16979,7 @@ function mnShow(id, keepScroll) {
   });
 
   document.getElementById('export-delivery-count-btn').addEventListener('click', ()=>{
-    const allRows = currentLineItems().filter(r=> r.trackingNo && r.trackingNo.trim());
+    const allRows = currentLineItems().filter(r=> r.trackingNo && r.trackingNo.trim() && !isResendLine(r));   // 재발송 택배 제외
     if(allRows.length === 0){ toast('운송장번호가 매칭된 주문이 없습니다'); return; }
 
     const dateLabel = getDeliveryDateLabel() || currentDateKey;
@@ -17978,7 +17978,7 @@ function mnShow(id, keepScroll) {
   // 택배비 건수(업체·사이즈별) — 이카운트 매출입력과 같은 방식
   function stmFeeCounts(){
     const out = {};
-    const tracked = currentLineItems().filter(r => r.trackingNo && r.trackingNo.trim());
+    const tracked = currentLineItems().filter(r => r.trackingNo && r.trackingNo.trim() && !isResendLine(r));   // 재발송 택배는 원래 발주에서 이미 청구
     Object.entries(buildTrackingSetByCompany(tracked)).forEach(([cn, trackMap]) => {
       out[cn] = {};
       trackMap.forEach(({ size }) => { out[cn][size] = (out[cn][size] || 0) + 1; });
