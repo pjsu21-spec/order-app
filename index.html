@@ -3616,7 +3616,7 @@
   <li>제이엠에서 카톡으로 받은 <b>송장 파일</b>은 휴대폰에서 <b>공유 → 다름달음 오더</b>로 보내면 운송장번호 업로드 칸에 바로 열립니다. PC는 발주 입력의 <b>📂 카톡 받은 파일 폴더</b>를 연결해 두면 운송장번호 업로드 위 <b>📥 받은 송장 파일</b>에 뜨니 <span class="mn-b">송장으로 열기</span>를 누르세요. <b>제이엠 송장 양식</b>(운송장번호·고객주문번호 칸이 있고 운송장번호가 채워진 파일)이나 한 번 저장한 송장 열 설정과 같은 양식만 송장으로 봅니다. 파일 이름에 3PL 업체명이 있거나 예전에 그 업체 발주서로 불러온 양식이면 발주서로 봅니다. 받은 발주서 목록에서 <b>🚚 송장 파일</b> 줄은 <span class="mn-b">발주서로</span>, 발주서 줄은 <span class="mn-b">🚚</span>로 구분을 바꿀 수 있습니다. 송장으로 열려도 <span class="mn-b">운송장번호 매칭 적용</span>을 누르기 전에는 아무것도 바뀌지 않고, 적용해도 운송장번호가 비어 있는 주문만 채웁니다.</li>
   <li><b>택배 건수 집계</b>에서 업체별·사이즈별(극소 1~4팩, 소 5~8팩) 건수를 보고 엑셀로 받아 택배비 청구에 씁니다.</li>
 </ol>
-<div class="mn-note"><b>🔁 재발송</b>택배 사고 등으로 예전 3PL 주문을 다시 보낼 때: 집계 / 출고 › 3PL 출고 집계 › 개별 주문(택배) 리스트의 <b>🔁 재발송 추가</b>에서 원래 주문 날짜와 주문을 고르면, 보고 있는 날짜의 3PL 개별 주문(택배사 발주서)에 들어갑니다. 업체 주문번호는 <b>재발송</b>, 사내관리번호는 새로 매기고, 배송 요청사항 끝에 "재발송"이 붙습니다. 생산·재고·현황판 수량에는 들어가고 <b>거래명세서(품목·택배비)·매출·이카운트·택배 건수 집계에는 다시 잡히지 않습니다</b>. 받는 사람 정보를 옮기므로 「3PL 개인정보」 권한자만, 최근 30일 주문만 할 수 있습니다.</div>
+<div class="mn-note"><b>🔁 재발송</b>택배 사고 등으로 예전 3PL 주문을 다시 보낼 때: 집계 / 출고 › 3PL 출고 집계 › 개별 주문(택배) 리스트의 <b>🔁 재발송 추가</b>에서 원래 주문 날짜와 주문을 고르면, 보고 있는 날짜의 3PL 개별 주문(택배사 발주서)에 들어갑니다. 업체 주문번호는 <b>재발송</b>, 사내관리번호는 새로 매기고, 배송 요청사항 끝에 "재발송"이 붙습니다. 생산·재고·현황판 수량과 3PL 품목별 합계(그 업체 줄)에는 들어가고 <b>거래명세서(품목·택배비)·매출·이카운트·택배 건수 집계에는 다시 잡히지 않습니다</b>. 받는 사람 정보를 옮기므로 「3PL 개인정보」 권한자만, 최근 30일 주문만 할 수 있습니다.</div>
 <div class="mn-note"><b>샘플 택배</b>샘플 신청에서 "택배 발송 요청"을 고른 신청은 발주서 반영일의 3PL 개별 주문에 자동으로 들어갑니다. 업체명 <b>다름달음</b>, 업체 주문번호 빈칸, 담당자 = 신청자 이름, 배송 요청사항 = "샘플"(신청서에 적은 배송 요청사항이 있으면 앞에). 신청을 수정하거나 취소하면 따라 바뀌고, 매출에는 잡히지 않습니다. 사내관리번호는 그날 3PL 줄 중 가장 큰 번호 다음으로 매겨져 다른 직원 주문과 겹치지 않습니다.</div>
 
 <details><summary>반품 / 환불 등록</summary>
@@ -13362,14 +13362,6 @@ function mnShow(id, keepScroll) {
       sumTr.appendChild(document.createElement('td'));
       tbody.appendChild(sumTr);
       if(agg3plOpen) tplCompanies.filter(c => orders[c]).forEach(company => tbody.appendChild(makeCompanyRow(company, true)));
-      { const rs = {}; Object.values(resendOf(currentDateKey)).forEach(m => Object.entries(m).forEach(([id, q]) => { rs[id] = (rs[id] || 0) + q; }));
-        if(agg3plOpen && Object.keys(rs).length){
-          const tr = document.createElement('tr'); tr.style.background = '#f4f8ff';
-          tr.innerHTML = '<td></td><td class="name-cell">🔁 재발송 <span style="font-size:10.5px;color:var(--muted);">(위 3PL 합산에 포함 · 매출 없음)</span></td><td></td>';
-          const tt = document.createElement('td'); tt.className = 'totals-col'; tr.appendChild(tt); let rt = 0;
-          cols.forEach(d => { const p = Number(rs[d.id]) || 0; rt += toBox(d, p); const td = document.createElement('td'); td.textContent = p > 0 ? fmt(toBox(d, p)) : ''; tr.appendChild(td); });
-          tt.textContent = fmt(rt); tr.appendChild(document.createElement('td')); tbody.appendChild(tr);
-        } }
     }
     if(ppParcelShown){
       const tr = makeCompanyRow(PP_PARCEL_COMPANY, false);
@@ -13646,9 +13638,8 @@ function mnShow(id, keepScroll) {
     // 샘플 택배 발송 → 3PL 개별 주문으로 들어간 줄도 합계에 (업체명 '다름달음(샘플)')
     { const sm = {}; (currentLineItems() || []).filter(l => l && l.sampleKey && l.itemId).forEach(l => { sm[l.itemId] = Math.round(((sm[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
       if(Object.keys(sm).length) filtered['다름달음(샘플)'] = sm; }
-    // 재발송 줄 (발주 수량엔 없고 실물만 나감)
-    { const rs = {}; (currentLineItems() || []).filter(l => isResendLine(l) && l.itemId).forEach(l => { rs[l.itemId] = Math.round(((rs[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
-      if(Object.keys(rs).length) filtered['🔁 재발송'] = rs; }
+    // 재발송 줄: 따로 줄을 만들지 않고 그 업체 줄에 더함 (발주 수량엔 없고 실물만 나감)
+    Object.entries(resendOf(currentDateKey)).forEach(([c, m]) => { const o = Object.assign({}, filtered[c] || {}); Object.entries(m).forEach(([id, q]) => { o[id] = Math.round(((Number(o[id]) || 0) + q) * 100) / 100; }); filtered[c] = o; });
     try{ tplCheckRender(orders, threePlNames); }catch(e){ console.error(e); }
     const table = buildReadonlyAggTable(filtered, '택배 출고 합계', { boxRow: true });
     if(!table){
@@ -17028,7 +17019,8 @@ function mnShow(id, keepScroll) {
 
     // second sheet: item totals summary for packing prep
     const threePlNames = companies.filter(c=>c.isThirdParty).map(c=>c.name);
-    const orders = currentOrders();
+    const orders = Object.assign({}, currentOrders());
+    Object.entries(resendOf(currentDateKey)).forEach(([c, m]) => { const o = Object.assign({}, orders[c] || {}); Object.entries(m).forEach(([id, q]) => { o[id] = Math.round(((Number(o[id]) || 0) + q) * 100) / 100; }); orders[c] = o; });   // 재발송은 그 업체 줄에 (실물)
     const summaryHeader = ['업체명', '담당자', ...dict.map(d=>d.name), '합계'];
     const summaryRows = threePlNames.filter(n=>orders[n]).map(c=>{
       let total = 0;
