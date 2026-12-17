@@ -33219,7 +33219,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   //  수정: 발주자동화 전체 권한(구매처 정보와 같음). 만료 30일 이내·만료는 카드 · 기준정보 메뉴에 표시, 수정 권한자에게 하루 한 번 알림
   //  매출처 이름을 바꾸면 계약서도 따라감(ctRename). 구매처는 구매처 id(vendorId)로 연결
   const CT_KEY = 'partner-contracts', CT_FOLDER = '거래처 계약서', CT_MAX = 50 * 1024 * 1024, CT_SOON = 30;
-  const CT = { loaded: false, list: [], folderId: null, q: '', kind: '', st: '', all: false, open: new Set() };
+  const CT = { loaded: false, list: [], folderId: null, q: '', kind: '', st: '', all: false, open: new Set(), info: new Set() };
   const ctCanEdit = () => window.accessLevel('order') === 'full';
   const ctFilesOk = () => window.accessLevel('files') !== 'none';
   const ctKindLabel = k => k === 'vendor' ? '구매처' : '매출처';
@@ -33277,6 +33277,24 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     CT.list.forEach(c => { add(c.kind, ctName(c), c.kind === 'vendor' ? c.vendorId : null).cs.push(c); });
     return [...m.values()];
   }
+  // 업체 정보: 매출처 정보 · 구매처 정보에 적힌 값을 그대로 보여 줌 (수정은 그쪽에서). 평소엔 접어 둠
+  function ctInfo(g){
+    let rows = [], src = '';
+    if(g.kind === 'vendor'){
+      const v = (g.vendorId && PV.list.find(x => x.id === g.vendorId)) || PV.list.find(x => x.name === g.name);
+      src = '구매처 정보';
+      if(v) rows = [['이카운트 거래처코드', v.code], ['구분', (v.kinds || []).map(k => (PV_KINDS.find(x => x[0] === k) || [, k])[1]).join(', ')], ['사업자번호', v.bizNo], ['대표자', v.rep], ['연락처', v.tel], ['담당자', v.manager], ['메모', v.memo]].concat(v.off ? [['상태', '사용 안 함']] : []);
+    }else{
+      const c = (companies || []).find(x => x.name === g.name);
+      src = '매출처 정보';
+      if(c) rows = [['거래처코드', c.code], ['거래처 분류', c.classId ? ccLabel(c.classId) : ''], ['발주 구분', c.category], ['지역', c.region], ['시장명', c.marketName], ['상장청과명', c.listedMarketName], ['3PL(택배)', c.isThirdParty ? '예' : '']]
+        .concat(c.spRecv || c.spAddr || c.spTel ? [['도착지 회사명', c.spRecv], ['도착지 주소', c.spAddr], ['도착지 전화', c.spTel]] : []);
+    }
+    const body = rows.length
+      ? `<div style="display:grid; grid-template-columns:max-content 1fr; gap:3px 14px; font-size:12.5px; margin:6px 0 2px;">${rows.map(([k, v]) => `<span style="color:var(--muted);">${escapeHtml(k)}</span><span>${v ? escapeHtml(String(v)) : '<span style="color:#bbb;">-</span>'}</span>`).join('')}</div><div class="sub" style="margin:4px 0 0; font-size:11.5px;">수정은 기준정보 › ${src}에서 합니다.</div>`
+      : `<div class="sub" style="margin:6px 0 0;">${src}에 이 업체가 없습니다 (삭제됐거나 이름이 바뀜)</div>`;
+    return `<details class="ct-info" data-info="${escapeHtml(g.key)}"${CT.info.has(g.key) ? ' open' : ''} style="margin:0 0 6px;"><summary style="cursor:pointer; font-size:12.5px; font-weight:700;">🏢 업체 정보 (${src})</summary>${body}</details>`;
+  }
   async function ctOpen(){
     await Promise.all([ctLoad(true), pvLoad()]);
     ctRender(); ctBadge();
@@ -33315,6 +33333,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         else if(act === 'addto'){ const g = ctCompanies().find(x => x.key === b.dataset.key); if(g) ctDialog(null, g); }
         return;
       }
+      const inf = ev.target.closest('.ct-info'); if(inf){ setTimeout(() => { inf.open ? CT.info.add(inf.dataset.info) : CT.info.delete(inf.dataset.info); }, 0); return; }
       const tr = ev.target.closest('tr[data-key]'); if(!tr) return;
       const k = tr.dataset.key; CT.open.has(k) ? CT.open.delete(k) : CT.open.add(k); ctRows();
     });
@@ -33341,15 +33360,15 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const ce = matEl('ct-cnt'); if(ce) ce.textContent = `${gs.length}곳`;
     if(!gs.length){ tb.innerHTML = `<tr><td colspan="6" class="empty">${CT.list.length || CT.all || q ? '조건에 맞는 거래처가 없습니다' : '아직 등록된 계약서가 없습니다. ' + (ed ? '[+ 계약서 추가]로 등록하세요' : '')}</td></tr>`; return; }
     tb.innerHTML = gs.slice(0, 400).map(g => {
-      const open = CT.open.has(g.key) && g.cs.length;
+      const open = CT.open.has(g.key);
       const period = g.last ? (g.last.start || g.last.end ? `${ctDate(g.last.start) || '시작일 미입력'} ~ ${g.last.end ? ctDate(g.last.end) : '기한 없음'}` : '기한 없음') : '';
-      let h = `<tr data-key="${escapeHtml(g.key)}" style="cursor:${g.cs.length ? 'pointer' : 'default'};"><td>${ctKindLabel(g.kind)}</td><td class="name-cell" style="text-align:left;">${g.cs.length ? (open ? '▾ ' : '▸ ') : ''}${escapeHtml(g.name)}</td><td>${g.cs.length ? g.cs.length + '건' : '<span style="color:#aaa;">없음</span>'}</td><td>${escapeHtml(period)}</td><td>${g.best ? ctTag(g.best.s) : ''}</td><td>${ed ? `<button type="button" class="btn-ghost small-btn" data-ct="addto" data-key="${escapeHtml(g.key)}">+ 추가</button>` : ''}</td></tr>`;
+      let h = `<tr data-key="${escapeHtml(g.key)}" style="cursor:pointer;"><td>${ctKindLabel(g.kind)}</td><td class="name-cell" style="text-align:left;">${open ? '▾ ' : '▸ '}${escapeHtml(g.name)}</td><td>${g.cs.length ? g.cs.length + '건' : '<span style="color:#aaa;">없음</span>'}</td><td>${escapeHtml(period)}</td><td>${g.best ? ctTag(g.best.s) : ''}</td><td>${ed ? `<button type="button" class="btn-ghost small-btn" data-ct="addto" data-key="${escapeHtml(g.key)}">+ 추가</button>` : ''}</td></tr>`;
       if(open){
-        h += `<tr><td colspan="6" style="background:#fafafa; padding:6px 10px;"><table class="mat-t" style="width:100%; margin:0;"><thead><tr><th class="name-cell">계약명</th><th>계약 시작</th><th>만료일</th><th>상태</th><th class="name-cell">파일</th><th class="name-cell">메모</th><th></th></tr></thead><tbody>${g.ss.slice().sort((a, b) => (b.c.end || '9999').localeCompare(a.c.end || '9999')).map(({ c, s }) => `<tr${s.k === 'old' ? ' style="opacity:.6;"' : ''}>
+        h += `<tr><td colspan="6" style="background:#fafafa; padding:6px 10px; text-align:left;">${ctInfo(g)}${g.cs.length ? `<table class="mat-t" style="width:100%; margin:0;"><thead><tr><th class="name-cell">계약명</th><th>계약 시작</th><th>만료일</th><th>상태</th><th class="name-cell">파일</th><th class="name-cell">메모</th><th></th></tr></thead><tbody>${g.ss.slice().sort((a, b) => (b.c.end || '9999').localeCompare(a.c.end || '9999')).map(({ c, s }) => `<tr${s.k === 'old' ? ' style="opacity:.6;"' : ''}>
           <td class="name-cell" style="text-align:left;">${escapeHtml(c.title || '계약서')}</td><td>${ctDate(c.start) || '-'}</td><td>${c.end ? ctDate(c.end) : '없음'}</td><td>${ctTag(s)}</td>
           <td class="name-cell" style="text-align:left;">${c.file ? `<button type="button" class="btn-ghost small-btn" data-ct="view" data-id="${c.id}" title="${escapeHtml(c.file.name)}"${ctFilesOk() ? '' : ' disabled'}>📄 열기</button> <span style="font-size:11.5px; color:var(--muted);">${escapeHtml(c.file.name)} · ${ctSize(c.file.size)}</span>` : '<span style="color:#aaa;">파일 없음</span>'}</td>
           <td class="name-cell" style="text-align:left; white-space:normal; font-size:12px;">${escapeHtml(c.memo || '')}<div style="font-size:11px; color:#999;">${escapeHtml(c.by || '')} ${c.at ? escapeHtml(new Date(c.at).toLocaleDateString('ko-KR')) : ''}</div></td>
-          <td style="white-space:nowrap;">${ed ? `<button type="button" class="btn-ghost small-btn" data-ct="edit" data-id="${c.id}">수정</button> <button type="button" class="btn-ghost small-btn" data-ct="del" data-id="${c.id}" style="color:var(--danger,#c0392b);">삭제</button>` : ''}</td></tr>`).join('')}</tbody></table></td></tr>`;
+          <td style="white-space:nowrap;">${ed ? `<button type="button" class="btn-ghost small-btn" data-ct="edit" data-id="${c.id}">수정</button> <button type="button" class="btn-ghost small-btn" data-ct="del" data-id="${c.id}" style="color:var(--danger,#c0392b);">삭제</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="sub" style="margin:4px 0;">등록된 계약서가 없습니다</div>'}</td></tr>`;
       }
       return h;
     }).join('') + (gs.length > 400 ? `<tr><td colspan="6" class="sub">앞의 400곳만 보입니다 — 검색으로 좁혀 주세요</td></tr>` : '');
