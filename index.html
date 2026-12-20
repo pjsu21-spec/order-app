@@ -16227,14 +16227,18 @@ function mnShow(id, keepScroll) {
     const unitOf = d => Number(d.boxUnitCount) || 0, toBox = (d, packs) => unitOf(d) > 0 ? packs / unitOf(d) : packs;
     const fmtItems = items => dict.filter(d => Number((items || {})[d.id]) > 0).map(d => `${d.shortName || d.name} ${ppR2(toBox(d, items[d.id]))}${unitOf(d) > 0 ? '박스' : '팩'}`).join(', ');
     const recItems = r => { const o = {}; r.items.forEach(l => { o[l.itemId] = ppR2((o[l.itemId] || 0) + l.packs); }); return fmtItems(o) || ppItemsText(r); };
-    const rowCss = on => `margin:0 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;${on ? 'background:var(--hover);border-radius:6px;padding:2px 6px;' : ''}`;
+    const rowCss = on => on ? 'background:var(--hover);' : '';
+    const itemsCell = t => String(t || '').split(', ').filter(Boolean).map(x => escapeHtml(x)).join('<br>');
+    const showDk = range !== 'day';
+    const head = `<thead><tr>${showDk ? '<th>납품일</th>' : ''}<th>구매자</th><th>수령</th><th>받는 분</th><th>품목 · 수량</th><th>요청사항</th><th>신청 · 수정</th><th>상태</th><th></th></tr></thead>`;
+    const tbl = body => `<div style="overflow-x:auto;"><table class="mat-t pp-tbl" style="width:100%;">${head}<tbody>${body}</tbody></table></div>`;
     const today = getTodayKey();
     const recs = [...ppReqs.entries()].filter(([k, r]) =>
       range === 'day' ? r.dk === dk : range === 'mine' ? ppReqMine(r) : r.dk >= sampleAddDays(today, -14)
     ).sort((a, b) => (a[1].dk === b[1].dk ? String(a[1].at).localeCompare(String(b[1].at)) : (range === 'day' ? 0 : b[1].dk.localeCompare(a[1].dk))));
     const recHtml = recs.map(([k, r]) => {
       const del = r.status === 'deleted', present = !del && ppReqPresent(r), canEd = ppReqCanEdit(r);
-      const who = r.method === 'parcel' ? ` → ${escapeHtml(r.piiGone ? '(보관 기간 지남)' : piiMaskName(r.recvName || r.buyer))}` : '';
+      const who = r.method === 'parcel' ? escapeHtml(r.piiGone ? '(보관 기간 지남)' : piiMaskName(r.recvName || r.buyer)) : '-';
       const badge = del ? `<span style="color:var(--muted);">🗑 삭제됨${r.delBy ? ' · ' + escapeHtml(r.delBy) : ''}${r.delAt ? ' ' + escapeHtml(ppT(r.delAt)) : ''}</span>`
         : present ? `<span style="color:var(--ok,#2e7d32);">✅ 발주 반영</span>`
         : `<b style="color:var(--danger,#c0392b);">⚠ 발주취합에서 빠짐</b>`;
@@ -16242,8 +16246,8 @@ function mnShow(id, keepScroll) {
       if(!del && canEd) btns += ` <button type="button" class="btn-ghost small-btn pp-rq-edit" data-key="${escapeHtml(k)}">수정</button> <button type="button" class="btn-danger small-btn pp-rq-del" data-key="${escapeHtml(k)}">삭제</button>`;
       if(!del && !present && ppReqRestorable(r) && ppReqCanRestore()) btns += ` <button type="button" class="btn-primary small-btn pp-rq-restore" data-key="${escapeHtml(k)}">다시 가져오기</button>`;
       if(del && canEd && ppReqRestorable(r)) btns += ` <button type="button" class="btn-ghost small-btn pp-rq-restore" data-key="${escapeHtml(k)}">되살리기</button>`;
-      const when = `${range === 'day' ? '' : ppMd(r.dk) + ' 납품 · '}신청 ${escapeHtml(r.by || '')} ${escapeHtml(ppT(r.at))}${r.upd ? ` · 수정 ${escapeHtml(r.updBy || '')} ${escapeHtml(ppT(r.upd))}` : ''}`;
-      return `<div class="sub pp-row" style="${rowCss(ppEdit && ppEdit.recKey === k)}${del ? 'opacity:.6;' : ''}"><span>${r.method === 'parcel' ? '📦' : '🙋'} <b>${escapeHtml(r.buyer)}</b> (${r.method === 'parcel' ? '택배' : '직접 수령'}${who}) — ${escapeHtml(recItems(r))}${r.recvNote ? ' · 요청사항 있음' : ''} <span style="color:var(--muted);font-size:11px;">· ${when}</span> · ${badge}</span>${btns}</div>`;
+      const when = `${escapeHtml(r.by || '')} ${escapeHtml(ppT(r.at))}${r.upd ? `<br><span style="color:var(--muted);">수정 ${escapeHtml(r.updBy || '')} ${escapeHtml(ppT(r.upd))}</span>` : ''}`;
+      return `<tr class="pp-tr" style="${rowCss(ppEdit && ppEdit.recKey === k)}${del ? 'opacity:.55;' : ''}">${showDk ? `<td style="white-space:nowrap;">${escapeHtml(ppMd(r.dk))}</td>` : ''}<td style="white-space:nowrap;"><b>${escapeHtml(r.buyer)}</b></td><td style="white-space:nowrap;">${r.method === 'parcel' ? '📦 택배' : '🙋 직접 수령'}</td><td style="white-space:nowrap;">${who}</td><td style="text-align:left;">${itemsCell(recItems(r))}</td><td style="white-space:nowrap;">${r.recvNote ? '있음' : '-'}</td><td style="white-space:nowrap; font-size:12px;">${when}</td><td style="white-space:nowrap;">${badge}</td><td style="white-space:nowrap;">${btns.trim()}</td></tr>`;
     }).join('');
     // 신청내역 없는 예전 건 (그 날짜만)
     let legacyHtml = '';
@@ -16257,19 +16261,20 @@ function mnShow(id, keepScroll) {
       const can = window.ppCan();
       const btns = (kind, id) => can ? ` <button type="button" class="btn-ghost small-btn pp-edit" data-kind="${kind}" data-id="${escapeHtml(id)}">수정</button> <button type="button" class="btn-danger small-btn pp-del" data-kind="${kind}" data-id="${escapeHtml(id)}">삭제</button>` : '';
       const isEd = (kind, id) => !!ppEdit && !ppEdit.recKey && ppEdit.kind === kind && (ppEdit.company === id || ppEdit.key === id);
-      const rows = pick.map(n => `<div class="sub pp-row" style="${rowCss(isEd('pickup', n))}"><span>🙋 <b>${escapeHtml(n)}</b> (직접 수령) — ${escapeHtml(fmtItems(orders[n]))}</span>${btns('pickup', n)}</div>`).join('') +
+      const lrow = (on, buyer, how, recv, items, req, b) => `<tr class="pp-tr" style="${rowCss(on)}">${showDk ? '<td></td>' : ''}<td style="white-space:nowrap;"><b>${escapeHtml(buyer)}</b></td><td style="white-space:nowrap;">${how}</td><td style="white-space:nowrap;">${escapeHtml(recv)}</td><td style="text-align:left;">${itemsCell(items)}</td><td style="white-space:nowrap;">${escapeHtml(req)}</td><td>-</td><td style="white-space:nowrap; color:var(--muted);">신청내역 없음</td><td style="white-space:nowrap;">${b.trim()}</td></tr>`;
+      const rows = pick.map(n => lrow(isEd('pickup', n), n, '🙋 직접 수령', '-', fmtItems(orders[n]), '-', btns('pickup', n))).join('') +
         groups.map(([k, ls]) => {
           const sum = {}; ls.forEach(l => { if(l.itemId) sum[l.itemId] = (sum[l.itemId] || 0) + (Number(l.qty) || 0); });
           const items = fmtItems(sum) || ls.map(l => `${l.itemNameRaw || ''} ${l.qty || ''}팩`).join(', ');
           const buyer = ppBuyerOfLine(ls[0]), req = ppReqOfLine(ls[0]), trk = ls.some(l => l.trackingNo);
-          return `<div class="sub pp-row" style="${rowCss(isEd('parcel', k))}"><span>📦 <b>${escapeHtml(buyer || piiShow(ls[0], 'recipientName'))}</b> (택배 → ${escapeHtml(piiShow(ls[0], 'recipientName'))}) — ${escapeHtml(items)}${req ? ' · ' + escapeHtml(req) : ''}${trk ? ' · 송장번호 있음' : ''}</span>${btns('parcel', k)}</div>`;
+          return lrow(isEd('parcel', k), buyer || piiShow(ls[0], 'recipientName'), '📦 택배' + (trk ? ' · 송장 있음' : ''), piiShow(ls[0], 'recipientName'), items, req || '-', btns('parcel', k));
         }).join('');
-      if(rows) legacyHtml = `<div style="font-weight:700;font-size:12px;margin:8px 0 4px;color:var(--muted);">신청내역 없이 발주에만 있는 건 (신청내역 기능 전에 넣었거나 다른 사람이 볼 수 없는 신청)</div>` + rows;
+      if(rows) legacyHtml = `<div style="font-weight:700;font-size:12px;margin:10px 0 4px;color:var(--muted);">신청내역 없이 발주에만 있는 건 (신청내역 기능 전에 넣었거나 다른 사람이 볼 수 없는 신청)</div>` + tbl(rows);
     }
     const title = range === 'day' ? `${escapeHtml(dk)} 개인구매 신청내역` : range === 'mine' ? '내 개인구매 신청내역' : '최근 2주 개인구매 신청내역';
     const stateNote = ppReqState === 'fail' ? `<div class="sub" style="margin:0 0 4px;color:var(--danger,#c0392b);">⚠ 신청내역을 불러오지 못했습니다 — 새로고침해 주세요</div>` : ppReqState === 'idle' ? `<div class="sub" style="margin:0 0 4px;">신청내역 불러오는 중…</div>` : '';
     if(!recHtml && !legacyHtml){ wrap.innerHTML = `<div style="font-weight:700;font-size:13px;margin-bottom:4px;">${title}</div>${stateNote}<div class="sub" style="margin:0;">개인구매 신청이 아직 없습니다.</div>`; return; }
-    wrap.innerHTML = `<div style="font-weight:700;font-size:13px;margin-bottom:4px;">${title}</div>${stateNote}` + recHtml + legacyHtml +
+    wrap.innerHTML = `<div style="font-weight:700;font-size:13px;margin-bottom:4px;">${title}</div>${stateNote}` + (recHtml ? tbl(recHtml) : '') + legacyHtml +
       `<div class="sub" style="margin:6px 0 0;">본인이 신청한 건은 직접 [수정] · [삭제]할 수 있습니다 (관리자 · 샘플 주문 취합 권한자는 모든 신청). 발주취합 · 3PL에서 줄이 지워지면 '⚠ 발주취합에서 빠짐'으로 표시되고 [다시 가져오기]로 신청내역대로 다시 넣습니다.</div>`;
   }
   document.getElementById('pp-list').addEventListener('click', e => {
