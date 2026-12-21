@@ -4006,7 +4006,7 @@
 <div class="mn-tw"><table>
 <tr><th>생산 방식</th><th>어디에 반영되나</th></tr>
 <tr><td>생산본부 생산 (출고일 당일 생산)</td><td>그날 발주취합 샘플 행·생산 필요수량에 들어가 생산본부가 함께 만듭니다.</td></tr>
-<tr><td>생산본부 생산 + <b>전일 생산</b> (주문 취합 담당자가 생산 구분에서 선택)</td><td>출고 <b>전날</b> 발주서에 생산 지시로 들어가 그날 만들어 피킹해 두고, <b>출고일</b> 발주서에서는 생산·합계에서 빠지고 맨 아래 <b>📦 출고 대기</b>에 나옵니다(전날 가용 재고에서 빠지므로 출고일 아침 재고 = 가용 + 출고 대기). 택배 샘플은 생산일에 3PL 줄로 들어가고 출고일에는 출고 대기에 나옵니다.</td></tr>
+<tr><td>생산본부 생산 + <b>전일 생산</b> (주문 취합 담당자가 생산 구분에서 선택)</td><td>출고 <b>전날</b> 발주서에 생산 지시로 들어가 그날 만들어 피킹해 두고, <b>출고일</b> 발주서에서는 생산·합계에서 빠지고 맨 아래 <b>📦 출고 대기</b>에 나옵니다(전날 가용 재고에서 빠지므로 출고일 아침 재고 = 가용 + 출고 대기). 택배 샘플은 생산은 생산일에 잡히고, 3PL 개별 주문(택배)은 <b>출고일</b> 발주서에 들어갑니다.</td></tr>
 <tr><td>생산본부 생산 + <b>재고에서 출고</b> (주문 취합 담당자가 생산 구분에서 선택)</td><td>생산 없이 <b>출고일</b> 발주서에 <b>(재고 사용)</b> 줄로 들어가고, 출고일 <b>가용 재고에서 바로 빠집니다</b>. 출고 대기에는 들어가지 않습니다. 당일에 신청해도 같습니다.</td></tr>
 <tr><td>연구실 생산 · 기타</td><td>생산본부 생산·재고 계산에는 들어가지 않고, 신청 내역·샘플 취합에만 나옵니다. <b>연구실 생산</b>은 <b>🔬 연구소</b> 탭에 자동으로 모이고, 연구소 직원 홈 화면에 접수 안 한 건수가 뜹니다(따로 연락할 필요 없음).</td></tr>
 </table></div>
@@ -15606,7 +15606,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('confirm-btn').addEventListener('click', ()=>{ confirmParsed(''); });
 
   // ── 택배 발송 샘플 → 3PL 개별 주문 '샘플(택배)' 자동 반영 ──
-  //  발주서 반영일(품목 생산일)이 그날인 택배 샘플마다 품목별로 3PL 줄을 만들어 thirdPartyLineItems 에 넣음 (주문번호 'S-신청번호'로 묶음).
+  //  출고일이 그날인 택배 샘플마다 (12/21부터 출고일 기준 — 전일 생산이어도 택배는 출고일에 취합) 품목별로 3PL 줄을 만들어 thirdPartyLineItems 에 넣음 (주문번호 'S-신청번호'로 묶음).
   //  매출과는 무관(발주 수량에는 넣지 않음). 신청을 수정하거나 취소하면 다음 동기화 때 그 날짜의 샘플(택배) 줄을 다시 맞춤.
   const SMP_PARCEL_CO = '샘플(택배)';          // 발주서(3PL 안 샘플 줄) 구분용 이름
   const SMP_PARCEL_3PL_CO = '다름달음';         // 3PL 개별 주문(택배사 발주서)에 들어가는 업체명
@@ -15618,14 +15618,21 @@ function mnShow(id, keepScroll) {
   }
   let smpParcelBusy = null;
   async function sampleParcelSync(dk){
-    if(!dk || window.accessLevel('order') !== 'full' || typeof sampleRowsForProdDay !== 'function') return false;
+    if(!dk || window.accessLevel('order') !== 'full' || typeof sampleParcelRowsForShipDay !== 'function') return false;
     if(isProdClosed(dk)) return false;   // 생산 마감한 날짜는 3PL 줄을 그대로 둠
     if(smpParcelBusy){ try{ await smpParcelBusy; }catch(e){} }
     smpParcelBusy = (async () => {
-      let rows; try{ rows = await sampleRowsForProdDay(dk, false, false); }catch(e){ return false; }
+      // 출고일 기준 (12/21): 전일 생산으로 생산은 전날 잡혀도 택배(3PL)는 출고일에 취합
+      let rows; try{ rows = await sampleParcelRowsForShipDay(dk); }catch(e){ return false; }
       let sbs; try{ sbs = (await kvReadJson(SMP_BOX_KEY)) || {}; }catch(e){ return false; }   // 나눈 박스를 못 읽으면 줄을 건드리지 않음
+      // 이 신청들의 샘플 줄이 다른 날짜(예전 방식: 생산일)에 있으면: 운송장이 있으면 이미 나간 것 → 그대로 두고 여기엔 안 넣음, 없으면 출고일로 옮김
+      const otherLines = () => { const ids = new Set((rows || []).map(r => String(r.id))), out = [];
+        Object.entries(thirdPartyLineItems || {}).forEach(([od, list]) => { if(od !== dk) (list || []).forEach(l => { if(isSmpParcelLine(l) && ids.has(String(l.sampleId))) out.push({ od, l }); }); });
+        return out; };
+      const shippedIds = new Set(otherLines().filter(x => String(x.l.trackingNo || '').trim()).map(x => String(x.l.sampleId)));
+      rows = (rows || []).filter(r => !shippedIds.has(String(r.id)));
       const want = [];
-      (rows || []).filter(sampleIsParcel).forEach(r => {
+      rows.forEach(r => {
         const p = sampleParcelOf(r), who = (r.requester_name || '').trim(), pur = samplePurposeOf(r);
         (r.items || []).forEach(i => {
           const d = dict.find(x => x.id === i.skuId), packs = Number(i.packs) || 0; if(!d || packs <= 0) return;
@@ -15649,8 +15656,16 @@ function mnShow(id, keepScroll) {
         }));
       });
       const a = cur.map(sig).sort().join('\n'), b = desired.map(sig).sort().join('\n');
-      if(a === b && !clash(thirdPartyLineItems[dk] || []) && !cur.some(l => !l.internalOrderNo)) return false;
+      if(a === b && !clash(thirdPartyLineItems[dk] || []) && !cur.some(l => !l.internalOrderNo) && !otherLines().some(x => !String(x.l.trackingNo || '').trim())) return false;
       try{ await uploadSyncLatest(); }catch(e){ return false; }   // 다른 직원이 방금 넣은 3PL 줄을 삭제하지 않도록 최신 자료 위에서 바꿈
+      // 다른 날짜(생산일)에 남아 있던 운송장 없는 샘플 줄은 빼서 출고일로 옮김 — 마감한 날짜여도 이 줄만 뺌
+      let movedClosed = false;
+      { const moving = otherLines().filter(x => !String(x.l.trackingNo || '').trim() && !shippedIds.has(String(x.l.sampleId)));
+        const ids = new Set(moving.map(x => String(x.l.sampleId)));
+        [...new Set(moving.map(x => x.od))].forEach(od => {
+          thirdPartyLineItems[od] = (thirdPartyLineItems[od] || []).filter(l => !(isSmpParcelLine(l) && ids.has(String(l.sampleId)) && !String(l.trackingNo || '').trim()));
+          if(isProdClosed(od)) movedClosed = true;
+        }); }
       // 사내관리번호: 최신 자료 기준 — 기존 샘플 번호는 그대로, 다른 주문과 겹치거나 새 신청이면 새 번호 (박스로 나뉜 줄은 같은 번호)
       { const latest = thirdPartyLineItems[dk] || [];
         const otherNo = new Set(latest.filter(l => !isSmpParcelLine(l)).map(l => l.internalOrderNo).filter(Boolean));
@@ -15670,7 +15685,7 @@ function mnShow(id, keepScroll) {
       thirdPartyLineItems[dk] = (thirdPartyLineItems[dk] || []).filter(l => !isSmpParcelLine(l)).concat(desired);
       if(desired.length && !companies.some(c => c.name === SMP_PARCEL_3PL_CO)) ppEnsureCompany(SMP_PARCEL_3PL_CO, true);
       if(newNo) saveInternalOrderCounters();
-      saveLineItems();
+      saveLineItems(movedClosed ? { allowClosed: true } : undefined);
       try{ renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){}
       return true;
     })();
@@ -21313,11 +21328,19 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
           if(pd === sd && i.from_stock) return Object.assign({}, i, { _fromStock: true, _shown: true });   // 생산 없이 있는 재고로 출고 (생산일 = 출고일)
           return i;   // 생산일: 생산 지시 (출고 전날 생산 = 재고 출고도 여기서 생산)
         }
-        // 출고일: 앞서 생산해 둔 샘플 → 발주서에 '(재고 사용)' 줄 + 재고사용 칸 (택배 샘플은 3PL 줄이 생산일에 있으므로 재고 차감만)
+        // 출고일: 앞서 생산해 둔 샘플 → 발주서에 '(재고 사용)' 줄 + 재고사용 칸 (택배 샘플은 3PL 줄이 출고일에 따로 있으므로 재고 차감만)
         if(withStockUse && sd === dateKey) return Object.assign({}, i, { _fromStock: true, _shown: !parcel, _pre: true });
         return null;
       }).filter(Boolean) });
     }).filter(r => r.items.length);
+  }
+  // ── 3PL 연동용: 출고일(dateKey) 하루의 택배 샘플 (취소 제외, 생산일과 상관없이 모든 품목) ──
+  //  전일 생산·미리 생산이어도 택배는 출고일에 나가므로 3PL 개별 주문은 출고일 발주서에 넣는다 (12/21)
+  async function sampleParcelRowsForShipDay(dateKey){
+    const start = new Date(dateKey + 'T00:00:00'), end = new Date(start.getTime() + 86400000);
+    const q = `?ship_at=gte.${encodeURIComponent(start.toISOString())}&ship_at=lt.${encodeURIComponent(end.toISOString())}&status=neq.${encodeURIComponent('취소')}&order=ship_at.asc`;
+    const rows = await sbQuery('sample_requests', q);
+    return (rows || []).filter(r => sampleDayKey(r.ship_at) === dateKey && sampleIsParcel(r) && (r.items || []).length);
   }
   //  window.getSampleDemand('YYYY-MM-DD', { confirmedOnly, productionMethod }) → { skuId: { packs, boxes, count } }  (생산일 기준)
   //  opts.confirmedOnly=true 이면 확인 처리된 건만 포함. 취소된 신청은 항상 제외.
