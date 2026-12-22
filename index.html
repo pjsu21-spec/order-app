@@ -16931,6 +16931,28 @@ function mnShow(id, keepScroll) {
       return cnt;
     };
 
+    // 박스를 나눈 주문(박스 번호 1·2… 또는 박스 나누기): 택배사 발주서에 받는 분을 '조수빈1', '조수빈2'처럼 적어 보냄 (tplRecipientLabel)
+    //  → 돌아온 송장 파일의 받는 분이 그 이름과 같은 박스 줄에 운송장을 넣음. 받는 분 열이 없으면 박스 번호 순서대로 (12/22)
+    const boxLabel = new Map(), multiBox = new Map();   // 줄 → 발주서에 적은 받는 분 / 주문번호 → 그 주문의 줄들(박스가 2개 이상일 때만)
+    { const byNo = new Map();
+      rows.forEach(x => { const no = x.orderNo || x.internalOrderNo; if(!no) return; const a = byNo.get(no) || []; a.push(x); byNo.set(no, a); });
+      byNo.forEach((a, no) => {
+        a.forEach(x => boxLabel.set(x, tplRecipientLabel(x)));
+        if(new Set(a.map(x => boxLabel.get(x))).size > 1) multiBox.set(no, a);
+      }); }
+    const assignBox = (refNo, recipName, trackingNo) => {
+      const all = multiBox.get(refNo); if(!all) return null;   // 박스를 나눈 주문이 아니면 예전 방식
+      const norm = v => String(v || '').replace(/\s+/g, '');
+      let pick = recipName ? all.filter(x => norm(boxLabel.get(x)) === norm(recipName)) : [];
+      if(!pick.length && !recipName && new Set(all.map(x => x.recipientName)).size === 1){   // 받는 분 열이 없을 때(받는 분이 한 명인 주문만): 아직 운송장이 없는 박스 중 번호가 가장 작은 것
+        const open = all.filter(x => !x.trackingNo).sort((p, q) => tplBoxNo(p) - tplBoxNo(q));
+        if(open.length){ const lb = boxLabel.get(open[0]); pick = all.filter(x => boxLabel.get(x) === lb); }
+      }
+      if(!pick.length) return 0;
+      pick.forEach(x => { x.trackingNo = trackingNo; });
+      return pick.length;
+    };
+
     let matched = 0, unmatched = 0;
     for(let r = startRow - 1; r < uploadedTrackingData.length; r++){
       const row = uploadedTrackingData[r] || [];
@@ -16940,6 +16962,9 @@ function mnShow(id, keepScroll) {
       const address   = addrColIdx  >= 0 ? cleanCell(row[addrColIdx])  : '';
       if(!refNo || !trackingNo) continue;
 
+      // 0순위: 박스를 나눈 주문 — 받는 분 '이름1·이름2'로 박스를 찾음
+      const bx = assignBox(refNo, recipName, trackingNo);
+      if(bx != null){ if(bx) matched += bx; else unmatched++; continue; }
       // 1순위: 복합키 (중복 주문번호)
       const ck = makeCompositeKey(refNo, recipName, address);
       if(groupByComposite[ck]){
