@@ -2857,6 +2857,20 @@
       <div id="online-host"></div>
     </details>
   </div>
+  <div class="card" id="chs-card">
+    <details id="chs-fold">
+      <summary>💳 채널 정산 (마켓 수수료 · 정산서 대조) <span id="chs-badge"></span></summary>
+      <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin:0 0 8px;">
+        온라인 채널(네이버 · 쿠팡 · 홈쇼핑모아 등)은 매출을 <b>주문 파일의 결제금액</b>으로 잡고(주문을 불러올 때 자동), 채널 수수료는 <b>한 달에 한 번 정산서로</b> 맞춥니다.<br>
+        · <b>정산 방식</b>: 채널마다 수수료를 <b>비용(지급수수료)</b>으로 처리하는지, <b>매출에서 차감</b>하는지 정해 둡니다. 정하지 않은 채널은 '월말 확인 필요'로 표시됩니다.<br>
+        · <b>기본 수수료율</b>을 넣어 두면 이번 달 예상 수수료·예상 정산금이 계산됩니다.<br>
+        · 월말에 채널 정산서 엑셀을 올리면 <b>주문번호</b>로 우리 주문과 짝지어 주문별 매출 · 정산금 · 수수료 · 수수료율, 정산서에만 있는 주문(다른 달 주문·반품 등), 정산서에 없는 우리 주문(미정산·누락)을 보여 줍니다. 열은 자동으로 찾고, 다르면 직접 고르세요(채널마다 기억).<br>
+        · 매출 금액은 주문 줄에 저장된 판매 단가(직접입점 업체의 결제금액 기준)입니다. 단가가 없는 주문은 매출 '-'로 나옵니다.<br>
+        · 발주자동화 전체 권한이 있는 계정만 볼 수 있습니다. 정산서 내용은 저장하지 않고, [이번 달 요약 저장]을 누르면 합계만 남습니다.
+      </div></details>
+      <div id="chs-body" style="margin-top:10px;"><div class="sub">불러오는 중…</div></div>
+    </details>
+  </div>
   <div class="card" id="erp-card">
     <h2 style="margin:0 0 4px;">ERP 코드 (채번)</h2>
     <div class="sub" style="margin:0 0 8px;">회사 채번 규칙(엑셀)으로 새 ERP 품목코드를 만들고, 코드 리스트 엑셀을 한 번에 올려 품목마다 지정합니다. 지금은 <b>새 코드를 따로 보관</b>만 하고, 이카운트 품목코드(이카운트 엑셀에 들어가는 코드)는 그대로입니다 — 이카운트 코드를 바꾸는 날 전환합니다.</div>
@@ -3799,6 +3813,16 @@
   <li>상태: 만료일이 30일 이내면 <b>주황</b>, 지났으면 <b>빨강</b>. 새 계약서를 넣으면 예전 것은 '지난 계약'(회색). 자동 연장 계약은 경고하지 않습니다. 확인이 필요한 건수는 메뉴 옆 ⚠ 숫자로 보이고, 수정 권한자에게는 하루 한 번 알림이 뜹니다.</li>
   <li>등록·수정·삭제는 발주자동화 전체 권한. 지운 계약서 파일은 공유폴더 휴지통에서 30일 동안 되살릴 수 있습니다.</li>
 </ul>
+<h3>채널 정산 (마켓 수수료)</h3>
+<p>네이버 · 쿠팡 · 홈쇼핑모아 같은 온라인 채널은 매출을 <b>주문 파일의 결제금액</b>으로 잡고, 채널 수수료는 한 달에 한 번 <b>정산서</b>로 맞춥니다. 기준정보 왼쪽 메뉴의 <b>채널 정산</b>.</p>
+<ul>
+  <li><b>매출 금액</b>: 거래처 분류가 <b>직접입점</b>인 업체는 주문을 불러올 때 결제금액 칸(최종 상품별 총 주문금액 · 결제금액 등, 업체별로 기준정보 › 온라인에서 바꿀 수 있음)을 팩마다 나눠 판매 단가로 저장하고, 이카운트 매출에 그대로 씁니다. 공구몰처럼 상품명 칸에 옵션이 함께 오는 채널도 직접입점으로 두면 같이 됩니다.</li>
+  <li><b>정산 방식</b>: 채널 줄을 누르고 <b>수수료 = 비용</b>(매출은 결제금액 그대로, 수수료는 지급수수료) / <b>매출에서 차감</b>(정산금 = 매출) 중 고릅니다. 정하지 않은 채널은 <b>⚠ 월말 확인 필요</b>. 기본 수수료율을 넣으면 예상 수수료 · 예상 정산금이 나옵니다.</li>
+  <li><b>정산서 대조</b>: 정산 월을 고르고 채널 판매자센터의 정산 내역 엑셀을 올리면 주문번호로 짝지어 주문별 매출 · 정산금 · 수수료 · 수수료율을 보여 줍니다. 칸은 자동으로 찾고, 다르면 직접 고르면 채널마다 기억합니다.</li>
+  <li>⚠ 표시: 수수료율이 다른 주문보다 3%p 넘게 다르거나 정산서 판매금액이 우리 매출과 다른 주문(반품 · 할인 · 부분 취소). <b>정산서에만 있는 주문</b>(우리 기록 없음)과 <b>정산서에 없는 우리 주문</b>(다음 정산 · 누락)도 따로 나옵니다.</li>
+  <li>정산 방식에 따라 이카운트에 넣을 금액(지급수수료 또는 매출 차감)을 알려 줍니다. <span class="mn-b">이번 달 요약 저장</span>을 누르면 채널 목록에 그 달 정산 · 수수료 합계가 남고(정산서 내용은 저장하지 않음), <span class="mn-b">⬇ 대조 결과 엑셀</span>로 받을 수 있습니다. 발주자동화 전체 권한만.</li>
+</ul>
+
 
 <h3>거래 방식별 단가</h3>
 <ul>
@@ -6281,6 +6305,7 @@ function applyUserUI() {
     ['price', '단가 설정', 'price-manage-details'],
     ['fee', '서비스 품목', 'fee-manage-details'],
     ['online', '온라인', 'online-fold'],
+    ['settle', '채널 정산', 'chs-fold'],
     ['erp', 'ERP 코드 (채번)', null, 'erp-card']
   ];
   const secs = SECS.map(([k, label, did, cid]) => {
@@ -14773,19 +14798,23 @@ function mnShow(id, keepScroll) {
     { const oi = !optRaw && c.optInfoIdx >= 0 ? cleanCell(row[c.optInfoIdx]) : '';
       if(oi){ const L = expandOptionInfo(oi, itemTextRaw, qtyRaw); if(L && L.length && L.some(l => l.itemId)){ orderLines = L; lineSrc = 'oi'; } } }   // 옵션정보로 품목을 찾았을 때만 (못 찾으면 예전처럼 상품명으로)
     if(!orderLines){ orderLines = expandThirdPartyRow(optRaw, itemTextRaw, qtyRaw); lineSrc = optRaw ? (orderLines.some(l => l.unparsed) ? 'unparsed' : 'opt') : 'name'; }
-    const optText = optRaw || (c.optInfoIdx >= 0 ? cleanCell(row[c.optInfoIdx]) : '');
+    // 상품명 칸에 옵션이 함께 오는 채널('상품명 / 맛=옵션1-…'): 옵션 글자 = 그 옵션 값, 상품 이름 = 앞부분 (기준정보 › 온라인 매칭표 키·표시용)
+    const oiCell = c.optInfoIdx >= 0 ? cleanCell(row[c.optInfoIdx]) : '';
+    const dso = !optCell && !oiCell ? splitDetailOption(itemTextRaw) : null;
+    const optText = optRaw || oiCell || (dso ? dso.code : '');
+    const prodName = dso ? dso.name : itemTextRaw;
     let prodNo = '', okey = '', oe = null;
     const setQ = parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1;
     // 기준정보 › 온라인: 확인된 옵션이면 그 구성으로 (옵션 글자 읽은 결과 대신)
     if(c.onDirect && (codeVal || optText || c.prodNoIdx >= 0)){
-      prodNo = c.prodNoIdx >= 0 ? cleanCell(row[c.prodNoIdx]) : ''; okey = onlineKeyOf(prodNo, itemTextRaw, optText);
+      prodNo = c.prodNoIdx >= 0 ? cleanCell(row[c.prodNoIdx]) : ''; okey = onlineKeyOf(prodNo, prodName, optText);
       oe = codeVal ? (onlineCodes.codes || {})[codeVal.toUpperCase()] || null : onlineEntry(companyName, okey);
       if(oe && oe.status === 'ok' && (oe.comp || []).some(x => x.itemId && Number(x.packs) > 0)){
         orderLines = oe.comp.filter(x => x.itemId && Number(x.packs) > 0).map(x => ({ itemText: itemNameById(x.itemId) || itemTextRaw, itemId: x.itemId, qty: Math.round(Number(x.packs) * setQ * 100) / 100 }));
         lineSrc = 'conf';
       }
     }
-    return { orderLines, lineSrc, codeVal, optRaw, optText, prodNo, okey, oe, setQ };
+    return { orderLines, lineSrc, codeVal, optRaw, optText, prodNo, okey, oe, setQ, prodName };
   }
   async function ibDupInfo(x){
     const aoa = await ibReadAoa(x.file); if(!aoa || !aoa.length) return null;
@@ -16516,7 +16545,7 @@ function mnShow(id, keepScroll) {
           const rowPrice = mkRowSetPrice(companyName, hdrRow, row, setQ);   // 1세트 금액 = 업체별 매출 금액 기준 (기본: 할인 후 정산 금액)
           const setPrice = rowPrice > 0 ? rowPrice : (oe && Number(oe.price) > 0 ? Number(oe.price) : 0);
           const seenMap = codeVal ? codeSeen : onlineSeen, skey = codeVal ? codeVal.toUpperCase() : okey;
-          const sx = seenMap.get(skey) || { productNo: prodNo, productName: itemTextRaw, option: optText, name: [itemTextRaw, optText].filter(Boolean).join(' / '), markets: new Set(), n: 0, comp: null, price: 0 };
+          const sx = seenMap.get(skey) || { productNo: prodNo, productName: RL.prodName || itemTextRaw, option: optText, name: [RL.prodName || itemTextRaw, optText].filter(Boolean).join(' / '), markets: new Set(), n: 0, comp: null, price: 0 };
           sx.n++; sx.markets.add(companyName); if(setPrice > 0) sx.price = setPrice;
           if(!sx.comp && orderLines.length && orderLines.every(l => l.itemId)){ const cm = {}; orderLines.forEach(l => { cm[l.itemId] = Math.round(((cm[l.itemId] || 0) + l.qty / setQ) * 100) / 100; }); sx.comp = Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })); }
           seenMap.set(skey, sx);
@@ -33565,6 +33594,246 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
   (function wireCt(){
     const f = matEl('ct-fold'); if(f) f.addEventListener('toggle', () => { if(f.open) ctOpen(); });
     let n = 0; const t = setInterval(() => { if(window.currentUser || ++n > 60){ clearInterval(t); if(window.currentUser) setTimeout(() => ctAlertCheck().catch(() => {}), 5000); } }, 2000);
+  })();
+
+  // ══════════ 🗂 기준정보 › 채널 정산 (12/22) ══════════
+  //  kv 'channel-settle' = { v:1, ch: { 업체: { method: ''|'expense'|'deduct', fee: 수수료율%, memo, cols:{order,settle,fee,sales}(정산서 머리글), at, by } },
+  //                          months: { 'YYYY-MM': { 업체: { orders, matched, sales, settle, fee, onlyFile, onlyOurs, file, at, by } } } }
+  //  매출 = 주문 줄의 판매 단가(unitPrice) × 팩 (직접입점: 주문 파일 결제금액 기준). 정산서 내용은 저장하지 않고 합계만
+  const CHS_KEY = 'channel-settle';
+  const CHS_METHODS = [['', '⚠ 월말 확인 필요'], ['expense', '수수료 = 비용 (매출은 결제금액 그대로)'], ['deduct', '수수료를 매출에서 차감 (정산금 = 매출)']];
+  const CHS_HINTS = {
+    order: ['상품주문번호', '주문번호', '주문id', 'orderid', '주문no', '고객주문번호'],
+    settle: ['정산예정금액', '최종정산금액', '정산금액', '정산대상금액', '지급예정금액', '지급금액', '정산액', '정산예정액', '입금예정금액'],
+    fee: ['수수료합계', '총수수료', '판매수수료', '수수료', '서비스이용료', '판매대행수수료'],
+    sales: ['결제금액', '상품결제금액', '판매금액', '주문금액', '판매가', '매출금액']
+  };
+  const CHS = { loaded: false, data: { v: 1, ch: {}, months: {} }, co: '', month: '', aoa: null, file: '', hdrIdx: 0, cols: null, res: null };
+  const chsCan = () => window.accessLevel('order') === 'full';
+  const chsN = v => { const n = parseFloat(String(v ?? '').replace(/[,원\s]/g, '')); return isFinite(n) ? n : 0; };
+  const chsWon = v => v == null || !isFinite(v) ? '-' : Math.round(v).toLocaleString();
+  const chsPct = v => v == null || !isFinite(v) ? '-' : (Math.round(v * 10) / 10) + '%';
+  const chsHN = v => String(v ?? '').replace(/\s+/g, '').toLowerCase();
+  async function chsLoad(force){
+    if(CHS.loaded && !force) return;
+    try{ const v = await kvReadJson(CHS_KEY); if(v && typeof v === 'object') CHS.data = Object.assign({ v: 1, ch: {}, months: {} }, v); }catch(e){ console.error(e); }
+    CHS.loaded = true;
+  }
+  async function chsMutate(fn){
+    let cur = { v: 1, ch: {}, months: {} };
+    const v = await kvReadJson(CHS_KEY); if(v && typeof v === 'object') cur = Object.assign(cur, v);
+    fn(cur);
+    await window.storage.set(CHS_KEY, JSON.stringify(cur), true);
+    CHS.data = cur;
+  }
+  // 채널 목록: 3PL 업체 (직접입점 먼저)
+  function chsChannels(){
+    const L = companies.filter(c => c.isThirdParty || isOnlineDirect(c.name) || CHS.data.ch[c.name]).map(c => ({ name: c.name, direct: isOnlineDirect(c.name) }));
+    return L.sort((a, b) => (b.direct - a.direct) || a.name.localeCompare(b.name, 'ko'));
+  }
+  // 우리 주문 (모든 날짜): 주문번호 → { dk, amt(판매 단가 × 팩, 단가 없는 줄이 있으면 null), packs }
+  function chsOurOrders(co){
+    const m = new Map();
+    Object.entries(thirdPartyLineItems || {}).forEach(([dk, list]) => (list || []).forEach(l => {
+      if(!l || l.company !== co || l.sampleKey || isResendLine(l)) return;
+      const no = String(l.orderNo || '').trim(); if(!no) return;
+      const o = m.get(no) || { no, dk, amt: 0, packs: 0, noPrice: false };
+      if(dk < o.dk) o.dk = dk;
+      const q = Number(l.qty) || 0, p = Number(l.unitPrice);
+      o.packs += q; if(p > 0) o.amt += p * q; else if(l.itemId) o.noPrice = true;
+      m.set(no, o);
+    }));
+    m.forEach(o => { o.amt = o.noPrice && !o.amt ? null : Math.round(o.amt); });
+    return m;
+  }
+  function chsMonthOrders(co, month){ return [...chsOurOrders(co).values()].filter(o => o.dk.slice(0, 7) === month); }
+  // 정산서 머리글 줄: 앞 15줄 중 주문번호·정산금 칸이 있는 첫 줄
+  function chsFindHeader(aoa){
+    for(let i = 0; i < Math.min(15, aoa.length); i++){
+      const H = (aoa[i] || []).map(chsHN);
+      if(CHS_HINTS.order.some(h => H.some(x => x.includes(h))) && CHS_HINTS.settle.some(h => H.some(x => x.includes(h)))) return i;
+    }
+    for(let i = 0; i < Math.min(15, aoa.length); i++){ const H = (aoa[i] || []).map(chsHN); if(CHS_HINTS.order.some(h => H.some(x => x.includes(h)))) return i; }
+    return 0;
+  }
+  function chsGuessCols(hdr, saved){
+    const H = (hdr || []).map(chsHN), out = {};
+    Object.keys(CHS_HINTS).forEach(k => {
+      let i = saved && saved[k] ? H.indexOf(chsHN(saved[k])) : -1;
+      if(i < 0) for(const h of CHS_HINTS[k]){ i = H.indexOf(h); if(i >= 0) break; }
+      if(i < 0) for(const h of CHS_HINTS[k]){ i = H.findIndex(x => x.includes(h)); if(i >= 0) break; }
+      out[k] = i;
+    });
+    if(out.fee === out.settle) out.fee = -1;
+    return out;
+  }
+  // 정산서 × 우리 주문 대조
+  function chsCompute(){
+    const { aoa, hdrIdx, cols, co, month } = CHS; if(!aoa || !cols || cols.order < 0 || cols.settle < 0) return null;
+    const file = new Map();
+    for(let r = hdrIdx + 1; r < aoa.length; r++){
+      const row = aoa[r] || [], no = cleanCell(row[cols.order]); if(!no) continue;
+      const f = file.get(no) || { no, settle: 0, fee: null, sales: null, rows: 0 };
+      f.settle += chsN(row[cols.settle]); f.rows++;
+      if(cols.fee >= 0){ f.fee = (f.fee || 0) + chsN(row[cols.fee]); }   // 부호째 더한 뒤 절댓값 (반품 줄의 수수료 환급이 빠지도록)
+      if(cols.sales >= 0){ f.sales = (f.sales || 0) + chsN(row[cols.sales]); }
+      file.set(no, f);
+    }
+    const ours = chsOurOrders(co), rate = Number((CHS.data.ch[co] || {}).fee) || 0;
+    const matched = [], onlyFile = [];
+    file.forEach(f => {
+      const o = ours.get(f.no);
+      const base = o && o.amt != null ? o.amt : f.sales;
+      const fee = f.fee != null ? Math.abs(f.fee) : (base != null ? base - f.settle : null);
+      const r = { no: f.no, dk: o ? o.dk : '', ours: o ? o.amt : null, sales: f.sales, settle: Math.round(f.settle), fee: fee == null ? null : Math.round(fee), pct: fee != null && base ? fee / base * 100 : null, otherMonth: !!(o && o.dk.slice(0, 7) !== month) };
+      if(o) matched.push(r); else onlyFile.push(r);
+    });
+    const onlyOurs = chsMonthOrders(co, month).filter(o => !file.has(o.no));
+    const pcts = matched.map(r => r.pct).filter(v => v != null && isFinite(v)).sort((a, b) => a - b);
+    const med = pcts.length ? pcts[Math.floor(pcts.length / 2)] : null;
+    matched.forEach(r => { r.odd = r.pct != null && ((med != null && Math.abs(r.pct - med) > 3) || r.pct < 0) || (r.sales != null && r.ours != null && Math.abs(r.sales - r.ours) > 10); });
+    const sum = (a, k) => a.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+    const salesM = matched.reduce((t, r) => t + (r.ours != null ? r.ours : (r.sales || 0)), 0);
+    return { matched, onlyFile, onlyOurs, med, rate, tot: { orders: file.size, matched: matched.length, sales: Math.round(salesM), settle: Math.round(sum(matched, 'settle') + sum(onlyFile, 'settle')), settleM: Math.round(sum(matched, 'settle')), fee: Math.round(sum(matched, 'fee')), onlyFile: onlyFile.length, onlyOurs: onlyOurs.length, onlyOursAmt: Math.round(onlyOurs.reduce((t, o) => t + (o.amt || 0), 0)) } };
+  }
+  function chsBadge(){
+    const n = chsChannels().filter(c => c.direct && !(CHS.data.ch[c.name] || {}).method).length;
+    const b = matEl('chs-badge'); if(b) b.innerHTML = n ? `<span style="color:#b26a00;font-size:12px;font-weight:700;">⚠ 정산 방식 확인 필요 ${n}곳</span>` : '';
+  }
+  async function chsOpen(){
+    const body = matEl('chs-body'); if(!body) return;
+    if(!chsCan()){ body.innerHTML = '<div class="sub">발주자동화 전체 권한이 있는 계정만 볼 수 있습니다.</div>'; return; }
+    await chsLoad();
+    if(!CHS.month){ const t = getTodayKey(); CHS.month = t.slice(0, 7); }
+    chsRender();
+  }
+  function chsRender(){
+    const body = matEl('chs-body'); if(!body) return;
+    const chs = chsChannels();
+    if(!CHS.co || !chs.some(c => c.name === CHS.co)) CHS.co = (chs[0] || {}).name || '';
+    const month = CHS.month;
+    // 채널 한눈에
+    const rows = chs.map(c => {
+      const s = CHS.data.ch[c.name] || {}, mo = chsMonthOrders(c.name, month), amt = mo.reduce((t, o) => t + (o.amt || 0), 0), nop = mo.filter(o => o.amt == null).length;
+      const rate = Number(s.fee) || 0, sv = ((CHS.data.months[month] || {})[c.name]) || null;
+      const meth = CHS_METHODS.find(m => m[0] === (s.method || '')) || CHS_METHODS[0];
+      return `<tr data-co="${escapeHtml(c.name)}" style="cursor:pointer;${c.name === CHS.co ? 'background:var(--hover);' : ''}"><td class="name-cell"><b>${escapeHtml(c.name)}</b>${c.direct ? '' : ' <span class="sub" style="margin:0;">(직접입점 아님)</span>'}</td>
+        <td style="white-space:nowrap;${s.method ? '' : 'color:#b26a00;font-weight:700;'}">${escapeHtml(s.method ? meth[1].split(' (')[0] : meth[1])}</td>
+        <td>${rate ? rate + '%' : '-'}</td><td>${mo.length ? mo.length.toLocaleString() + '건' : '-'}</td><td>${mo.some(o => o.amt != null) ? chsWon(amt) + (nop ? ` <span class="sub" style="margin:0;">(단가 없음 ${nop})</span>` : '') : '-'}</td>
+        <td>${rate && amt ? chsWon(amt * rate / 100) : '-'}</td><td>${rate && amt ? chsWon(amt * (1 - rate / 100)) : '-'}</td>
+        <td>${sv ? `정산 ${chsWon(sv.settle)} · 수수료 ${chsWon(sv.fee)} (${chsPct(sv.sales ? sv.fee / sv.sales * 100 : null)})${sv.onlyOurs ? ` · <span style="color:var(--danger,#c0392b);">미정산 ${sv.onlyOurs}건</span>` : ''}` : '<span class="sub" style="margin:0;">정산서 대조 전</span>'}</td></tr>`;
+    }).join('');
+    const s = CHS.data.ch[CHS.co] || {};
+    const res = CHS.res;
+    body.innerHTML = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin-top:0;">
+        <label class="sub" style="margin:0;">정산 월 <input type="month" id="chs-month" value="${escapeHtml(month)}" style="width:auto;"></label>
+        <span class="sub" style="margin:0;">행을 누르면 그 채널의 정산 방식 · 정산서 대조가 아래에 나옵니다</span></div>
+      ${chs.length ? `<div style="overflow-x:auto;margin-top:8px;"><table class="mat-t" style="width:100%;"><thead><tr><th class="name-cell">채널</th><th>정산 방식</th><th>기본 수수료율</th><th>${escapeHtml(month)} 주문</th><th>매출 (결제금액)</th><th>예상 수수료</th><th>예상 정산금</th><th>정산서 대조 (저장한 요약)</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : '<div class="empty">3PL 업체가 없습니다. 매출처 정보에서 3PL · 거래처 분류(직접입점)를 정해 주세요.</div>'}
+      ${CHS.co ? `<div style="margin-top:14px;padding:12px;border:1px solid var(--line,#e5e5e5);border-radius:8px;">
+        <div style="font-weight:700;margin-bottom:8px;">${escapeHtml(CHS.co)} — 정산 방식</div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+          <select id="chs-method" style="width:auto;">${CHS_METHODS.map(([v, t]) => `<option value="${v}"${(s.method || '') === v ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>
+          <label class="sub" style="margin:0;">기본 수수료율 <input type="number" id="chs-fee" min="0" max="100" step="0.1" value="${s.fee != null && s.fee !== '' ? escapeHtml(String(s.fee)) : ''}" style="width:80px;"> %</label>
+          <input type="text" id="chs-memo" placeholder="메모 (예: 정산 주기 · 수수료 구성 · 세무사 확인 내용)" value="${escapeHtml(s.memo || '')}" style="flex:1;min-width:220px;">
+          <button type="button" class="btn-primary small-btn" id="chs-save">저장</button>
+        </div>
+        ${s.at ? `<div class="sub" style="margin:6px 0 0;">마지막 저장: ${escapeHtml(s.by || '')} ${escapeHtml(String(s.at).slice(0, 10))}</div>` : ''}
+        <div style="font-weight:700;margin:14px 0 6px;">${escapeHtml(month)} 정산서 대조</div>
+        <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+          <input type="file" id="chs-file" accept=".xlsx,.xls,.csv" style="width:auto;">
+          ${CHS.file ? `<span class="sub" style="margin:0;">${escapeHtml(CHS.file)}</span>` : '<span class="sub" style="margin:0;">채널 판매자센터에서 받은 정산 내역 엑셀 (주문별)</span>'}
+        </div>
+        ${CHS.aoa ? chsColsHtml() : ''}
+        ${res ? chsResHtml(res, s) : ''}
+      </div>` : ''}`;
+    chsBadge();
+    chsWire();
+  }
+  function chsColsHtml(){
+    const hdr = CHS.aoa[CHS.hdrIdx] || [], c = CHS.cols || {};
+    const sel = (k, label, opt) => `<label class="sub" style="margin:0;">${label} <select data-chs-col="${k}" style="width:auto;max-width:180px;">${opt ? '<option value="-1">(없음)</option>' : '<option value="-1">— 고르세요 —</option>'}${hdr.map((h, i) => String(h ?? '').trim() ? `<option value="${i}"${c[k] === i ? ' selected' : ''}>${escapeHtml(String(h).trim())}</option>` : '').join('')}</select></label>`;
+    return `<div class="row" style="flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 0;">${sel('order', '주문번호')}${sel('settle', '정산금')}${sel('fee', '수수료', true)}${sel('sales', '판매금액', true)}
+      <span class="sub" style="margin:0;">머리글 ${CHS.hdrIdx + 1}행 · 주문번호는 주문 파일에서 불러온 주문번호와 같은 칸(네이버는 보통 '상품주문번호')</span></div>`;
+  }
+  function chsResHtml(res, s){
+    const t = res.tot, meth = s.method || '';
+    const realPct = t.sales ? t.fee / t.sales * 100 : null;
+    const guide = meth === 'expense' ? `이카운트: 매출은 지금처럼 결제금액(${chsWon(t.sales)}원)으로 두고, <b>지급수수료 ${chsWon(t.fee)}원</b>을 비용으로 따로 입력`
+      : meth === 'deduct' ? `이카운트: 매출에서 <b>${chsWon(t.fee)}원 차감</b>(매출 감소 줄) → 순매출 ${chsWon(t.sales - t.fee)}원`
+      : '<span style="color:#b26a00;font-weight:700;">정산 방식을 정하지 않았습니다</span> — 월말에 이 채널 정산 방식(비용 처리 / 매출 차감)을 확인해 위에서 정해 주세요';
+    const fs0 = res.matched.filter(r => r.sales != null && r.ours != null), gap = Math.round(fs0.reduce((a, r) => a + r.ours - r.sales, 0));
+    const gapTxt = gap ? `<br>정산서 판매금액이 우리 매출보다 <b>${chsWon(Math.abs(gap))}원 ${gap > 0 ? '적습니다' : '많습니다'}</b> — 반품·취소·할인 차이입니다. 반품은 매출 반품으로 따로 처리하고, 아래 ⚠ 주문을 확인하세요` : '';
+    const tr = r => `<tr${r.odd ? ' style="background:rgba(192,57,43,0.06);"' : ''}><td>${escapeHtml(r.no)}</td><td>${r.dk ? shortDate(r.dk) + (r.otherMonth ? ' <span style="color:#b26a00;font-size:11px;">다른 달</span>' : '') : '-'}</td><td>${chsWon(r.ours)}</td><td>${chsWon(r.sales)}</td><td>${chsWon(r.settle)}</td><td>${chsWon(r.fee)}</td><td>${chsPct(r.pct)}${r.odd ? ' ⚠' : ''}</td></tr>`;
+    const odd = res.matched.filter(r => r.odd), show = [...odd, ...res.matched.filter(r => !r.odd)].slice(0, 300);
+    const head = '<thead><tr><th>주문번호</th><th>납품일</th><th>우리 매출</th><th>정산서 판매금액</th><th>정산금</th><th>수수료</th><th>수수료율</th></tr></thead>';
+    return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px;">
+        ${[['짝지은 주문', t.matched.toLocaleString() + ' / ' + t.orders.toLocaleString() + '건'], ['매출 (결제금액)', chsWon(t.sales)], ['정산금', chsWon(t.settleM)], ['수수료', chsWon(t.fee)], ['실제 수수료율', chsPct(realPct) + (res.rate ? ` (기본 ${res.rate}%)` : '')]].map(([k, v]) => `<div style="padding:8px 12px;border:1px solid var(--line,#e5e5e5);border-radius:8px;min-width:120px;"><div class="sub" style="margin:0;">${k}</div><div style="font-weight:700;font-size:15px;">${v}</div></div>`).join('')}
+      </div>
+      <div class="sub" style="margin:0 0 8px;">${guide}${gapTxt}</div>
+      <div class="row" style="gap:8px;margin:0 0 8px;flex-wrap:wrap;"><button type="button" class="btn-primary small-btn" id="chs-keep">이번 달 요약 저장</button><button type="button" class="btn-ghost small-btn" id="chs-xlsx">⬇ 대조 결과 엑셀</button></div>
+      ${odd.length ? `<div style="color:var(--danger,#c0392b);font-weight:700;font-size:13px;margin:4px 0;">⚠ 확인할 주문 ${odd.length}건 — 수수료율이 다른 주문보다 3%p 넘게 다르거나, 정산서 판매금액이 우리 매출과 다름 (반품·할인·부분 취소 등)</div>` : ''}
+      <details open><summary style="font-weight:700;font-size:13px;">짝지은 주문 ${res.matched.length.toLocaleString()}건${res.matched.length > 300 ? ' (확인할 주문 먼저 300건만 표시 — 전체는 엑셀)' : ''}</summary><div style="overflow-x:auto;max-height:420px;"><table class="mat-t" style="width:100%;">${head}<tbody>${show.map(tr).join('')}</tbody></table></div></details>
+      <details${res.onlyFile.length ? ' open' : ''}><summary style="font-weight:700;font-size:13px;">정산서에만 있는 주문 ${res.onlyFile.length}건 <span class="sub" style="margin:0;">(우리 기록에 없음 — 다른 업체 이름으로 불러왔거나, 주문번호 칸이 다르거나, 불러오지 않은 주문)</span></summary>${res.onlyFile.length ? `<div style="overflow-x:auto;max-height:300px;"><table class="mat-t" style="width:100%;">${head}<tbody>${res.onlyFile.slice(0, 300).map(tr).join('')}</tbody></table></div>` : ''}</details>
+      <details${res.onlyOurs.length ? ' open' : ''}><summary style="font-weight:700;font-size:13px;">정산서에 없는 ${escapeHtml(CHS.month)} 우리 주문 ${res.onlyOurs.length}건 · ${chsWon(t.onlyOursAmt)}원 <span class="sub" style="margin:0;">(다음 정산으로 넘어갔거나 누락 — 다음 달 정산서에서 다시 확인)</span></summary>${res.onlyOurs.length ? `<div style="overflow-x:auto;max-height:300px;"><table class="mat-t" style="width:100%;"><thead><tr><th>주문번호</th><th>납품일</th><th>팩</th><th>우리 매출</th></tr></thead><tbody>${res.onlyOurs.slice(0, 300).map(o => `<tr><td>${escapeHtml(o.no)}</td><td>${shortDate(o.dk)}</td><td>${Math.round(o.packs * 100) / 100}</td><td>${chsWon(o.amt)}</td></tr>`).join('')}</tbody></table></div>` : ''}</details>`;
+  }
+  function chsWire(){
+    const m = matEl('chs-month'); if(m) m.addEventListener('change', () => { if(/^\d{4}-\d{2}$/.test(m.value)){ CHS.month = m.value; CHS.res = chsCompute(); chsRender(); } });
+    const body = matEl('chs-body');
+    body.querySelectorAll('tr[data-co]').forEach(tr => tr.addEventListener('click', () => { if(CHS.co === tr.dataset.co) return; CHS.co = tr.dataset.co; CHS.aoa = null; CHS.file = ''; CHS.res = null; chsRender(); }));
+    const sv = matEl('chs-save'); if(sv) sv.addEventListener('click', async () => {
+      const method = matEl('chs-method').value, feeRaw = matEl('chs-fee').value.trim(), memo = matEl('chs-memo').value.trim(), co = CHS.co;
+      const fee = feeRaw === '' ? '' : Number(feeRaw);
+      if(fee !== '' && !(fee >= 0 && fee <= 100)){ toast('수수료율은 0~100 사이로 넣어 주세요'); return; }
+      sv.disabled = true;
+      try{
+        await chsMutate(cur => { const o = cur.ch[co] || {}; cur.ch[co] = Object.assign(o, { method, fee, memo, at: new Date().toISOString(), by: getStaffName() }); });
+        try{ writeLog('channel_settle', `${co} 정산 방식: ${(CHS_METHODS.find(x => x[0] === method) || [])[1] || ''} · 수수료율 ${fee === '' ? '-' : fee + '%'}`); }catch(e){}
+        toast(`${co} 정산 방식을 저장했습니다`);
+        CHS.res = CHS.aoa ? chsCompute() : null; chsRender();
+      }catch(e){ console.error(e); toast('저장하지 못했습니다 — 인터넷 연결을 확인해 주세요'); sv.disabled = false; }
+    });
+    const f = matEl('chs-file'); if(f) f.addEventListener('change', () => {
+      const file = f.files && f.files[0]; if(!file) return;
+      readSheetFile(file, aoa => {
+        if(!aoa || !aoa.length){ toast('정산서에 내용이 없습니다'); return; }
+        CHS.aoa = aoa; CHS.file = file.name; CHS.hdrIdx = chsFindHeader(aoa);
+        CHS.cols = chsGuessCols(aoa[CHS.hdrIdx], (CHS.data.ch[CHS.co] || {}).cols);
+        CHS.res = chsCompute();
+        if(!CHS.res) toast('주문번호 · 정산금 칸을 골라 주세요');
+        chsRender();
+      });
+    });
+    body.querySelectorAll('[data-chs-col]').forEach(sel => sel.addEventListener('change', async () => {
+      CHS.cols[sel.dataset.chsCol] = Number(sel.value);
+      CHS.res = chsCompute(); chsRender();
+      // 이 채널의 정산서 칸 이름 기억
+      const hdr = CHS.aoa[CHS.hdrIdx] || [], names = {}; Object.entries(CHS.cols).forEach(([k, i]) => { if(i >= 0) names[k] = String(hdr[i] ?? '').trim(); });
+      try{ await chsMutate(cur => { const o = cur.ch[CHS.co] || (cur.ch[CHS.co] = {}); o.cols = names; }); }catch(e){ /* 기억은 부가 */ }
+    }));
+    const kp = matEl('chs-keep'); if(kp) kp.addEventListener('click', async () => {
+      const r = CHS.res; if(!r) return; const co = CHS.co, month = CHS.month;
+      kp.disabled = true;
+      try{
+        await chsMutate(cur => { const m2 = cur.months[month] || (cur.months[month] = {}); m2[co] = { orders: r.tot.orders, matched: r.tot.matched, sales: r.tot.sales, settle: r.tot.settleM, fee: r.tot.fee, onlyFile: r.tot.onlyFile, onlyOurs: r.tot.onlyOurs, file: CHS.file, at: new Date().toISOString(), by: getStaffName() }; });
+        try{ writeLog('channel_settle', `${month} ${co} 정산서 대조 저장: 매출 ${r.tot.sales} · 정산 ${r.tot.settleM} · 수수료 ${r.tot.fee}`); }catch(e){}
+        toast(`${month} ${co} 정산 요약을 저장했습니다`); chsRender();
+      }catch(e){ console.error(e); toast('저장하지 못했습니다'); kp.disabled = false; }
+    });
+    const xb = matEl('chs-xlsx'); if(xb) xb.addEventListener('click', () => {
+      const r = CHS.res; if(!r) return;
+      const H = ['주문번호', '납품일', '우리 매출', '정산서 판매금액', '정산금', '수수료', '수수료율(%)', '확인'];
+      const rowOf = (x, tag) => [x.no, x.dk || '', x.ours ?? '', x.sales ?? '', x.settle ?? '', x.fee ?? '', x.pct != null ? Math.round(x.pct * 10) / 10 : '', tag];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...r.matched.map(x => rowOf(x, x.odd ? '확인 필요' : (x.otherMonth ? '다른 달 주문' : '')))]), '짝지은 주문');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...r.onlyFile.map(x => rowOf(x, '우리 기록 없음'))]), '정산서에만');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['주문번호', '납품일', '팩', '우리 매출'], ...r.onlyOurs.map(o => [o.no, o.dk, Math.round(o.packs * 100) / 100, o.amt ?? ''])]), '정산서에 없음');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['채널', CHS.co], ['정산 월', CHS.month], ['정산서', CHS.file], ['매출(결제금액)', r.tot.sales], ['정산금', r.tot.settleM], ['수수료', r.tot.fee], ['정산 방식', ((CHS_METHODS.find(m => m[0] === ((CHS.data.ch[CHS.co] || {}).method || '')) || [])[1]) || '']]), '요약');
+      XLSX.writeFile(wb, `채널정산_${CHS.co}_${CHS.month}.xlsx`);
+    });
+  }
+  (function wireChs(){
+    const f = matEl('chs-fold'); if(f) f.addEventListener('toggle', () => { if(f.open) chsOpen(); });
   })();
 
   // 이카운트 탭의 '구매입력 엑셀' 설정: 입고창고·거래유형(공용 'mat-ecount-settings') · 담당자 코드(개인 'mat-ecount-personal') — 구매관리와 같은 저장값
