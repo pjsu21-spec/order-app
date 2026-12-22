@@ -14643,7 +14643,7 @@ function mnShow(id, keepScroll) {
     else if(st === 'unsupported' && !ibShared.length) body = '<div class="sub" style="margin:4px 0 0;">휴대폰(안드로이드)은 통합 시스템을 앱으로 설치한 뒤 카톡에서 파일을 <b>공유 → 다름달음 오더</b>로 보내면 여기에 뜹니다.</div>';
     box.innerHTML = head + body;
     box.style.display = (st === 'unsupported' && !list.length && !ibInstallEvt) ? 'none' : '';
-    box.querySelectorAll('[data-ib-co]').forEach(s => { const x = list[+s.dataset.ibCo]; if(ibCo.has(x.key)) s.value = ibCo.get(x.key); s.addEventListener('change', () => { ibCo.set(x.key, s.value); ibCoUser.add(x.key); s.classList.remove('auto'); }); });
+    box.querySelectorAll('[data-ib-co]').forEach(s => { const x = list[+s.dataset.ibCo]; if(ibCo.has(x.key)) s.value = ibCo.get(x.key); s.addEventListener('change', async () => { ibCo.set(x.key, s.value); ibCoUser.add(x.key); s.classList.remove('auto'); if(x.src === 'api' && s.value){ const bb = box.querySelector('[data-ib="batch"]'); if(bb) bb.disabled = true; await apiCoRemember(x.market, s.value, true); await ibRefresh(false); } }); });   // API 주문은 고른 업체를 마켓별로 기억하고 그 업체 양식 칸 위치로 파일을 다시 만듦
     box.querySelectorAll('[data-ib-chk]').forEach(c => { const x = list[+c.dataset.ibChk]; c.addEventListener('change', () => ibChk.set(x.key, c.checked)); });
     box.querySelectorAll('[data-ib-load]').forEach(b => b.addEventListener('click', () => { const x = list[+b.dataset.ibLoad]; if(!x) return; if(x.dup && x.dup.state !== 'none' && !confirm(`${x.name}\n\n${x.dup.company}: ${x.dup.text}\n\n${x.dup.state === 'all' ? '이미 발주서에 들어간 파일입니다 (다른 직원이 불러온 경우 포함). 그래도 열까요?' : '불러오면 새 주문만 더해지고 이미 들어간 주문은 자동으로 빠집니다. 열까요?'}`)) return; ibUse(x); }));
     box.querySelectorAll('[data-ib-del]').forEach(b => b.addEventListener('click', async () => { const x = list[+b.dataset.ibDel]; if(x && x.remove){ await x.remove(); await ibRefresh(false); } }));
@@ -14677,12 +14677,28 @@ function mnShow(id, keepScroll) {
     grip: { label: '그립', site: '그립 비즈니스센터', co: () => apiCo(/그립|grip/i) },
     toss: { label: '토스쇼핑', site: '토스쇼핑 파트너스', co: () => apiCo(/토스쇼핑/) || apiCo(/토스/) }
   };
+  // 마켓 → 우리 업체: 사람이 고른 업체(kv 'market-api'[마켓].co, 모든 직원 공용)가 있으면 그것, 없으면 업체 이름으로 찾음 (12/23)
+  const apiCoSaved = {};
+  const apiCoOf = mk => (apiCoSaved[mk] && companies.some(c => c.name === apiCoSaved[mk]) ? apiCoSaved[mk] : API_MARKETS[mk].co());
+  let apiCoQ = Promise.resolve();   // 여러 마켓을 한 번에 불러올 때 저장이 서로 덮지 않게 차례로
+  const apiCoRemember = (mk, co, tell) => (apiCoQ = apiCoQ.then(() => apiCoSave(mk, co, tell)));
+  async function apiCoSave(mk, co, tell){
+    if(!API_MARKETS[mk] || !co || apiCoSaved[mk] === co || !companies.some(c => c.name === co)) return;
+    try{
+      const cur = (await kvReadJson('market-api')) || {};
+      cur[mk] = Object.assign({}, cur[mk] || {}, { co });
+      await window.storage.set('market-api', JSON.stringify(cur), true);
+      apiCoSaved[mk] = co;
+      if(tell) toast(`${API_MARKETS[mk].label} API 주문은 앞으로 「${co}」로 자동 선택합니다`);
+    }catch(e){ console.error(e); if(tell) toast('고른 업체를 저장하지 못했습니다 — 다시 골라 주세요'); }
+  }
   let ibApi = [], ibApiInfo = {};   // ibApiInfo[market] = { since, waiting(시작 전 주문 수), beat }
   const ibApiPending = new Map();   // 만든 파일 이름 → { market, ids }
   async function ibLoadApi(){
     ibApi = []; ibApiInfo = {};
     if(window.accessLevel('order') !== 'full' || !window.piiCan()) return;
     let cfg = {}; try{ cfg = (await kvReadJson('market-api')) || {}; }catch(e){ return; }
+    Object.keys(API_MARKETS).forEach(mk => { apiCoSaved[mk] = (cfg[mk] || {}).co || ''; });
     for(const [mk, M] of Object.entries(API_MARKETS)){
       let rows; try{ rows = await sbQuery('market_orders', `?market=eq.${mk}&imported_at=is.null&status=in.(ACCEPT,INSTRUCT)&order=ordered_at.asc&limit=500`); }catch(e){ continue; }   // 표가 아직 없으면(SQL 실행 전) 조용히 넘어감
       let beat = null; try{ beat = (await sbQuery('market_agent_beat', `?market=eq.${mk}`))[0] || null; }catch(e){}
@@ -14690,7 +14706,7 @@ function mnShow(id, keepScroll) {
       const use = since ? rows.filter(r => r.ordered_at && r.ordered_at >= since) : [];
       ibApiInfo[mk] = { since, waiting: since ? 0 : rows.length, beat, label: M.label };
       if(!use.length) continue;
-      const coName = M.co();
+      const coName = apiCoOf(mk);
       const aoa = apiOrdersAoa(coName, use);
       const at = Math.max(...use.map(r => Date.parse(r.updated_at || r.fetched_at) || 0)) || Date.now();
       const d = new Date(at), name = `${M.label} API 주문 ${use.length}건 (${d.getMonth() + 1}월${d.getDate()}일 ${pad2(d.getHours())}시${pad2(d.getMinutes())}분).xlsx`;
@@ -14742,6 +14758,8 @@ function mnShow(id, keepScroll) {
   async function apiMarkImported(fileName){
     const p = ibApiPending.get(fileName); if(!p || !p.ids.length) return;
     ibApiPending.delete(fileName);
+    const upCo = (document.getElementById('upload-company-select') || {}).value || '';
+    if(upCo) await apiCoRemember(p.market, upCo, false);   // [열기]로 처음 불러온 업체도 기억
     try{
       for(let i = 0; i < p.ids.length; i += 80){
         const ids = p.ids.slice(i, i + 80).map(x => '"' + String(x).replace(/"/g, '') + '"').join(',');
@@ -14773,7 +14791,8 @@ function mnShow(id, keepScroll) {
   async function cpInvDialog(){
     if(window.accessLevel('order') !== 'full' || !window.piiCan()){ toast('발주자동화 전체 권한과 3PL 개인정보 권한이 있어야 송장을 보낼 수 있습니다'); return; }
     const dk = currentDateKey, coMk = new Map();
-    Object.entries(API_MARKETS).forEach(([mk, M]) => { const n = M.co(); if(n && !coMk.has(n)) coMk.set(n, mk); });
+    try{ const cfg = (await kvReadJson('market-api')) || {}; Object.keys(API_MARKETS).forEach(mk => { apiCoSaved[mk] = (cfg[mk] || {}).co || ''; }); }catch(e){}
+    Object.entries(API_MARKETS).forEach(([mk, M]) => { const n = apiCoOf(mk); if(n && !coMk.has(n)) coMk.set(n, mk); });
     if(!coMk.size){ toast('매출처 정보에 API로 연결된 마켓 업체(쿠팡 · 홈쇼핑모아 · 그립 · 토스쇼핑)가 없습니다'); return; }
     const g = new Map();
     (currentLineItems() || []).forEach(l => {
@@ -15051,7 +15070,9 @@ function mnShow(id, keepScroll) {
       if(!x.aoa) x.aoa = await ibReadAoa(x.file);
       const el = document.querySelector(`#inbox-box .ib-it[data-k="${CSS.escape(x.key)}"]`);
       if(!ibCoUser.has(x.key) && x.aoa){
-        let det = null; try{ det = await uploadDetectCompany(x.name, x.aoa, { mappedOnly: true }); }catch(e){}
+        let det = null; const ac = x.src === 'api' ? companies.find(c => c.name === apiCoOf(x.market) && c.uploadMapping && Object.keys(c.uploadMapping).length) : null;
+        if(ac) det = { company: ac.name, how: '마켓에 연결된 업체' };   // API 주문은 파일 이름이 아니라 마켓에 연결된 업체로
+        else try{ det = await uploadDetectCompany(x.name, x.aoa, { mappedOnly: true }); }catch(e){}
         const co = det && companies.find(c => c.name === det.company && c.uploadMapping);
         if(co){ ibCo.set(x.key, co.name); x.coHow = det.how; } else { ibCo.delete(x.key); x.coHow = ''; }
       }
