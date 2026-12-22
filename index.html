@@ -1822,7 +1822,7 @@
       <h3>품목별 합계</h3>
       <div id="agg-3pl-check" style="display:none;"></div>
       <div id="agg-3pl-summary-wrap" style="overflow-x:auto;"></div>
-      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button> <button type="button" class="btn-ghost small-btn" id="tpl-cp-inv-btn" title="이 날짜 API로 연결된 마켓(쿠팡 · 홈쇼핑모아) 주문의 운송장번호를 마켓에 등록(발송 처리)합니다 — 사무실 PC 마켓 연동 프로그램이 1분 안에 보냅니다">🚚 마켓에 송장 보내기</button></h3>
+      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button> <button type="button" class="btn-ghost small-btn" id="tpl-cp-inv-btn" title="이 날짜 API로 연결된 마켓(쿠팡 · 홈쇼핑모아 · 그립) 주문의 운송장번호를 마켓에 등록(발송 처리)합니다 — 사무실 PC 마켓 연동 프로그램이 1분 안에 보냅니다">🚚 마켓에 송장 보내기</button></h3>
       <div id="pii-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;"></div>
       <div id="pp-miss-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--hover);font-size:13px;"></div>
       <div id="agg-3pl-detail-wrap" class="tbl-scroll"></div>
@@ -14631,7 +14631,7 @@ function mnShow(id, keepScroll) {
       if(!a.since && !a.beat) return;   // 연동 프로그램이 이 마켓을 한 번도 안 돌렸으면(키 설정 전) 표시 안 함
       const bt = a.beat && a.beat.at ? Date.parse(a.beat.at) : 0, stale = !bt || Date.now() - bt > 30 * 60000;
       if(!a.since){ if(canOrder) head += ` <span class="sub" style="margin:0;">🔗 ${escapeHtml(a.label)} API${a.waiting ? ` 주문 ${a.waiting}건 대기` : ''}</span> <button type="button" class="btn-ghost small-btn" data-ib-api-start="${mk}" title="이 시각 이후 들어온 주문만 받은 발주서에 보입니다">${escapeHtml(a.label)} API 사용 시작</button>`; }
-      else if(stale) head += ` <span class="sub" style="margin:0;color:var(--danger,#c0392b);" title="사무실 PC의 ${escapeHtml(a.label)} 연동 프로그램(쿠팡연동.cmd — 쿠팡 · 홈쇼핑모아 같이 돌림)이 켜져 있는지 확인하세요">⚠ ${escapeHtml(a.label)} 연동 프로그램 응답 없음${bt ? ' (마지막 ' + t(bt) + ')' : ''}</span>`;
+      else if(stale) head += ` <span class="sub" style="margin:0;color:var(--danger,#c0392b);" title="사무실 PC의 ${escapeHtml(a.label)} 연동 프로그램(쿠팡연동.cmd — 쿠팡 · 홈쇼핑모아 · 그립 같이 돌림)이 켜져 있는지 확인하세요">⚠ ${escapeHtml(a.label)} 연동 프로그램 응답 없음${bt ? ' (마지막 ' + t(bt) + ')' : ''}</span>`;
     });
     head += '</div>';
     let body = '';
@@ -14673,7 +14673,8 @@ function mnShow(id, keepScroll) {
   const apiCo = re => (companies.find(c => c.isThirdParty && re.test(c.name)) || companies.find(c => re.test(c.name)) || {}).name || '';
   const API_MARKETS = {
     coupang: { label: '쿠팡', site: 'WING', co: () => apiCo(/쿠팡/) },
-    hsmoa: { label: '홈쇼핑모아', site: '판매자센터', co: () => apiCo(/홈쇼핑모아/) || apiCo(/버즈니/) }   // 12/22
+    hsmoa: { label: '홈쇼핑모아', site: '판매자센터', co: () => apiCo(/홈쇼핑모아/) || apiCo(/버즈니/) },   // 12/22
+    grip: { label: '그립', site: '그립 비즈니스센터', co: () => apiCo(/그립|grip/i) }
   };
   let ibApi = [], ibApiInfo = {};   // ibApiInfo[market] = { since, waiting(시작 전 주문 수), beat }
   const ibApiPending = new Map();   // 만든 파일 이름 → { market, ids }
@@ -14772,7 +14773,7 @@ function mnShow(id, keepScroll) {
     if(window.accessLevel('order') !== 'full' || !window.piiCan()){ toast('발주자동화 전체 권한과 3PL 개인정보 권한이 있어야 송장을 보낼 수 있습니다'); return; }
     const dk = currentDateKey, coMk = new Map();
     Object.entries(API_MARKETS).forEach(([mk, M]) => { const n = M.co(); if(n && !coMk.has(n)) coMk.set(n, mk); });
-    if(!coMk.size){ toast('매출처 정보에 API로 연결된 마켓 업체(쿠팡 · 홈쇼핑모아)가 없습니다'); return; }
+    if(!coMk.size){ toast('매출처 정보에 API로 연결된 마켓 업체(쿠팡 · 홈쇼핑모아 · 그립)가 없습니다'); return; }
     const g = new Map();
     (currentLineItems() || []).forEach(l => {
       if(!l || !coMk.has(l.company) || isResendLine(l)) return;
