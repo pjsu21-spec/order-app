@@ -9019,8 +9019,25 @@ function mnShow(id, keepScroll) {
       // 해석 불가: 코드 그대로 한 줄로 남겨 미매칭이면 직접 지정하게 함
       return [{ itemText: optRaw, itemId: /[+＋]/.test(optRaw) ? null : matchItem(optRaw), qty: qty > 0 ? qty : 1, unparsed: true }];
     }
+    // 상품명 칸에 옵션까지 함께 오는 채널 (공구몰 '상품정보(상세)'): '왓더프룻 투맛토 500g 4팩 / 맛=옵션1-망고향2팩+자몽향2팩 (2개)'
+    //  → 옵션 값(옵션N- 뺀 것)을 품목별로 풀고 상품명은 용량 힌트로. 품목을 하나라도 찾았을 때만 (못 찾으면 예전처럼 상품명 한 줄)
+    if(itemTextRaw && !optRaw){
+      const d = splitDetailOption(itemTextRaw);
+      if(d){
+        const q = qty > 0 ? qty : (d.n || 1);
+        const lines = parseOptionCode(d.code, d.name, q);
+        if(lines && lines.length && lines.some(l => l.itemId)) return lines;
+      }
+    }
     if(!itemTextRaw || isNaN(qty) || qty <= 0) return [];
     return [{ itemText: itemTextRaw, itemId: matchItem(itemTextRaw), qty }];
+  }
+  // '상품명 / 옵션이름=값 (N개)' 또는 '상품명 / 옵션이름: 값' → { name, code, n }  (값 앞의 '옵션1-' 같은 번호는 뺌, N개 = 주문 수량)
+  function splitDetailOption(text){
+    const m = String(text || '').replace(/\s+/g, ' ').trim().match(/^(.+?) \/ [^=:：\/]{1,20}[=:：] ?(.+?) ?(?:[(（] ?(\d+) ?개 ?[)）])?$/);
+    if(!m) return null;
+    const code = m[2].replace(/^옵션 ?\d+ ?[-.)：:] ?/, '').trim();
+    return code ? { name: m[1].trim(), code, n: m[3] ? Number(m[3]) : null } : null;
   }
 
   // ── 중복 불러오기 방지 ──
