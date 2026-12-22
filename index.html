@@ -1822,7 +1822,7 @@
       <h3>품목별 합계</h3>
       <div id="agg-3pl-check" style="display:none;"></div>
       <div id="agg-3pl-summary-wrap" style="overflow-x:auto;"></div>
-      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button> <button type="button" class="btn-ghost small-btn" id="tpl-cp-inv-btn" title="이 날짜 쿠팡 주문의 운송장번호를 쿠팡에 등록(발송 처리)합니다 — 사무실 PC 쿠팡 연동 프로그램이 1분 안에 보냅니다">🚚 쿠팡에 송장 보내기</button></h3>
+      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button> <button type="button" class="btn-ghost small-btn" id="tpl-cp-inv-btn" title="이 날짜 API로 연결된 마켓(쿠팡 · 홈쇼핑모아) 주문의 운송장번호를 마켓에 등록(발송 처리)합니다 — 사무실 PC 마켓 연동 프로그램이 1분 안에 보냅니다">🚚 마켓에 송장 보내기</button></h3>
       <div id="pii-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;"></div>
       <div id="pp-miss-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--hover);font-size:13px;"></div>
       <div id="agg-3pl-detail-wrap" class="tbl-scroll"></div>
@@ -14628,9 +14628,10 @@ function mnShow(id, keepScroll) {
     if(ibInstallEvt) head += ' <button type="button" class="btn-ghost small-btn" data-ib="install" title="휴대폰 홈 화면에 앱으로 설치하면 카톡에서 공유 → 다름달음 오더로 발주서를 바로 보낼 수 있습니다">📲 앱으로 설치</button>';
     // 마켓 API 상태: 사용 시작 전이면 [사용 시작] 버튼, 연동 프로그램이 30분 넘게 소식이 없으면 경고
     Object.entries(ibApiInfo).forEach(([mk, a]) => {
+      if(!a.since && !a.beat) return;   // 연동 프로그램이 이 마켓을 한 번도 안 돌렸으면(키 설정 전) 표시 안 함
       const bt = a.beat && a.beat.at ? Date.parse(a.beat.at) : 0, stale = !bt || Date.now() - bt > 30 * 60000;
       if(!a.since){ if(canOrder) head += ` <span class="sub" style="margin:0;">🔗 ${escapeHtml(a.label)} API${a.waiting ? ` 주문 ${a.waiting}건 대기` : ''}</span> <button type="button" class="btn-ghost small-btn" data-ib-api-start="${mk}" title="이 시각 이후 들어온 주문만 받은 발주서에 보입니다">${escapeHtml(a.label)} API 사용 시작</button>`; }
-      else if(stale) head += ` <span class="sub" style="margin:0;color:var(--danger,#c0392b);" title="사무실 PC의 ${escapeHtml(a.label)} 연동 프로그램(${escapeHtml(a.label)}연동.cmd)이 켜져 있는지 확인하세요">⚠ ${escapeHtml(a.label)} 연동 프로그램 응답 없음${bt ? ' (마지막 ' + t(bt) + ')' : ''}</span>`;
+      else if(stale) head += ` <span class="sub" style="margin:0;color:var(--danger,#c0392b);" title="사무실 PC의 ${escapeHtml(a.label)} 연동 프로그램(쿠팡연동.cmd — 쿠팡 · 홈쇼핑모아 같이 돌림)이 켜져 있는지 확인하세요">⚠ ${escapeHtml(a.label)} 연동 프로그램 응답 없음${bt ? ' (마지막 ' + t(bt) + ')' : ''}</span>`;
     });
     head += '</div>';
     let body = '';
@@ -14669,7 +14670,11 @@ function mnShow(id, keepScroll) {
   //  → 업체 양식(매핑) 칸 위치에 맞춰 엑셀을 만들어 두므로 [열기]·[한 번에 불러오기]가 엑셀과 똑같이 동작 (옵션 매칭 · 결제금액 단가 · 중복 제외)
   //  · 사용 시작 시각(kv 'market-api' { coupang: { since } }) 전에 들어온 주문은 보이지 않음 — WING에서 직접 처리하던 주문과 겹치지 않게
   //  · 불러오기에 성공하면 imported_at 을 적음 → 연동 프로그램이 쿠팡에 상품준비중 처리 (연동 프로그램 설정이 켜져 있을 때)
-  const API_MARKETS = { coupang: { label: '쿠팡', co: () => (companies.find(c => c.isThirdParty && /쿠팡/.test(c.name)) || companies.find(c => /쿠팡/.test(c.name)) || {}).name || '' } };
+  const apiCo = re => (companies.find(c => c.isThirdParty && re.test(c.name)) || companies.find(c => re.test(c.name)) || {}).name || '';
+  const API_MARKETS = {
+    coupang: { label: '쿠팡', site: 'WING', co: () => apiCo(/쿠팡/) },
+    hsmoa: { label: '홈쇼핑모아', site: '판매자센터', co: () => apiCo(/홈쇼핑모아/) || apiCo(/버즈니/) }   // 12/22
+  };
   let ibApi = [], ibApiInfo = {};   // ibApiInfo[market] = { since, waiting(시작 전 주문 수), beat }
   const ibApiPending = new Map();   // 만든 파일 이름 → { market, ids }
   async function ibLoadApi(){
@@ -14722,7 +14727,7 @@ function mnShow(id, keepScroll) {
         put('orderNo', d.orderId || r.order_id || ''); put('recipientName', rc.name || ''); put('recipientPhone', rc.phone || ''); put('address', rc.addr || '');
         put('item', it.name || it.vName || ''); put('qty', Number(it.qty) || 0); put('optionCode', it.code || ''); put('note', d.message || '');
         row[ex.optionInfo[1]] = it.option || '';
-        row[ex.price[1]] = Math.max(0, (Number(it.orderPrice) || 0) - (Number(it.discount) || 0) + (Number(it.coupangDiscount) || 0));   // 쿠팡 부담 할인은 정산받는 금액에 포함
+        row[ex.price[1]] = Math.max(0, (Number(it.orderPrice) || 0) - (Number(it.discount) || 0) + (Number(it.platformDiscount != null ? it.platformDiscount : it.coupangDiscount) || 0));   // 마켓(쿠팡 · 버즈니) 부담 할인은 정산받는 금액에 포함
         row[ex.unit[1]] = Number(it.salesPrice) || '';
         row[ex.productNo[1]] = it.vendorItemId || '';
         if(ex.sellerCode) row[ex.sellerCode[1]] = it.code || '';
@@ -14749,7 +14754,7 @@ function mnShow(id, keepScroll) {
   // 사용 시작: 이 시각 뒤에 들어온 주문만 받은 발주서에 보임
   async function apiStart(mk){
     const M = API_MARKETS[mk]; if(!M) return;
-    if(!confirm(`${M.label} API 주문을 지금부터 받은 발주서에 띄울까요?\n\n지금 이후 들어온 ${M.label} 주문만 보입니다 (그 전 주문은 지금처럼 WING에서 처리).\n${M.label} 주문을 API로 받기 시작하면 WING에서 엑셀로 내려받아 따로 불러오지 마세요 — 같은 주문이 두 번 들어갈 수 있습니다.`)) return;
+    if(!confirm(`${M.label} API 주문을 지금부터 받은 발주서에 띄울까요?\n\n지금 이후 들어온 ${M.label} 주문만 보입니다 (그 전 주문은 지금처럼 ${M.site}에서 처리).\n${M.label} 주문을 API로 받기 시작하면 ${M.site}에서 엑셀로 내려받아 따로 불러오지 마세요 — 같은 주문이 두 번 들어갈 수 있습니다.`)) return;
     try{
       const cur = (await kvReadJson('market-api')) || {};
       cur[mk] = Object.assign({}, cur[mk] || {}, { since: new Date().toISOString(), by: getStaffName() || '' });
@@ -14759,52 +14764,59 @@ function mnShow(id, keepScroll) {
       await ibRefresh(false);
     }catch(e){ console.error(e); toast('저장하지 못했습니다'); }
   }
-  // ── 🚚 쿠팡 송장 보내기 (12/22) ──
-  //  이 날짜 3PL 개별 주문 중 쿠팡 업체 줄을 주문번호로 묶어 첫 운송장번호를 서버 주문 보관함(market_orders)에 '보낼 것'으로 적음
-  //  → 사무실 PC 쿠팡 연동 프로그램이 쿠팡에 송장 등록(발송 처리). 주문 보관함에 없는 주문(최근 3일 밖 · 연동 전)은 보낼 수 없음
+  // ── 🚚 마켓에 송장 보내기 (12/22 — 쿠팡 · 홈쇼핑모아) ──
+  //  이 날짜 3PL 개별 주문 중 API로 연결된 마켓 업체 줄을 주문번호로 묶어 첫 운송장번호를 서버 주문 보관함(market_orders)에 '보낼 것'으로 적음
+  //  → 사무실 PC 마켓 연동 프로그램이 마켓에 송장 등록(발송 처리). 주문 보관함에 없는 주문(최근 3일 밖 · 연동 전)은 보낼 수 없음
   const CP_COURIER = { code: 'CJGLS', name: 'CJ대한통운' };
   async function cpInvDialog(){
     if(window.accessLevel('order') !== 'full' || !window.piiCan()){ toast('발주자동화 전체 권한과 3PL 개인정보 권한이 있어야 송장을 보낼 수 있습니다'); return; }
-    const coName = API_MARKETS.coupang.co(), dk = currentDateKey;
-    if(!coName){ toast('매출처 정보에 쿠팡 업체가 없습니다'); return; }
+    const dk = currentDateKey, coMk = new Map();
+    Object.entries(API_MARKETS).forEach(([mk, M]) => { const n = M.co(); if(n && !coMk.has(n)) coMk.set(n, mk); });
+    if(!coMk.size){ toast('매출처 정보에 API로 연결된 마켓 업체(쿠팡 · 홈쇼핑모아)가 없습니다'); return; }
     const g = new Map();
     (currentLineItems() || []).forEach(l => {
-      if(!l || l.company !== coName || isResendLine(l)) return;
+      if(!l || !coMk.has(l.company) || isResendLine(l)) return;
       const no = String(l.orderNo || '').trim(); if(!no) return;
-      const x = g.get(no) || { no, tr: [], l }; const t = String(l.trackingNo || '').trim(); if(t && !x.tr.includes(t)) x.tr.push(t); g.set(no, x);
+      const mk = coMk.get(l.company), k = mk + '|' + no;
+      const x = g.get(k) || { no, mk, tr: [], l }; const t = String(l.trackingNo || '').trim(); if(t && !x.tr.includes(t)) x.tr.push(t); g.set(k, x);
     });
-    if(!g.size){ toast(`${shortDate(dk)} ${coName} 개별 주문(주문번호 있는 줄)이 없습니다`); return; }
-    let mo = [], beat = null;
+    if(!g.size){ toast(`${shortDate(dk)} ${[...coMk.keys()].join(' · ')} 개별 주문(주문번호 있는 줄)이 없습니다`); return; }
+    const mks = [...new Set([...g.values()].map(x => x.mk))];
+    let mo = []; const beats = {};
     try{
-      const nos = [...g.keys()];
-      for(let i = 0; i < nos.length; i += 60){
-        const q = nos.slice(i, i + 60).map(n => '"' + n.replace(/"/g, '') + '"').join(',');
-        mo = mo.concat(await sbQuery('market_orders', `?market=eq.coupang&order_id=in.(${encodeURIComponent(q)})&select=id,order_id,box_id,status,inv_no,inv_status,inv_result,inv_at`));
+      for(const mk of mks){
+        const nos = [...g.values()].filter(x => x.mk === mk).map(x => x.no);
+        for(let i = 0; i < nos.length; i += 60){
+          const q = nos.slice(i, i + 60).map(n => '"' + n.replace(/"/g, '') + '"').join(',');
+          mo = mo.concat(await sbQuery('market_orders', `?market=eq.${mk}&order_id=in.(${encodeURIComponent(q)})&select=id,market,order_id,box_id,status,inv_no,inv_status,inv_result,inv_at`));
+        }
+        try{ beats[mk] = (await sbQuery('market_agent_beat', `?market=eq.${mk}`))[0] || null; }catch(e){}
       }
-      try{ beat = (await sbQuery('market_agent_beat', '?market=eq.coupang'))[0] || null; }catch(e){}
     }catch(e){ console.error(e); toast('서버 주문 보관함을 읽지 못했습니다 (쿠팡연동 · 쿠팡송장 SQL 실행 여부 확인)'); return; }
-    const byNo = new Map(); mo.forEach(m => { const a = byNo.get(String(m.order_id)) || []; a.push(m); byNo.set(String(m.order_id), a); });
-    const rows = [...g.values()].map(x => {
-      const ms = byNo.get(x.no) || [], tr = x.tr[0] || '';
+    const byNo = new Map(); mo.forEach(m => { const k = m.market + '|' + m.order_id, a = byNo.get(k) || []; a.push(m); byNo.set(k, a); });
+    const rows = [...g.values()].sort((p, q) => mks.indexOf(p.mk) - mks.indexOf(q.mk)).map(x => {
+      const ms = byNo.get(x.mk + '|' + x.no) || [], tr = x.tr[0] || '', site = (API_MARKETS[x.mk] || {}).site || '판매자센터';
       let st = '', can = false;
       if(!tr) st = '운송장번호 없음';
-      else if(!ms.length) st = '주문 보관함에 없음 (최근 3일 밖이거나 연동 전 주문 — WING에서 직접)';
+      else if(!ms.length) st = `주문 보관함에 없음 (최근 3일 밖이거나 연동 전 주문 — ${site}에서 직접)`;
       else if(ms.every(m => m.inv_status === 'done' && m.inv_no === tr)) st = '✅ 보냄' + (ms[0].inv_at ? ' ' + new Date(ms[0].inv_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
       else if(ms.some(m => m.inv_status === 'wait' || m.inv_status === 'sending')) st = '⏳ 보내는 중';
-      else if(ms.some(m => !['ACCEPT', 'INSTRUCT'].includes(m.status)) && !ms.some(m => m.inv_status === 'fail')) st = '이미 발송 처리됨 (WING)';
+      else if(ms.some(m => !['ACCEPT', 'INSTRUCT'].includes(m.status)) && !ms.some(m => m.inv_status === 'fail')) st = `이미 발송 처리됐거나 취소된 주문 (${site})`;
       else { can = true; st = ms.some(m => m.inv_status === 'fail') ? '⚠ 실패 — ' + (ms.find(m => m.inv_status === 'fail').inv_result || '') + ' (다시 보낼 수 있음)' : '보낼 것'; }
       return { x, ms, tr, st, can };
     });
     const wrap = document.createElement('div');
-    const bt = beat && beat.at ? Date.parse(beat.at) : 0, stale = !bt || Date.now() - bt > 30 * 60000;
-    const canN = rows.filter(r => r.can).length;
-    wrap.innerHTML = `<div class="sub" style="margin:0 0 8px;">${shortDate(dk)} ${escapeHtml(coName)} 주문 ${rows.length}건 · 택배사 <b>${CP_COURIER.name}</b> · 한 주문에 운송장이 여러 개면 첫 번째만 보냅니다${stale ? ` · <span style="color:var(--danger,#c0392b);font-weight:700;">⚠ 쿠팡 연동 프로그램 응답 없음 — 사무실 PC에서 쿠팡연동.cmd 가 켜져 있어야 보내집니다</span>` : ''}</div>
-      <div style="overflow:auto;max-height:60vh;"><table class="mat-t" style="width:100%;"><thead><tr><th><input type="checkbox" data-cpi-all checked></th><th>주문번호</th><th>받는 분</th><th>운송장번호</th><th>상태</th></tr></thead><tbody>${rows.map((r, i) => `<tr${r.can ? '' : ' style="opacity:.6"'}><td>${r.can ? `<input type="checkbox" data-cpi="${i}" checked>` : ''}</td><td>${escapeHtml(r.x.no)}</td><td>${escapeHtml(piiMaskName(r.x.l.recipientName || ''))}</td><td>${escapeHtml(r.tr || '-')}${r.x.tr.length > 1 ? ` <span class="sub" style="margin:0;">외 ${r.x.tr.length - 1}</span>` : ''}</td><td>${escapeHtml(r.st)}</td></tr>`).join('')}</tbody></table></div>`;
+    const stale = mks.filter(mk => { const b = beats[mk], t = b && b.at ? Date.parse(b.at) : 0; return !t || Date.now() - t > 30 * 60000; }).map(mk => API_MARKETS[mk].label);
+    const canN = rows.filter(r => r.can).length, multi = mks.length > 1;
+    const cnt = mks.map(mk => `${API_MARKETS[mk].label} ${rows.filter(r => r.x.mk === mk).length}건`).join(' · ');
+    wrap.innerHTML = `<div class="sub" style="margin:0 0 8px;">${shortDate(dk)} ${cnt} · 택배사 <b>${CP_COURIER.name}</b> · 한 주문에 운송장이 여러 개면 첫 번째만 보냅니다${stale.length ? ` · <span style="color:var(--danger,#c0392b);font-weight:700;">⚠ 연동 프로그램 응답 없음(${stale.join(' · ')}) — 사무실 PC에서 쿠팡연동.cmd 가 켜져 있어야 보내집니다</span>` : ''}</div>
+      <div style="overflow:auto;max-height:60vh;"><table class="mat-t" style="width:100%;"><thead><tr><th><input type="checkbox" data-cpi-all checked></th>${multi ? '<th>마켓</th>' : ''}<th>주문번호</th><th>받는 분</th><th>운송장번호</th><th>상태</th></tr></thead><tbody>${rows.map((r, i) => `<tr${r.can ? '' : ' style="opacity:.6"'}><td>${r.can ? `<input type="checkbox" data-cpi="${i}" checked>` : ''}</td>${multi ? `<td>${escapeHtml(API_MARKETS[r.x.mk].label)}</td>` : ''}<td>${escapeHtml(r.x.no)}</td><td>${escapeHtml(piiMaskName(r.x.l.recipientName || ''))}</td><td>${escapeHtml(r.tr || '-')}${r.x.tr.length > 1 ? ` <span class="sub" style="margin:0;">외 ${r.x.tr.length - 1}</span>` : ''}</td><td>${escapeHtml(r.st)}</td></tr>`).join('')}</tbody></table></div>`;
     const all = wrap.querySelector('[data-cpi-all]'); if(all) all.addEventListener('change', () => wrap.querySelectorAll('[data-cpi]').forEach(c => { c.checked = all.checked; }));
-    pgModal('🚚 쿠팡에 송장 보내기', wrap, [{ text: '닫기', fn: c => c() }, ...(canN ? [{ text: `쿠팡에 송장 보내기 (체크한 주문)`, primary: true, fn: async c => {
+    pgModal('🚚 마켓에 송장 보내기', wrap, [{ text: '닫기', fn: c => c() }, ...(canN ? [{ text: `송장 보내기 (체크한 주문)`, primary: true, fn: async c => {
       const pick = [...wrap.querySelectorAll('[data-cpi]:checked')].map(el => rows[+el.dataset.cpi]).filter(Boolean);
       if(!pick.length){ toast('보낼 주문을 체크해 주세요'); return; }
-      if(!confirm(`${pick.length}건의 운송장번호를 쿠팡에 등록(발송 처리)할까요?\n택배사: ${CP_COURIER.name}\n\n등록하면 쿠팡에서 배송중으로 바뀌고 고객에게 운송장이 안내됩니다.`)) return;
+      const per = [...new Set(pick.map(r => r.x.mk))].map(mk => `${API_MARKETS[mk].label} ${pick.filter(r => r.x.mk === mk).length}건`).join(' · ');
+      if(!confirm(`${per}의 운송장번호를 마켓에 등록(발송 처리)할까요?\n택배사: ${CP_COURIER.name}\n\n등록하면 마켓에서 배송중으로 바뀌고 고객에게 운송장이 안내됩니다.`)) return;
       let n = 0, fail = 0; const who = getStaffName() || ((window.currentUser || {}).display_name) || '';
       for(const r of pick){
         for(const m of r.ms){
@@ -14814,8 +14826,8 @@ function mnShow(id, keepScroll) {
           }catch(e){ console.error(e); fail++; }
         }
       }
-      try{ writeLog('order_edit', `${dk} 쿠팡 송장 보내기 요청 ${pick.length}건`); }catch(e){}
-      toast(fail ? `⚠ ${n}건 요청 · ${fail}건 실패 — 다시 열어 확인해 주세요` : `${pick.length}건을 보냈습니다 — 1분 안에 쿠팡에 등록됩니다 (결과는 이 창을 다시 열면 보입니다)`);
+      try{ writeLog('order_edit', `${dk} 마켓 송장 보내기 요청 ${per}`); }catch(e){}
+      toast(fail ? `⚠ ${n}건 요청 · ${fail}건 실패 — 다시 열어 확인해 주세요` : `${pick.length}건을 보냈습니다 — 1분 안에 마켓에 등록됩니다 (결과는 이 창을 다시 열면 보입니다)`);
       c();
     } }] : [])]);
   }
