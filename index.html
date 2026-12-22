@@ -13851,6 +13851,8 @@ function mnShow(id, keepScroll) {
     </tr>`;
     table.appendChild(thead);
     const tbody = document.createElement('tbody');
+    // 품목 선택 칸: 줄마다 전체 품목 목록을 미리 만들면(줄 수 × 품목 수) 다시 그릴 때마다 느려서, 지금 품목 하나만 넣어 두고 누를 때 목록을 채움 (12/22)
+    const itemOptsHtml = dict.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
     rows.forEach((r, idx)=>{
       const tr = document.createElement('tr');
 
@@ -13901,12 +13903,11 @@ function mnShow(id, keepScroll) {
       const noneOpt = document.createElement('option');
       noneOpt.value = ''; noneOpt.textContent = r.itemNameRaw + ' (미매칭)';
       itemSel.appendChild(noneOpt);
-      dict.forEach(d=>{
-        const opt = document.createElement('option');
-        opt.value = d.id; opt.textContent = d.name;
-        if(d.id === r.itemId) opt.selected = true;
-        itemSel.appendChild(opt);
-      });
+      { const cd = r.itemId ? dict.find(d => d.id === r.itemId) : null;
+        if(cd){ const opt = document.createElement('option'); opt.value = cd.id; opt.textContent = cd.name; opt.selected = true; itemSel.appendChild(opt); }
+        let full = false;
+        const fill = () => { if(full) return; full = true; const v = itemSel.value; itemSel.innerHTML = noneOpt.outerHTML + itemOptsHtml; itemSel.value = v; };
+        itemSel.addEventListener('pointerdown', fill); itemSel.addEventListener('focus', fill); itemSel.addEventListener('keydown', fill); }
       itemSel.addEventListener('change', (e)=>{
         if(prodCloseBlocked(currentDateKey)){ e.target.value = r.itemId || ''; return; }
         const oldItemId = r.itemId;
@@ -14111,6 +14112,12 @@ function mnShow(id, keepScroll) {
     return nos.length > 1 ? `${r.recipientName}${nos.indexOf(tplBoxNo(r)) + 1}` : r.recipientName;
   }
   const tplBoxNoDefault = r => r.boxTotal > 1 && r.boxIndex > 1 ? r.boxIndex : 1;
+  // 박스 번호를 연달아 바꿀 때: 바뀐 목록은 다음 화면 틀에 한 번만, 위 합계 표는 잠시 뒤 한 번만 다시 그림
+  let tplRenderRaf = 0, tplAggT = 0;
+  function tplRenderSoon(){
+    if(!tplRenderRaf) tplRenderRaf = requestAnimationFrame(() => { tplRenderRaf = 0; const sc = document.scrollingElement, y = sc ? sc.scrollTop : 0, w = document.getElementById('agg-3pl-detail-wrap'), wx = w ? w.scrollLeft : 0; renderThirdPartyLineItems(); if(sc) sc.scrollTop = y; if(w) w.scrollLeft = wx; });
+    clearTimeout(tplAggT); tplAggT = setTimeout(() => { try{ renderThirdPartyAggTable(); }catch(e){} }, 400);
+  }
   // 3PL 개별 주문 목록에서 박스 번호를 바꿈 (샘플 줄은 kv smp-box-split 에 먼저 저장, 개인구매 줄은 신청내역에도)
   function tplSetBoxNo(r, v){
     const dk = currentDateKey;
@@ -14122,7 +14129,7 @@ function mnShow(id, keepScroll) {
       if(v === def) delete r.boxNo; else r.boxNo = v;
       saveLineItems();
       if(r.ppId && r.itemId) try{ ppSyncRecBoxNo(dk, r.ppId, r.itemId); }catch(e){ /* 신청내역은 부가 */ }
-      renderThirdPartyAggTable(); renderThirdPartyLineItems();
+      tplRenderSoon();
       toast(`${piiMaskName(r.recipientName)} · ${r.itemId ? itemNameById(r.itemId) : r.itemNameRaw} → ${v}번 박스`);
     };
     if(!r.sampleKey){ apply(); return true; }
