@@ -13762,6 +13762,12 @@ function mnShow(id, keepScroll) {
       const sumO = r2(ok.reduce((s, k) => s + (Number(O[k]) || 0), 0));
       const nm = `<b>${escapeHtml(c || '(업체 없음)')}</b>`;
       if(!set3.has(c)){ out.push(`${nm}: 개별 주문 ${cnt[c]}건이 있는데 이 업체가 <b>3PL로 체크돼 있지 않아</b> 품목별 합계에서 빠졌습니다 → 매출처 정보에서 3PL 체크`); return; }
+      if(!cnt[c] && sumO > 0){   // 같은 날 샘플 택배가 있는 '다름달음' 합계
+        const sm = {}; (currentLineItems() || []).forEach(l => { if(l && l.sampleKey && l.company === c && l.itemId) sm[l.itemId] = r2((sm[l.itemId] || 0) + (Number(l.qty) || 0)); });
+        const ks = ok.filter(k => Number(O[k]) > 0);
+        if(ks.length && ks.every(k => sm[k] > 0)){ const same = ks.length === Object.keys(sm).length && ks.every(k => r2(Number(O[k])) === sm[k]);
+          out.push(`${nm}: 샘플 택배가 <b>다름달음(샘플)</b> 줄에 이미 있는데, ${same ? '같은 수량이' : '같은 품목이'} 일반 발주 합계에도 <b>${sumO}팩</b> 들어 있습니다${who(O._meta)} → 두 번 잡힌 것이면 이 합계를 삭제하세요 (샘플 줄은 그대로 남습니다)` + (canFix ? btn('del', c, '🗑 이 업체 합계 삭제') : isProdClosed(currentDateKey) ? ' · 생산 마감을 풀면 삭제 버튼이 나옵니다' : '')); return; }
+      }
       if(!cnt[c]){ if(sumO > 0) out.push(`${nm}: 개별 주문 없이 <b>합계만 ${sumO}팩</b> 있습니다${who(O._meta)} → 택배 주문 엑셀이 아니라 발주 입력(붙여넣기·이미지·직접 입력)으로 들어간 수량입니다. 실제 택배 주문이면 개별 주문 엑셀을 올리세요(이 합계를 먼저 삭제하지 않으면 두 배가 됩니다). 잘못 들어갔으면 삭제하세요` + btn('del', c, '🗑 이 업체 합계 삭제')); return; }
       const diffs = [...new Set([...ok, ...Object.keys(Lc)])].filter(k => r2(Number(O[k]) || 0) !== r2(Lc[k] || 0));
       if(diffs.length) out.push(`${nm}: ` + diffs.map(k => `${escapeHtml(itemNm(k))} 합계 ${r2(Number(O[k]) || 0)} / 개별 ${r2(Lc[k] || 0)}팩`).join(' · ') + who(O._meta) + ' → 개별 주문 리스트가 실제 택배 건이면 합계를 그에 맞추세요' + btn('sync', c, '↻ 개별 주문 기준으로 합계 맞추기'));
@@ -13936,6 +13942,7 @@ function mnShow(id, keepScroll) {
         itemSel.addEventListener('pointerdown', fill); itemSel.addEventListener('focus', fill); itemSel.addEventListener('keydown', fill); }
       itemSel.addEventListener('change', (e)=>{
         if(prodCloseBlocked(currentDateKey)){ e.target.value = r.itemId || ''; return; }
+        if(r.sampleKey){ e.target.value = r.itemId || ''; toast('샘플 품목은 샘플 신청에서 바꿔 주세요'); return; }   // 발주 수량에 없는 줄
         const oldItemId = r.itemId;
         r.itemId = e.target.value || null;
         // keep the aggregate total in sync with the corrected match
@@ -14031,7 +14038,7 @@ function mnShow(id, keepScroll) {
         }
         clearTimeout(delArmT); delArmT = 0;
         const orders = currentOrders();
-        if(r.itemId && orders[r.company] && !isResendLine(r)){
+        if(r.itemId && orders[r.company] && !isResendLine(r) && !r.sampleKey){
           orders[r.company][r.itemId] = (orders[r.company][r.itemId] || 0) - r.qty;
         }
         const bucket = currentLineItems();
@@ -17289,6 +17296,11 @@ function mnShow(id, keepScroll) {
     toast(`운송장번호 ${matched}건 매칭 완료${already ? ` · 이미 들어 있음 ${already}건` : ''}${other ? ` · 다른 운송장이 이미 있어 그대로 둠 ${other}건` : ''}${unmatched ? ` · ${unmatched}건은 주문번호를 찾지 못함 (예: ${missNos.join(', ')})` : ''}`, unmatched ? { error: true } : undefined);
   });
 
+  // 샘플 택배·재발송은 발주 수량(매출)에 없는 실물 → 제이엠 파일로 실적을 등록할 때도 합계에 넣지 않음 (12/23: 샘플이 '다름달음' 발주로 한 번 더 잡히던 것)
+  function jmNoOrderLine(company, orderNo){
+    const no = String(orderNo || '').trim(); if(!no) return false;
+    return Object.values(thirdPartyLineItems || {}).some(a => (a || []).some(l => l && l.company === company && (l.sampleKey ? l.internalOrderNo === no : isResendLine(l) && (l.internalOrderNo === no || l.orderNo === no))));
+  }
   // ── 제이엠 파일로 실적도 등록 ──
   document.getElementById('tracking-import-sales-btn').addEventListener('click', ()=>{
     if(!uploadedTrackingData || !uploadedTrackingData.length){
@@ -17309,7 +17321,7 @@ function mnShow(id, keepScroll) {
     // 파싱
     const parsed = {}; // { dateKey: { companyName: { itemId: qty } } }
     const previewLines = [];
-    let parseErrors = 0;
+    let parseErrors = 0, noOrder = 0;
 
     for(let r = startRow - 1; r < uploadedTrackingData.length; r++){
       const row = uploadedTrackingData[r] || [];
@@ -17321,6 +17333,7 @@ function mnShow(id, keepScroll) {
       const dateRaw = row[COL.date];
 
       if(!companyName || !itemNameRaw || !qtyRaw) continue;
+      if(jmNoOrderLine(companyName, row[COL.orderNo])){ noOrder++; continue; }
 
       // 날짜 파싱 — 직접 지정된 날짜가 있으면 우선 사용
       let dateKey = overrideDate || '';
@@ -17367,6 +17380,7 @@ function mnShow(id, keepScroll) {
         previewHtml += `<div style="margin-left:12px;margin-bottom:2px;">• ${escapeHtml(companyName)}: ${escapeHtml(itemStrs)}</div>`;
       });
     });
+    if(noOrder > 0) previewHtml += `<div style="color:var(--muted);margin-top:6px;font-size:11px;">※ 샘플 · 재발송 ${noOrder}줄은 발주 수량에 넣지 않고 운송장번호만 채웁니다</div>`;
     if(parseErrors > 0) previewHtml += `<div style="color:var(--muted);margin-top:6px;font-size:11px;">※ 품목 미매칭 ${parseErrors}건은 제외됩니다 (기준정보 탭의 SKU 관리에서 별칭 추가 후 재시도)</div>`;
 
     previewHtml += `<div class="row" style="margin-top:10px;">
@@ -17468,6 +17482,7 @@ function mnShow(id, keepScroll) {
             const same = r => !jmClaimed.has(r) && r.company === item.company && r.itemId === item.itemId && (r.internalOrderNo === item.orderNo || (r.orderNo && r.orderNo === item.orderNo));
             const hit = L.find(r => same(r) && item.trackingNo && r.trackingNo === item.trackingNo) || L.find(r => same(r) && !r.trackingNo && !r.importedFromJM);
             if(hit){ jmClaimed.add(hit); mergeJmItem(hit, item); return; }
+            if(jmNoOrderLine(item.company, item.orderNo)) return;   // 샘플 · 재발송: 새 주문 줄을 만들지 않음
           }
           // 중복 방지: trackingNo+itemId+company 조합이 이미 있으면 병합
           // (같은 파일을 두 번 올려도 중복 등록 안 됨)
@@ -20268,7 +20283,7 @@ function mnShow(id, keepScroll) {
       const bucket = currentLineItems();
       const orders = currentOrders();
       bucket.forEach(r=>{
-        if(idsToDelete.has(r.id) && r.itemId && orders[r.company] && !isResendLine(r)){
+        if(idsToDelete.has(r.id) && r.itemId && orders[r.company] && !isResendLine(r) && !r.sampleKey){
           orders[r.company][r.itemId] = (orders[r.company][r.itemId] || 0) - r.qty;
         }
       });
