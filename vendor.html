@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다름달음 업체 발주</title>
+<meta property="og:title" content="다름달음 업체 발주">
+<meta property="og:description" content="발주서를 올리고 송장번호를 받아 가는 협력업체 전용 페이지">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="assets/app-icon-192.png">
+<style>
+  :root{ --ink:#2a2426; --paper:#fbf6f0; --line:#eadfd8; --accent:#d9263a; --accent-soft:#fdecec; --muted:#8a7f7c; --card:#fff;
+    --ok:#1c7a4a; --ok-soft:#e6f5ec; --wait:#9a6200; --wait-soft:#fff3dc; --info:#1d5fa8; --info-soft:#e8f1fb; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--paper); color:var(--ink); font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif; font-size:15px; line-height:1.5; word-break:keep-all; }
+  button,input,textarea{ font-family:inherit; font-size:15px; color:inherit; }
+  button{ cursor:pointer; border-radius:10px; border:1px solid var(--line); background:#fff; padding:9px 14px; font-weight:600; }
+  button:hover{ border-color:#d5c4bb; }
+  button:disabled{ opacity:.5; cursor:default; }
+  button:focus-visible,input:focus-visible,.drop:focus-visible{ outline:3px solid #f3a9b1; outline-offset:1px; }
+  .pri{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .pri:hover{ background:#bd1f31; border-color:#bd1f31; }
+  .sm{ padding:6px 11px; font-size:13.5px; }
+  .txt{ border:none; background:none; color:var(--muted); padding:6px 4px; font-weight:500; text-decoration:underline; }
+  input[type=text],input[type=password],input[type=date]{ width:100%; padding:12px 13px; border:1px solid var(--line); border-radius:10px; background:#fff; font-size:16px; }
+  label{ display:block; font-size:13px; font-weight:700; margin:0 0 5px; }
+  .muted{ color:var(--muted); font-size:13.5px; }
+  [hidden]{ display:none !important; }
+
+  /* 로그인 */
+  #login{ min-height:100vh; display:grid; grid-template-columns:1.25fr 1fr; }
+  .pic{ background:#f5e9da url(assets/hero.jpg) center/cover no-repeat; }
+  .side{ display:flex; align-items:center; justify-content:center; padding:32px 24px; background:#fff; }
+  .side form{ width:100%; max-width:360px; }
+  .side h1{ font-size:25px; margin:0 0 6px; letter-spacing:-.02em; }
+  .side .f{ margin:16px 0 0; }
+  .side .pri{ width:100%; padding:13px; margin-top:20px; font-size:16px; }
+  .err{ background:var(--accent-soft); color:#a11d2d; border-radius:10px; padding:10px 12px; font-size:14px; margin-top:14px; }
+
+  /* 본문 */
+  header{ background:var(--accent); color:#fff; }
+  header .in{ max-width:1080px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:14px; }
+  header img{ height:30px; }
+  header .co{ font-weight:700; font-size:16px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  header button{ background:transparent; border-color:rgba(255,255,255,.55); color:#fff; }
+  header button:hover{ background:rgba(255,255,255,.14); border-color:#fff; }
+  main{ max-width:1080px; margin:0 auto; padding:22px 20px 70px; display:grid; grid-template-columns:400px 1fr; gap:20px; align-items:start; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .card h2{ font-size:18px; margin:0 0 4px; letter-spacing:-.01em; }
+  .days{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 14px; }
+  .days button{ padding:9px 4px; line-height:1.3; font-size:14px; }
+  .days button small{ display:block; font-weight:500; color:var(--muted); font-size:12px; }
+  .days button.on{ border-color:var(--accent); background:var(--accent-soft); color:#a11d2d; }
+  .drop{ border:2px dashed #e2c9bf; border-radius:14px; background:#fffaf6 url(assets/fruit-top.png) right bottom/210px auto no-repeat; padding:26px 18px 58px; text-align:center; cursor:pointer; }
+  .drop.over{ border-color:var(--accent); background-color:var(--accent-soft); }
+  .drop b{ display:block; font-size:16px; margin-bottom:3px; }
+  .pv{ margin-top:14px; }
+  .pvt{ overflow:auto; border:1px solid var(--line); border-radius:10px; max-height:210px; margin:8px 0 12px; }
+  .pvt table{ border-collapse:collapse; font-size:12.5px; white-space:nowrap; }
+  .pvt td{ border-bottom:1px solid #f2e9e3; border-right:1px solid #f2e9e3; padding:5px 8px; max-width:190px; overflow:hidden; text-overflow:ellipsis; }
+  .pvt tr.h td{ background:#f9f1eb; font-weight:700; position:sticky; top:0; }
+  .top{ display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .top h2{ flex:1; margin:0; }
+  .up{ border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:12px; background:#fff; }
+  .up.x{ opacity:.6; }
+  .up .l1{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .up .dt{ font-weight:800; font-size:16px; }
+  .up .fn{ flex:1; min-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pill{ font-size:12.5px; font-weight:700; border-radius:99px; padding:3px 10px; white-space:nowrap; }
+  .p-wait{ background:var(--wait-soft); color:var(--wait); } .p-in{ background:var(--info-soft); color:var(--info); } .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-x{ background:#eee; color:#777; }
+  .bar{ height:8px; border-radius:99px; background:#f1e7e0; overflow:hidden; margin:11px 0 6px; }
+  .bar i{ display:block; height:100%; background:var(--ok); border-radius:99px; }
+  .l3{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .rows{ margin-top:12px; border-top:1px solid var(--line); padding-top:10px; overflow:auto; max-height:320px; }
+  .rows table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  .rows th{ text-align:left; color:var(--muted); font-weight:600; padding:5px 8px; position:sticky; top:0; background:#fff; }
+  .rows td{ padding:6px 8px; border-top:1px solid #f5ede8; }
+  .rows td.n{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .empty{ text-align:center; padding:44px 10px; color:var(--muted); border:1px dashed var(--line); border-radius:14px; background:#fff; }
+  .how{ list-style:none; margin:16px 0 0; padding:14px 0 0; border-top:1px solid var(--line); font-size:13.5px; color:#5f5552; }
+  .how li{ margin:0 0 6px; }
+  #toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:#2a2426; color:#fff; border-radius:12px; padding:12px 18px; max-width:min(92vw,560px); font-size:14.5px; z-index:50; }
+  .demo{ background:#2a2426; color:#fff; text-align:center; font-size:13.5px; padding:7px 12px; }
+  .ov{ position:fixed; inset:0; background:rgba(42,36,38,.5); display:flex; align-items:center; justify-content:center; padding:18px; z-index:40; }
+  .ov form{ background:#fff; border-radius:16px; padding:22px; width:100%; max-width:380px; }
+  .ov h2{ margin:0 0 4px; font-size:19px; } .ov .f{ margin-top:13px; }
+  @media (max-width:860px){
+    #login{ grid-template-columns:1fr; grid-template-rows:200px 1fr; } .side{ align-items:flex-start; }
+    main{ grid-template-columns:minmax(0,1fr); padding:14px 12px 60px; gap:14px; } .card{ padding:16px; }
+    header .in{ padding:10px 14px; gap:10px; } header img{ height:25px; }
+  }
+</style>
+</head>
+<body>
+<div class="demo" id="demo" hidden>미리보기 화면입니다. 가짜 자료이고 실제로 저장되지 않습니다.</div>
+
+<section id="login" hidden>
+  <div class="pic" role="img" aria-label="다름달음"></div>
+  <div class="side"><form id="lf">
+    <h1>업체 발주</h1>
+    <div class="muted">발주서를 올리고 송장번호를 받아 가세요.</div>
+    <div class="f"><label for="lid">아이디</label><input type="text" id="lid" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div class="f"><label for="lpw">비밀번호</label><input type="password" id="lpw" autocomplete="current-password" required></div>
+    <div class="err" id="lerr" role="alert" hidden></div>
+    <button class="pri" id="lbtn">로그인</button>
+    <p class="muted" style="margin:16px 0 0;">아이디나 비밀번호를 모르시면 다름달음 담당자에게 문의해 주세요.</p>
+  </form></div>
+</section>
+
+<section id="app" hidden>
+  <header><div class="in"><img src="assets/logo-white.png" alt="다름달음"><div class="co" id="co"></div><button class="sm" id="pwbtn">비밀번호 변경</button><button class="sm" id="out">로그아웃</button></div></header>
+  <main>
+    <div class="card">
+      <h2>발주서 올리기</h2>
+      <div class="muted" id="cut"></div>
+      <label style="margin-top:14px;">발송 날짜</label>
+      <div class="days" id="days"></div>
+      <input type="date" id="date" aria-label="발송 날짜 직접 고르기" hidden>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="엑셀 파일 고르기"><b>엑셀 파일을 끌어다 놓으세요</b><span class="muted">눌러서 고를 수도 있습니다 (xlsx, xls, csv)</span></div>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+      <div class="pv" id="pv" hidden></div>
+      <ul class="how">
+        <li>평소 쓰시던 양식 그대로 올리시면 됩니다.</li>
+        <li>접수되기 전에는 직접 취소하고 다시 올릴 수 있습니다.</li>
+        <li>송장번호가 나오면 올리신 양식에 채워서 내려받을 수 있습니다.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="top"><h2>올린 발주서</h2><span class="muted" id="at"></span><button class="sm" id="re">새로고침</button></div>
+      <div id="list"></div>
+    </div>
+  </main>
+</section>
+<div id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script>
+(() => {
+  'use strict';
+  const SB_URL = 'https://rsgbqlrxtexknhsvkroc.supabase.co', SB_KEY = 'sb_publishable_Es6Y1pOe1friYzEnvT0iSw_gqQQvFvJ';
+  const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const show = (id, on) => { $(id).hidden = !on; };
+  let tok = '', me = null, list = [], day = '', picked = null, opened = '', tT = 0;
+  try{ tok = DEMO ? '' : sessionStorage.getItem('vendor_token') || ''; }catch(e){}
+  function toast(m){ $('toast').textContent = m; show('toast', true); clearTimeout(tT); tT = setTimeout(() => show('toast', false), 4200); }
+
+  // ── 서버 (업체 전용 함수만) ──
+  async function rpc(fn, args){
+    if(DEMO) return demo(fn, args);
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if(j && j.error === 'login' && fn !== 'vendor_login'){ setTok(''); go('login'); lerr('로그인 시간이 지났습니다. 다시 로그인해 주세요.'); throw new Error('login'); }
+    return j;
+  }
+  function setTok(t){ tok = t; if(DEMO) return; try{ t ? sessionStorage.setItem('vendor_token', t) : sessionStorage.removeItem('vendor_token'); }catch(e){} }
+  const netFail = e => { if(e && e.message === 'login') return; console.error(e); toast('연결하지 못했습니다. 인터넷을 확인하고 다시 시도해 주세요.'); };
+
+  // ── 로그인 ──
+  function lerr(m){ $('lerr').textContent = m || ''; show('lerr', !!m); }
+  function go(v){ show('login', v === 'login'); show('app', v === 'app'); if(v === 'login'){ list = []; me = null; picked = null; $('pv').innerHTML = ''; show('pv', false); $('list').innerHTML = ''; } }
+  $('lf').addEventListener('submit', async e => {
+    e.preventDefault(); lerr(''); const b = $('lbtn'); b.disabled = true; b.textContent = '확인하는 중…';
+    try{
+      const pw = $('lpw').value, j = await rpc('vendor_login', { p_id: $('lid').value, p_pw: pw });
+      if(j.error) lerr({ locked: '비밀번호를 여러 번 틀려 10분 동안 잠겼습니다. 잠시 뒤 다시 시도해 주세요.', inactive: '사용이 중지된 아이디입니다. 다름달음 담당자에게 문의해 주세요.' }[j.error] || '아이디 또는 비밀번호가 맞지 않습니다.');
+      else { setTok(j.token); me = j.me; $('lpw').value = ''; await enter(); if(me.must_change) pwDialog(true, pw); }
+    }catch(err){ lerr('연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); console.error(err); }
+    b.disabled = false; b.textContent = '로그인';
+  });
+  $('out').addEventListener('click', async () => { try{ await rpc('vendor_logout', { p_token: tok }); }catch(e){} setTok(''); go('login'); });
+  $('pwbtn').addEventListener('click', () => pwDialog(false));
+  function pwDialog(must, old){
+    const o = document.createElement('div'); o.className = 'ov';
+    o.innerHTML = `<form><h2>비밀번호 변경</h2><div class="muted">${must ? '처음 로그인하셨습니다. 새 비밀번호를 정해 주세요.' : '8자 이상으로 정해 주세요.'}</div>
+      ${must ? '' : '<div class="f"><label>지금 비밀번호</label><input type="password" name="o" autocomplete="current-password" required></div>'}
+      <div class="f"><label>새 비밀번호 (8자 이상)</label><input type="password" name="n" autocomplete="new-password" minlength="8" maxlength="72" required></div>
+      <div class="f"><label>새 비밀번호 확인</label><input type="password" name="n2" autocomplete="new-password" required></div>
+      <div class="err" hidden></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">${must ? '' : '<button type="button" data-x>닫기</button>'}<button class="pri">변경</button></div></form>`;
+    const f = o.querySelector('form'), er = m => { const x = o.querySelector('.err'); x.textContent = m; x.hidden = false; };
+    if(!must) o.querySelector('[data-x]').addEventListener('click', () => o.remove());
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); if(f.n.value !== f.n2.value) return er('새 비밀번호 두 칸이 서로 다릅니다.');
+      try{
+        const j = await rpc('vendor_change_pw', { p_token: tok, p_old: must ? old : f.o.value, p_new: f.n.value });
+        if(j.error) return er(j.error === 'old' ? '지금 비밀번호가 맞지 않습니다.' : '8자 이상이고, 지금과 다른 비밀번호로 정해 주세요.');
+        me.must_change = false; o.remove(); toast('비밀번호를 바꿨습니다.');
+      }catch(err){ if(err.message === 'login') o.remove(); else er('연결하지 못했습니다. 다시 시도해 주세요.'); }
+    });
+    document.body.appendChild(o); o.querySelector('input').focus();
+  }
+
+  // ── 날짜 ──
+  const addD = (k, n) => { const d = new Date(k + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const md = k => { const d = new Date(k + 'T00:00:00Z'); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} (${'일월화수목금토'[d.getUTCDay()]})`; };
+  const closed = k => !!(me && k === me.today && me.cutoff && me.now > me.cutoff);
+  const hm = iso => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+  function renderDays(){
+    if(!day || day < me.today || closed(day)) day = closed(me.today) ? addD(me.today, 1) : me.today;
+    const t = me.today, t1 = addD(t, 1), other = day !== t && day !== t1;
+    $('cut').textContent = me.cutoff ? `당일 발송분은 ${me.cutoff}까지 올려 주세요.${closed(t) ? ' 오늘은 마감됐습니다.' : ''}` : '발송 날짜를 고르고 파일을 올려 주세요.';
+    $('days').innerHTML = `<button type="button" data-d="${t}" class="${day === t ? 'on' : ''}"${closed(t) ? ' disabled' : ''}>오늘<small>${closed(t) ? '마감' : md(t)}</small></button><button type="button" data-d="${t1}" class="${day === t1 ? 'on' : ''}">내일<small>${md(t1)}</small></button><button type="button" data-d="" class="${other ? 'on' : ''}">다른 날<small>${other ? md(day) : '7일 이내'}</small></button>`;
+    $('days').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if(b.dataset.d){ day = b.dataset.d; show('date', false); renderDays(); renderPv(); } else { const i = $('date'); i.min = t; i.max = addD(t, 7); i.value = day; show('date', true); i.focus(); } }));
+  }
+  $('date').addEventListener('change', e => { const v = e.target.value; if(v && v >= me.today && v <= addD(me.today, 7) && !closed(v)){ day = v; renderDays(); renderPv(); } else toast('오늘부터 7일 안의 날짜만 고를 수 있습니다.'); });
+
+  // ── 파일 ──
+  const b64 = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
+  const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const full = r => (r || []).some(v => v != null && String(v).trim() !== '');
+  const toAoa = wb => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+  // 머리글 줄: 앞 10줄 중 글자가 든 칸이 가장 많은 첫 줄
+  function headRow(aoa){ let b = 0, n = -1; for(let i = 0; i < Math.min(10, aoa.length); i++){ const c = (aoa[i] || []).filter(v => typeof v === 'string' && v.trim() && !/^\d+$/.test(v.trim())).length; if(c > n){ n = c; b = i; } } return b; }
+  const startOf = (u, aoa) => { const s = u && u.cfg && Number(u.cfg.startRow); return s >= 1 ? s - 1 : headRow(aoa) + 1; };   // 첫 자료 줄 (0부터)
+  async function pick(f){
+    if(!f) return;
+    if(!/\.(xlsx|xls|csv)$/i.test(f.name)) return toast('엑셀 파일(xlsx, xls, csv)만 올릴 수 있습니다.');
+    if(f.size > 3000000) return toast('파일이 너무 큽니다. 3MB 이하로 올려 주세요.');
+    try{
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      let aoa; try{ aoa = toAoa(XLSX.read(u8, { type: 'array' })); }catch(e){ return toast(/password|encrypt/i.test(e.message || '') || (u8[0] === 0xD0 && /\.xlsx$/i.test(f.name)) ? '암호가 걸린 파일입니다. 암호를 풀고 다시 올려 주세요.' : '파일을 읽지 못했습니다. 엑셀에서 다시 저장한 뒤 올려 주세요.'); }
+      const h = headRow(aoa), n = aoa.slice(h + 1).filter(full).length;
+      if(!n) return toast('주문이 들어 있지 않은 파일입니다. 첫 번째 시트를 확인해 주세요.');
+      picked = { name: f.name, u8, aoa, h, n }; renderPv(); $('pv').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }catch(e){ console.error(e); toast('파일을 읽지 못했습니다.'); }
+  }
+  function renderPv(){
+    show('pv', !!picked); if(!picked) return;
+    const p = picked, rows = [p.aoa[p.h], ...p.aoa.slice(p.h + 1).filter(full).slice(0, 5)], w = Math.min(20, Math.max(...rows.map(r => r.length)));
+    $('pv').innerHTML = `<div><b>${esc(p.name)}</b></div><div class="muted">${md(day)} 발송, 주문 ${p.n}줄${p.n > 5 ? ' (앞 5줄만 보입니다)' : ''}</div>
+      <div class="pvt"><table>${rows.map((r, i) => `<tr class="${i ? '' : 'h'}">${Array.from({ length: w }, (_, c) => `<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</table></div>
+      <label for="note">전달 사항 (선택)</label><input type="text" id="note" maxlength="300" value="${esc(p.note || '')}">
+      <div style="display:flex;gap:8px;margin-top:12px;"><button type="button" id="no">취소</button><button type="button" class="pri" id="yes" style="flex:1;">${md(day)} 발주로 올리기</button></div>`;
+    $('note').addEventListener('input', e => { p.note = e.target.value; });
+    $('no').addEventListener('click', () => { picked = null; renderPv(); });
+    $('yes').addEventListener('click', upload);
+  }
+  async function upload(){
+    if(me.must_change) return pwDialog(false);
+    const b = $('yes'), p = picked; b.disabled = true; b.textContent = '올리는 중…';
+    try{
+      const j = await rpc('vendor_upload', { p_token: tok, p_date: day, p_name: p.name, p_b64: b64(p.u8), p_rows: p.n, p_note: p.note || '' });
+      if(j.error){
+        toast({ cutoff: '당일 발송분이 마감됐습니다. 다른 날짜를 골라 주세요.', date: '오늘부터 7일 안의 날짜만 고를 수 있습니다.', dup: '같은 날짜에 같은 파일을 이미 올리셨습니다.', many: '하루에 올릴 수 있는 횟수를 넘었습니다. 담당자에게 문의해 주세요.', size: '파일이 너무 큽니다. 3MB 이하로 올려 주세요.', type: '엑셀 파일만 올릴 수 있습니다.', pw: '먼저 비밀번호를 바꿔 주세요.' }[j.error] || '올리지 못했습니다. 다시 시도해 주세요.');
+        await load(); return renderPv();
+      }
+      picked = null; renderPv(); await load(); toast('발주서를 올렸습니다. 접수되면 상태가 바뀝니다.');
+    }catch(e){ netFail(e); if(picked) renderPv(); }
+  }
+  const drop = $('drop');
+  drop.addEventListener('click', () => $('file').click());
+  drop.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); $('file').click(); } });
+  ['dragover', 'dragenter'].forEach(k => drop.addEventListener(k, e => { e.preventDefault(); drop.classList.add('over'); }));
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); pick(e.dataTransfer.files[0]); });
+  $('file').addEventListener('change', e => { pick(e.target.files[0]); e.target.value = ''; });
+
+  // ── 목록 ──
+  const trk = u => (u.tracking && u.tracking.t) || {}, held = u => (u.tracking && u.tracking.h) || [];
+  async function load(){
+    const j = await rpc('vendor_list', { p_token: tok }); me = j.me; list = j.list || [];
+    $('co').textContent = me.company; $('at').textContent = me.now + ' 기준'; renderDays(); renderList();
+  }
+  function renderList(){
+    if(!list.length){ $('list').innerHTML = '<div class="empty">아직 올린 발주서가 없습니다.<br>왼쪽에서 발송 날짜를 고르고 엑셀을 올려 주세요.</div>'; return; }
+    $('list').innerHTML = list.map(u => {
+      const n = Object.keys(trk(u)).length, tot = Math.max(u.row_count, n), all = n && n >= tot;
+      const st = u.canceled ? ['p-x', '취소함'] : !u.imported ? ['p-wait', '접수 대기'] : all ? ['p-ok', '송장 등록 완료'] : n ? ['p-in', `송장 ${n}/${tot}`] : ['p-in', '접수 완료'];
+      return `<div class="up${u.canceled ? ' x' : ''}"><div class="l1"><span class="dt">${md(u.ship_date)}</span><span class="fn" title="${esc(u.file_name)}">${esc(u.file_name)}</span><span class="pill ${st[0]}">${st[1]}</span></div>
+        <div class="muted">주문 ${u.row_count}줄, ${hm(u.uploaded_at)}에 올림${u.note ? `<br>전달 사항: ${esc(u.note)}` : ''}</div>
+        ${u.canceled || !u.imported ? '' : `<div class="bar"><i style="width:${Math.round(n / tot * 100)}%"></i></div><div class="muted">${n ? `송장번호 ${n}줄 등록${u.tracked_at ? ` (${hm(u.tracked_at)})` : ''}` : '송장번호가 나오면 여기에 자동으로 표시됩니다.'}${held(u).length ? `, 확인 중인 주문 ${held(u).length}줄` : ''}</div>`}
+        ${u.canceled ? '' : `<div class="l3">${u.imported ? `<button class="sm ${n ? 'pri' : ''}" data-dl="${u.id}"${n && u.has_file ? '' : ' disabled'}>송장 채운 엑셀 받기</button><button class="sm" data-op="${u.id}"${u.has_file ? '' : ' disabled'}>${opened === u.id ? '접기' : '주문별 송장 보기'}</button>` : `<button class="sm" data-op="${u.id}">${opened === u.id ? '접기' : '내용 보기'}</button><button class="sm" data-cx="${u.id}">올리기 취소</button>`}</div>`}
+        <div class="rows" data-rows="${u.id}" hidden></div></div>`;
+    }).join('');
+    const on = (k, fn) => $('list').querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener('click', () => fn(list.find(u => u.id === b.getAttribute('data-' + k)), b)));
+    on('dl', download); on('op', u => { opened = opened === u.id ? '' : u.id; renderList(); });
+    on('cx', async u => {
+      if(!confirm(`${md(u.ship_date)} 발주서 「${u.file_name}」을 취소할까요?`)) return;
+      try{ const j = await rpc('vendor_cancel', { p_token: tok, p_id: u.id }); toast(j.error ? '이미 접수된 발주서라 취소할 수 없습니다. 다름달음 담당자에게 연락해 주세요.' : '취소했습니다.'); await load(); }catch(e){ netFail(e); }
+    });
+    if(opened){ const u = list.find(x => x.id === opened); if(u) rowsOf(u).catch(netFail); }
+  }
+  const files = new Map();
+  async function fileOf(u){
+    if(files.has(u.id)) return files.get(u.id);
+    const j = await rpc('vendor_file', { p_token: tok, p_id: u.id }); if(!j.b64){ toast('보관 기간(30일)이 지난 파일입니다.'); return null; }
+    const v = unb64(j.b64); files.set(u.id, v); return v;
+  }
+  async function rowsOf(u){
+    const box = $('list').querySelector(`[data-rows="${u.id}"]`); if(!box) return; box.hidden = false; box.textContent = '불러오는 중…';
+    const f = await fileOf(u); if(!f){ box.hidden = true; return; }
+    const aoa = toAoa(XLSX.read(f, { type: 'array' })), s = startOf(u, aoa), h = (aoa[Math.max(0, s - 1)] || []).map(v => String(v ?? '').replace(/\s+/g, ''));
+    const col = re => h.findIndex(v => re.test(v)), cs = [['주문번호', col(/주문번호/)], ['받는 분', col(/수령|수취인|받는|수하인/)], ['상품', col(/상품명|품목|품명|상품/)]].filter(c => c[1] >= 0);
+    const T = trk(u), H = new Set(held(u).map(Number));
+    box.innerHTML = `<table><tr>${cs.map(c => `<th>${c[0]}</th>`).join('')}<th>송장번호</th></tr>${aoa.map((r, i) => i < s || !full(r) ? '' : `<tr>${cs.map(c => `<td>${esc(r[c[1]])}</td>`).join('')}<td class="n">${T[i] ? `<b>${esc(T[i])}</b>` : `<span class="muted">${H.has(i) ? '확인 중' : '대기'}</span>`}</td></tr>`).join('')}</table>`;
+  }
+  // 올린 원본에 송장번호만 채워 내려받기 (칸 위치 · 숫자 형식은 원본 그대로)
+  const L2I = L => { let n = 0; for(const c of String(L || '').trim().toUpperCase()){ if(c < 'A' || c > 'Z') return -1; n = n * 26 + c.charCodeAt(0) - 64; } return n - 1; };
+  function fill(u, f){
+    const wb = XLSX.read(f, { type: 'array', cellNF: true, cellStyles: true }), ws = wb.Sheets[wb.SheetNames[0]], aoa = toAoa(wb), rg = XLSX.utils.decode_range(ws['!ref']), s = startOf(u, aoa), h = Math.max(0, s - 1), c = u.cfg || {};
+    const put = (r, cc, v) => { ws[XLSX.utils.encode_cell({ r: r + rg.s.r, c: cc + rg.s.c })] = { t: 's', v: String(v) }; if(cc + rg.s.c > rg.e.c) rg.e.c = cc + rg.s.c; };
+    const hd = (aoa[h] || []).map(v => String(v ?? '').replace(/\s+/g, ''));
+    let tc = L2I(c.trackCol); if(tc < 0) tc = hd.findIndex(v => /^(운송장|송장)(번호)?$|운송장번호|송장번호/.test(v));
+    if(tc < 0){ tc = rg.e.c - rg.s.c + 1; if(s > 0) put(h, tc, '운송장번호'); }
+    const cc = L2I(c.courierCol); let n = 0;
+    Object.entries(trk(u)).forEach(([r, no]) => { r = Number(r); if(!(r >= s) || !no) return; put(r, tc, no); if(cc >= 0 && cc !== tc && c.courierName) put(r, cc, c.courierName); n++; });
+    ws['!ref'] = XLSX.utils.encode_range(rg);
+    return { wb, n };
+  }
+  async function download(u, b){
+    b.disabled = true;
+    try{ const f = await fileOf(u); if(f){ const o = fill(u, f); XLSX.writeFile(o.wb, u.file_name.replace(/\.(xlsx|xls|csv)$/i, '') + '_송장.xlsx', { bookType: 'xlsx' }); toast(`송장번호 ${o.n}줄을 채운 엑셀을 받았습니다.`); } }catch(e){ netFail(e); }
+    b.disabled = false;
+  }
+  $('re').addEventListener('click', () => load().then(() => toast('최신 상태입니다.')).catch(netFail));
+  async function enter(){ go('app'); await load(); }
+  setInterval(() => { if(tok && me && !document.hidden && !document.querySelector('.ov')) load().catch(() => {}); }, 60000);
+
+  // ── 미리보기용 가짜 서버 ──
+  const DM = { list: null, pw: false };
+  function demo(fn, a){
+    const now = new Date(Date.now() + 9 * 36e5).toISOString(), t = now.slice(0, 10), m = { company: '예시마켓', login_id: 'sample', must_change: false, cutoff: '', today: t, now: now.slice(11, 16) };
+    const mk = rows => { const ws = XLSX.utils.aoa_to_sheet([['주문번호', '수령인', '연락처', '주소', '상품명', '수량', '택배사', '운송장번호'], ...rows]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '주문'); return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }); };
+    if(!DM.list){
+      const R = (p, n) => Array.from({ length: n }, (_, i) => [`${p}-${String(i + 1).padStart(4, '0')}`, ['김하나', '이두리', '박세찬', '최네온', '정다섯', '강여섯'][i % 6], '010-0000-0000', '경기도 예시시 예시로 ' + (i + 1), ['스테비아 토마토 500g 4팩', '망고향 토마토 500g 4팩', '자몽향 토마토 500g 4팩'][i % 3], 1, '', '']);
+      const T = (n, b) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, String(b + i)])), c = { startRow: 2, trackCol: 'H', courierCol: 'G', courierName: 'CJ대한통운' }, iso = h => new Date(Date.now() - h * 36e5).toISOString();
+      DM.list = [
+        { id: 'd1', ship_date: addD(t, 1), file_name: '예시마켓_발주서_내일.xlsx', row_count: 8, uploaded_at: iso(.3), canceled: false, imported: false, has_file: true, b: mk(R('C', 8)) },
+        { id: 'd2', ship_date: t, file_name: '예시마켓_발주서.xlsx', row_count: 12, note: '3번째 주문은 선물 포장 부탁드립니다', uploaded_at: iso(3), canceled: false, imported: true, has_file: true, cfg: c, tracking: { t: T(9, 600000000001), h: [11] }, tracked_at: iso(.5), b: mk(R('B', 12)) },
+        { id: 'd3', ship_date: addD(t, -1), file_name: '예시마켓_발주서_어제.xlsx', row_count: 6, uploaded_at: iso(27), canceled: false, imported: true, has_file: true, cfg: c, tracking: { t: T(6, 500000000001), h: [] }, tracked_at: iso(22), b: mk(R('A', 6)) }];
+    }
+    if(fn === 'vendor_login') return { token: 'demo', me: m };
+    if(fn === 'vendor_me') return { me: m };
+    if(fn === 'vendor_list') return { me: m, list: DM.list.map(({ b, ...u }) => ({ ...u })) };
+    if(fn === 'vendor_file') return { b64: DM.list.find(u => u.id === a.p_id).b };
+    if(fn === 'vendor_cancel'){ DM.list.find(u => u.id === a.p_id).canceled = true; return { ok: true }; }
+    if(fn === 'vendor_upload'){ if(DM.list.some(u => u.b === a.p_b64 && u.ship_date === a.p_date && !u.canceled)) return { error: 'dup' }; DM.list.unshift({ id: 'n' + Date.now(), ship_date: a.p_date, file_name: a.p_name, row_count: a.p_rows, note: a.p_note, uploaded_at: new Date().toISOString(), canceled: false, imported: false, has_file: true, b: a.p_b64 }); return { ok: true }; }
+    return { ok: true };
+  }
+  window.__v = { fill, toAoa, startOf, pick };
+
+  // ── 시작 ──
+  show('demo', DEMO);
+  if(DEMO){ $('lid').value = 'sample'; $('lpw').value = 'preview'; }
+  if(tok) enter().then(() => { if(me.must_change) pwDialog(false); }).catch(e => { if(e.message !== 'login'){ go('login'); lerr('연결하지 못했습니다. 다시 로그인해 주세요.'); } }); else go('login');
+})();
+</script>
+</body>
+</html>
