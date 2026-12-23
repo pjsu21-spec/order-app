@@ -4559,7 +4559,7 @@ window.ppOpenWrite = () => { window.ppWriteUntil = Date.now() + 60000; };
           { status: 403, headers: { 'Content-Type': 'application/json', 'X-Readonly-Guard': '1' } }
         ));
       }
-      if (typeof input === 'string' && url.startsWith(REST) && !url.startsWith(REST + 'rpc/')) {
+      if (typeof input === 'string' && url.startsWith(REST) && (!url.startsWith(REST + 'rpc/') || url.startsWith(REST + 'rpc/app_vendor_'))) {   // 업체 아이디 관리 함수는 토큰을 헤더로 확인
         tok = appToken();
         if (tok) init = withToken(init, tok);
       }
