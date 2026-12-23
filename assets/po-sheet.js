@@ -5,6 +5,7 @@
   'use strict';
   const CI = s => s.split('').reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0);
   const CL = n => { let s = ''; while(n > 0){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const colL = CL;
   const R2 = v => Math.round((Number(v) || 0) * 100) / 100;
   const LASTC = 42;   // AP
   // 품목 열 묶음 (서식과 같음): 머리글 '총수량' 글자 칸·단위
@@ -26,12 +27,87 @@
   ];
   const WD = '일월화수목금토';
 
+  // ── 품목 칸 구성 (12/23: 엑셀 서식 대신 프로그램 안 '집계표 품목 설정'에서) ──
+  //  layout = { groups: [{ id, name, unit: '박스'|'팩'|'병', fill, gap(앞에 사이 칸), cols: [{ k(칸 열쇠, 열 글자 모양), name, fill, line(제품별 수량 줄), raw(원물 이름), kg(박스·팩·병 1개당) }] }] }
+  //  칸 열쇠는 예전 서식의 열 글자를 그대로 이어 씀(sku-column-map 값과 같음). 새 칸은 'BA'부터. 실제 엑셀 열은 순서대로 다시 매김
+  const BASE_GAP = { U: 'T', Y: 'X', AC: 'AB', AJ: 'AI' };
+  const BASE_RAW = { 스테비아: '토마토', 망고향: '토마토', 자몽향: '토마토', 복숭아향: '토마토', 투래곤후르츠: '용과', '왓더넛츠(검은콩)': '검은콩', '왓더넛츠(아몬드)': '아몬드', 포도쉐킷: '포도' };
+  const BASE_LAYOUT = { base: true, groups: GROUPS.map(G => ({ id: 'g' + G.cols[0], name: '', unit: G.unit, fill: '', gap: !!BASE_GAP[G.cols[0]], cols: G.cols.map(k => {
+    const L = LINES.find(x => [...(x.box || []), ...(x.pack || []), ...(x.bottle || [])].includes(k));
+    return { k, name: '', fill: '', line: L ? L.label : '', raw: L ? BASE_RAW[L.label] : '', kg: L ? ((L.box || []).includes(k) ? L.kg : 0.15) : 0 };
+  }) })) };
+  const LEFT = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'], RIGHT = ['AK', 'AL', 'AM', 'AN', 'AO', 'AP'];
+  const TPL_SRC = { 박스: ['J', 'K', 'M'], 팩: ['AC', 'AD', 'AF'], 병: ['Y', 'Z', 'AA'] };   // 새 칸 모양의 본: [묶음 첫 칸, 가운데, 끝 칸]
+  const posOf = (i, n) => n === 1 ? 'one' : i === 0 ? 'first' : i === n - 1 ? 'last' : 'mid';
+  // 그날 표의 열 순서와, 열마다 어느 기본 칸의 모양을 쓸지
+  function plan(layout){
+    const LY = layout && Array.isArray(layout.groups) ? layout : BASE_LAYOUT;
+    const groups = LY.groups.filter(G => G.cols && G.cols.length).map(G => ({ G, cols: G.cols.map(c => c.k), cell: G.cols[0].k + '7', unit: TPL_SRC[G.unit] ? G.unit : '박스' }));
+    const order = LEFT.slice(), src = {}, gaps = [];
+    let seg = [], zn = 0; const usedGap = new Set();
+    LEFT.concat(RIGHT).forEach(c => { src[c] = { from: c }; });
+    groups.forEach((g, gi) => {
+      if(gi && g.G.gap !== false){
+        let k = BASE_GAP[g.cols[0]]; if(!k || usedGap.has(k)) k = 'Z' + String.fromCharCode(65 + (zn++ % 26)) + (zn > 26 ? 'Z' : 'A');
+        usedGap.add(k); order.push(k); src[k] = { from: ['T', 'X', 'AB', 'AI'].includes(k) ? k : 'X' }; gaps.push({ k, before: seg }); seg = [];
+      }
+      const base = GROUPS.find(b => b.cols.includes(g.cols[0]));
+      const same = base && base.unit === g.unit && base.cols.join() === g.cols.join();
+      g.cols.forEach((k, i) => {
+        order.push(k); seg.push(k);
+        const pos = posOf(i, g.cols.length), b = GROUPS.find(x => x.cols.includes(k)), t = TPL_SRC[g.unit];
+        if(same || (b && b.unit === g.unit && posOf(b.cols.indexOf(k), b.cols.length) === pos)) src[k] = { from: k };
+        else if(pos === 'one') src[k] = { from: t[0], right: t[2] };
+        else src[k] = { from: pos === 'first' ? t[0] : pos === 'last' ? t[2] : t[1] };
+        src[k].prod = true;
+      });
+    });
+    gaps.push({ k: 'AK', before: seg });
+    order.push(...RIGHT);
+    const prod = groups.flatMap(g => g.cols);
+    return { LY, groups, order, src, gaps, prod, info: Object.fromEntries(LY.groups.flatMap(G => (G.cols || []).map(c => [c.k, c]))), identity: order.join() === IDENT };
+  }
+  const IDENT = Array.from({ length: LASTC }, (_, i) => CL(i + 1)).join();
+  // 기본 모양(PO_BASE)을 이 열 순서에 맞춘 사본
+  function baseFor(P){
+    const B = window.PO_BASE;
+    const sty = i => (i != null && typeof i === 'object') ? i : B.styles[i];
+    const ref = (x, k) => x && P.src[k].prod ? k + String(x).replace(/^[A-Z]+/, '') : x;   // 켜짐 조건은 늘 자기 칸
+    const mix = (a, b) => { if(a == null) return a; const o = Object.assign({}, sty(a)); o.bd = o.bd.slice(); o.bd[1] = (b != null ? sty(b).bd : o.bd)[1]; return o; };
+    const rows = list => list.map(row => {
+      const by = Object.fromEntries(row.cells.map(c => [c[0], c]));
+      return Object.assign({}, row, { cells: P.order.map(k => { const S = P.src[k], c = by[S.from]; if(!c) return null; const z = S.right && by[S.right]; const own = S.from === k;
+        return [k, z ? mix(c[1], z[1]) : c[1], S.prod && !own && typeof c[2] === 'string' ? '' : c[2], z ? mix(c[3], z[3] != null ? z[3] : z[1]) : c[3], ref(c[4], k)]; }).filter(Boolean) });
+    });
+    const vec = v0 => { const o = {}; P.order.forEach(k => { const S = P.src[k], c = v0[S.from]; if(!c) return; const z = S.right && v0[S.right]; o[k] = z ? [mix(c[0], z[0]), mix(c[1], z[1] != null ? z[1] : z[0]), ref(c[2], k)] : [c[0], c[1], ref(c[2], k)]; }); return o; };
+    // 병합: 품목 칸 밖은 그대로, 품목 칸은 칸·묶음마다 다시
+    const merges = (list, head) => {
+      const fixed = new Set(LEFT.concat(RIGHT)), out = [], per = {};
+      list.forEach(x => { const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(x); if(fixed.has(m[1])) out.push(x); else if(m[1] === m[3] && !(head && +m[2] < 15)) (per[m[1]] = per[m[1]] || []).push([m[2], m[4]]); });
+      P.prod.forEach(k => (per[P.src[k].from] || []).forEach(([a, b]) => out.push(k + a + ':' + k + b)));
+      if(head) P.groups.forEach(g => { const a = g.cols[0], b = g.cols[g.cols.length - 1]; out.push(a + '3:' + b + '6', a + '7:' + b + '14'); });
+      return out;
+    };
+    return Object.assign({}, B, {
+      cols: P.order.map(k => B.cols[CI(P.src[k].from) - 1]),
+      header: Object.assign({}, B.header, { rows: rows(B.header.rows), merges: merges(B.header.merges, true) }),
+      disp: Object.assign({}, B.disp, { head: Object.assign({}, B.disp.head, { rows: rows(B.disp.head.rows), merges: merges(B.disp.head.merges, false) }), first: vec(B.disp.first), mid: vec(B.disp.mid), last: vec(B.disp.last) }),
+      tpl: Object.fromEntries(Object.entries(B.tpl).map(([k, v]) => [k, vec(v)]))
+    });
+  }
+  // 원물 사용량 글자: 원물 이름별 kg (칸 순서대로)
+  function rawTotals(layout, col15){
+    const m = new Map();
+    ((layout && layout.groups) || BASE_LAYOUT.groups).forEach(G => (G.cols || []).forEach(c => { if(c.raw) m.set(c.raw, (m.get(c.raw) || 0) + (Number((col15 || {})[c.k]) || 0) * (Number(c.kg) || 0)); }));
+    return [...m.entries()].map(([name, kg]) => ({ name, kg: R2(kg + 1e-7) }));
+  }
+
   // ── 표(grid) ──
   function Grid(){ this.rows = []; this.merges = []; this.cols = []; }
   Grid.prototype.row = function(r){ return this.rows[r] || (this.rows[r] = { h: 15, hidden: false, cells: {} }); };
   Grid.prototype.set = function(r, col, v, st){ this.row(r).cells[col] = { v: v == null ? '' : v, st }; };
   Grid.prototype.merge = function(a, b){ if(a !== b) this.merges.push(a + ':' + b); };
-  const style = i => window.PO_BASE.styles[i];
+  const style = i => (i != null && typeof i === 'object') ? i : window.PO_BASE.styles[i];
   const withBd = (s, t, b) => { const o = Object.assign({}, s); o.bd = s.bd.slice(); if(t !== undefined) o.bd[2] = t; if(b !== undefined) o.bd[3] = b; return o; };
   const withFill = (s, fill, fc, bold) => { const o = Object.assign({}, s); if(fill) o.fill = fill.toUpperCase(); if(fc) o.fc = fc.toUpperCase(); if(bold) o.b = 1; return o; };
   // 칸 스타일 고르기: [기본, 켜짐(값>0), 조건 칸]
@@ -50,38 +126,53 @@
   }
 
   function build(m){
-    const B = window.PO_BASE, g = new Grid();
+    const P = plan(m.layout), B = baseFor(P), g = new Grid();
+    // 이 표의 품목 칸 (아래 코드는 칸 열쇠로 쓰고, 끝에서 실제 엑셀 열 글자로 바꿈)
+    const PROD_COLS = P.prod, GROUPS = P.groups, colsOf = u => P.groups.filter(x => u.includes(x.unit)).flatMap(x => x.cols);
+    const BOX_COLS = colsOf(['박스']), PACK_COLS = colsOf(['팩', '병']), BTL_COLS = colsOf(['병']), LASTC = P.order.length;
+    const CI = k => P.order.indexOf(k) + 1, CL = n => P.order[n - 1];
+    const per = c => { const v = Number((m.perByCol || {})[c]); return v > 0 ? v : 4; };   // 1박스 = 몇 팩
     const rules = m.rules || { text: B.textRules, name: B.nameRules.map(x => ({ target: 'name', kw: x.kw, fill: x.fill })) };
     const allRules = [...(rules.text || []), ...(rules.name || [])];
-    g.cols = B.cols.map(w => ({ w, hidden: false }));
+    g.cols = B.cols.map(w => ({ w, w0: w, hidden: false })); g.lastC = LASTC;
     const col15 = m.col15 || {};
     const vals = {};   // 서식 주소 → 값 (머리글 조건부 색 판단용)
     // ── 1) 머리글 1~18행 ──
     const sumC = (cs, src) => R2((cs || []).reduce((a, c) => a + (Number((src || col15)[c]) || 0), 0));
-    const boxesAll = sumC(BOX_COLS), packsAll = R2(boxesAll * 4 + sumC(PACK_COLS));
+    const boxesAll = sumC(BOX_COLS), packsAll = R2(BOX_COLS.reduce((a, c) => a + (Number(col15[c]) || 0) * per(c), 0) + sumC(PACK_COLS));
     // 1박스 = 1개 품목(예: 찰토리 2.5kg — SKU 박스입수 1)만 든 팩 열: '박스'로 보이고 총 박스에 더함 (팩 수는 그대로 1개씩)
     const ONE = (m.oneCols || []).filter(c => PACK_COLS.includes(c));
     vals.G15 = m.totPacks != null ? m.totPacks : packsAll; vals.H15 = R2(boxesAll + sumC(ONE));
-    PROD_COLS.forEach(c => { vals[c + '15'] = R2(col15[c]); vals[c + '16'] = PACK_COLS.includes(c) ? R2(col15[c]) : R2((col15[c] || 0) * 4); });
+    PROD_COLS.forEach(c => { vals[c + '15'] = R2(col15[c]); vals[c + '16'] = PACK_COLS.includes(c) ? R2(col15[c]) : R2((col15[c] || 0) * per(c)); });
     const dyn = {};
     const d = new Date(m.date + 'T00:00:00');
     dyn.B2 = { n: Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000), date: m.date };
     dyn.D2 = '(' + WD[d.getDay()] + ')';
     const c15 = c => Number(col15[c]) || 0;
-    dyn.D3 = ` ◇토마토 : ${R2((sumC(['J', 'K', 'L', 'M']) + sumC(['N', 'O', 'P', 'Q'])) * 2 + sumC(['AC', 'AD', 'AE', 'AF']) * 0.15)}kg    ◇포도 : ${R2((c15('R') + c15('S')) * 1.8 + (c15('AG') + c15('AH')) * 0.15)}kg    ◇용과 : ${R2(c15('U') * 1.8)}kg`;
-    dyn.D4 = ` ◇검은콩 : ${R2(c15('Y') * 0.15)}kg    ◇아몬드 : ${R2(c15('Z') * 0.15)}kg`;
+    { const RT = rawTotals(P.LY, col15), t = l => l.map(x => ` ◇${x.name} : ${x.kg}kg`).join('   '); dyn.D3 = t(RT.slice(0, 3)); dyn.D4 = t(RT.slice(3)); }
     // 품목 색: 설정에 올린 발주취합 서식의 품목 열 색(m.colFill, 열 → '#RRGGBB') · 묶음 머리글 색(m.groupFillByCol) — 없으면 기본 서식 색 그대로
     const CF = m.colFill || {}, GFC = m.groupFillByCol || {}, GF = {};
     GROUPS.forEach(G => { const k = G.cols.find(c => c15(c) > 0 && GFC[c]) || G.cols.find(c => GFC[c]); if(k) G.cols.forEach(c => { GF[c] = GFC[k]; }); });
-    const hideRows = new Set();
-    LINES.forEach(L => {
-      const stock = sumC(L.box || L.bottle, m.stockByCol || {});
-      let text, used;
-      if(L.bottle){ const n = sumC(L.bottle); used = n; text = `□${L.label} : ${n}병   [${R2(n * 0.15)}kg]`; }
-      else { const bx = sumC(L.box), pk = sumC(L.pack); used = bx + pk; text = `□${L.label} : ${bx}박스(${R2(bx * 4 + pk)}팩)   [${R2(bx * L.kg + pk * 0.15)}kg]`; }
-      dyn['B' + L.r] = text; dyn['G' + L.r] = stock || ''; dyn['H' + L.r] = R2(stock - sumC(L.box || L.bottle) - sumC(L.box || L.bottle, m.smpUseByCol || {}));   // 전날 생산 샘플이 오늘 재고에서 나감
-      if(!(stock > 0) && !(used > 0)) hideRows.add(L.r);
-    });
+    // 제품별 수량 줄 (6~13행): 칸 설정의 '제품 줄' 이름별. 기본 제품은 예전 줄 자리에, 새 제품은 안 쓰는 줄 자리에
+    const hideRows = new Set(), lineFill = {};
+    { const byLine = new Map();
+      GROUPS.forEach(G => G.cols.forEach(c => { const x = P.info[c], n = x && String(x.line || '').trim(); if(!n) return; if(!byLine.has(n)) byLine.set(n, []); byLine.get(n).push({ c, unit: G.unit, kg: Number(x.kg) || 0, fill: x.fill }); }));
+      const rowsAll = LINES.map(L => L.r), freeRows = new Set(rowsAll), put = [];
+      byLine.forEach((cs, label) => {
+        const bx = cs.filter(x => x.unit === '박스').map(x => x.c), pk = cs.filter(x => x.unit === '팩').map(x => x.c), bt = cs.filter(x => x.unit === '병').map(x => x.c);
+        const main = bx.length ? bx : pk.length ? pk : bt, stock = sumC(main, m.stockByCol || {}), used = sumC(cs.map(x => x.c)), kg = R2(cs.reduce((a, x) => a + (Number(col15[x.c]) || 0) * x.kg, 0));
+        const packs = R2(bx.reduce((a, c) => a + (Number(col15[c]) || 0) * per(c), 0) + sumC(pk));
+        const text = `□${label} : ${bx.length ? `${sumC(bx)}박스(${packs}팩)` : pk.length ? `${packs}팩` : `${sumC(bt)}병`}` + (kg || cs.some(x => x.kg) ? `   [${kg}kg]` : '');
+        const base = LINES.find(L => L.label === label);
+        put.push({ label, text, stock, left: R2(stock - sumC(main) - sumC(main, m.smpUseByCol || {})), on: stock > 0 || used > 0, r: base ? base.r : 0, fill: (cs.find(x => x.fill) || {}).fill });   // 전날 생산 샘플이 오늘 재고에서 나감
+      });
+      put.filter(x => x.r && x.on).forEach(x => freeRows.delete(x.r));
+      const over = [];
+      put.filter(x => x.on && !x.r).forEach(x => { const f = [...freeRows][0]; if(f == null){ over.push(x); return; } freeRows.delete(f); x.r = f; if(x.fill) lineFill[f] = x.fill; });
+      put.filter(x => x.on && x.r).forEach(x => { dyn['B' + x.r] = x.text; dyn['G' + x.r] = x.stock || ''; dyn['H' + x.r] = x.left; });
+      freeRows.forEach(f => { hideRows.add(f); dyn['B' + f] = ''; dyn['G' + f] = ''; dyn['H' + f] = ''; });
+      if(over.length) dyn.D4 += '   ' + over.map(x => x.text).join('  ');   // 줄이 모자라면(9가지 이상) 위 글자 줄에
+    }
     GROUPS.forEach(G => { const used = G.cols.filter(c => c15(c) > 0); dyn[G.cell] = `총수량 : ${sumC(G.cols)}${used.length && used.every(c => ONE.includes(c)) ? '박스' : G.unit}`; });
     dyn.G15 = vals.G15; dyn.H15 = vals.H15;
     PROD_COLS.forEach(c => { dyn[c + '15'] = vals[c + '15']; dyn[c + '16'] = vals[c + '16']; });
@@ -95,6 +186,7 @@
         const onNow = on != null && (ref ? Number(vals[ref]) > 0 : Number(typeof val === 'object' ? 0 : val) > 0);
         let s = on != null ? style(onNow ? on : st) : style(st);
         if(onNow && CF[col]) s = withFill(s, CF[col]);
+        if(col === 'B' && lineFill[row.r]) s = withFill(s, lineFill[row.r]);
         if(row.r >= 3 && row.r <= 6 && GF[col] && s.fill) s = withFill(s, GF[col]);
         g.set(row.r, col, val, s);
       });
@@ -105,12 +197,7 @@
     const pendQ = {}; (m.pend || []).forEach(x => Object.entries(x.qty || {}).forEach(([c, v]) => { pendQ[c] = (pendQ[c] || 0) + (Number(v) || 0); }));
     const vis = c => c15(c) > 0 || pendQ[c] > 0;
     PROD_COLS.forEach(c => { g.cols[CI(c) - 1].hidden = !vis(c); });
-    const any = cs => cs.some(vis);
-    const set = (c, on) => { g.cols[CI(c) - 1].hidden = !on; };
-    set('T', any(['J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S']) && any(['U', 'V', 'W', 'Y', 'Z', 'AA', 'AC', 'AD', 'AE', 'AF', 'AG', 'AH', 'AJ']));
-    set('X', any(['U', 'V', 'W']) && any(['Y', 'Z', 'AA', 'AC', 'AD', 'AE', 'AF', 'AG', 'AH', 'AJ']));
-    set('AB', any(['Y', 'Z', 'AA']) && any(['AC', 'AD', 'AE', 'AF', 'AG', 'AH', 'AJ']));
-    set('AK', vis('AJ'));
+    P.gaps.forEach((G, i) => { g.cols[CI(G.k) - 1].hidden = !(G.before.some(vis) && (G.k === 'AK' || P.gaps.slice(i + 1).some(x => x.before.some(vis)))); });
     // 손으로 쓰던 계산 칸(AQ 이후)은 넣지 않음 → 열 목록도 AP까지
 
     // ── 2) 업체 줄 ──
@@ -125,7 +212,7 @@
         let val = v[col]; if(val === undefined) val = '';
         let s = pick(spec, val);
         if(CF[col] && spec && spec[1] != null && !spec[2] && Number(val) > 0) s = withFill(s, CF[col]);   // 서식의 품목 열 색
-        if(typeof val === 'number' && val && PACK_COLS.includes(col) && !ONE.includes(col)) s = Object.assign({}, s, { nf: ['Y', 'Z', 'AA'].includes(col) ? 'General"병"' : 'General"팩"' });   // 팩·병으로 세는 칸: 숫자 옆에 단위
+        if(typeof val === 'number' && val && PACK_COLS.includes(col) && !ONE.includes(col)) s = Object.assign({}, s, { nf: BTL_COLS.includes(col) ? 'General"병"' : 'General"팩"' });   // 팩·병으로 세는 칸: 숫자 옆에 단위
         if(pos && pos.lines){   // 업체 줄: 묶음 경계는 굵은 선, 안쪽은 얇은 선
           if(col === 'B' && !pos.noB) s = withBd(s, pos.blockStart ? 'medium' : '', pos.blockEnd ? 'medium' : '');
           else if(col === 'C' && pos.cGroup) s = withBd(s, pos.cStart ? 'medium' : '', pos.cEnd ? 'medium' : '');
@@ -219,11 +306,11 @@
     if(disp.length){
       const head0 = r, dv = {};
       dv.G107 = R2(disp.reduce((a, x) => a + (x.packs || 0), 0)); dv.H107 = R2(disp.reduce((a, x) => a + (x.boxes || 0), 0));
-      PROD_COLS.forEach(c => { const q = R2(disp.reduce((a, x) => a + (Number((x.qty || {})[c]) || 0), 0)); dv[c + '107'] = q || ''; dv[c + '108'] = PACK_COLS.includes(c) ? (q || '') : (q ? R2(q * 4) : ''); });
+      PROD_COLS.forEach(c => { const q = R2(disp.reduce((a, x) => a + (Number((x.qty || {})[c]) || 0), 0)); dv[c + '107'] = q || ''; dv[c + '108'] = PACK_COLS.includes(c) ? (q || '') : (q ? R2(q * per(c)) : ''); });
       B.disp.head.rows.forEach((row, k) => {
         const R = g.row(head0 + k); R.h = row.h; R.head = true;
         row.cells.forEach(([col, st, v, on, ref]) => {
-          const addr = col + row.r; const val = dv[addr] !== undefined ? dv[addr] : v;
+          const addr = col + row.r; const val = dv[addr] !== undefined ? dv[addr] : row.r === 109 && m.headText && m.headText[col + '17'] != null ? m.headText[col + '17'] : v;
           const s = on != null ? style((ref ? Number(dv[ref]) > 0 : Number(val) > 0) ? on : st) : style(st);
           g.set(head0 + k, col, val, s);
         });
@@ -256,11 +343,11 @@
       g.set(r, 'B', '📦 출고 대기 — 미리 생산해 둔 발주 (오늘 싣기만 · 위 합계와 생산 수량에는 안 들어감)', Object.assign({}, st0, { h: 'left', bd: ['', '', '', ''], fill: '', sz: 14, b: 1, fc: '#B26A00' })); g.row(r).h = 24; g.row(r).cells.B.spill = 1; r++;
       const head0 = r, dv = { D107: '생산일' };
       dv.G107 = R2(pend.reduce((a, x) => a + (x.packs || 0), 0)); dv.H107 = R2(pend.reduce((a, x) => a + (x.boxes || 0), 0));
-      PROD_COLS.forEach(c => { const q = R2(pend.reduce((a, x) => a + (Number((x.qty || {})[c]) || 0), 0)); dv[c + '107'] = q || ''; dv[c + '108'] = PACK_COLS.includes(c) ? (q || '') : (q ? R2(q * 4) : ''); });
+      PROD_COLS.forEach(c => { const q = R2(pend.reduce((a, x) => a + (Number((x.qty || {})[c]) || 0), 0)); dv[c + '107'] = q || ''; dv[c + '108'] = PACK_COLS.includes(c) ? (q || '') : (q ? R2(q * per(c)) : ''); });
       B.disp.head.rows.forEach((row, k) => {
         const R = g.row(head0 + k); R.h = row.h; R.head = true;
         row.cells.forEach(([col, st, v, on, ref]) => {
-          const addr = col + row.r; const val = dv[addr] !== undefined ? dv[addr] : v;
+          const addr = col + row.r; const val = dv[addr] !== undefined ? dv[addr] : row.r === 109 && m.headText && m.headText[col + '17'] != null ? m.headText[col + '17'] : v;
           let s = on != null ? style((ref ? Number(dv[ref]) > 0 : Number(val) > 0) ? on : st) : style(st);
           if(['B', 'C', 'D', 'E', 'F', 'AL', 'AM', 'AN', 'AO'].includes(col) && s.fill) s = withFill(s, '#F4B183');
           g.set(head0 + k, col, val, s);
@@ -292,6 +379,11 @@
     g.maxRow = r - 1;
     // 1박스 = 1개 열: 칸 서식의 '팩' 글자를 '박스'로 (머리글 합계·합계 줄 등)
     if(ONE.length) g.rows.forEach(R => { if(!R) return; ONE.forEach(c => { const x = R.cells[c]; if(x && x.st && /팩/.test(x.st.nf || '')) x.st = Object.assign({}, x.st, { nf: x.st.nf.replace(/팩/g, '박스') }); }); });
+    if(!P.identity){   // 칸 열쇠 → 실제 열 글자
+      const nm = Object.fromEntries(P.order.map((k, i) => [k, colL(i + 1)]));
+      g.rows.forEach(R => { if(!R) return; const c = {}; Object.entries(R.cells).forEach(([k, v]) => { c[nm[k] || k] = v; }); R.cells = c; });
+      g.merges = g.merges.map(x => x.replace(/[A-Z]+/g, k => nm[k] || k));
+    }
     autoFit(g);
     return g;
   }
@@ -326,8 +418,7 @@
     return n;
   }
   function autoFit(g){
-    const base = window.PO_BASE.cols;
-    const spacer = j => (base[j - 1] || 9) < 2;
+    const spacer = j => ((g.cols[j - 1] || {}).w0 || 9) < 2;
     const spans = new Map(), inside = new Set();
     g.merges.forEach(m => {
       const [a, b] = m.split(':'); const p = s => { const x = /([A-Z]+)(\d+)/.exec(s); return [CI(x[1]), +x[2]]; };
@@ -438,7 +529,7 @@
     for(let r = 1; r <= g.rows.length - 1 || r <= (g.maxRow || 0); r++){
       const R = g.rows[r]; if(!R) continue;
       let cs = '';
-      for(let n = 1; n <= LASTC; n++){
+      for(let n = 1; n <= (g.lastC || LASTC); n++){
         const col = CL(n), c = R.cells[col]; if(!c) continue;
         const multi = typeof c.v === 'string' && c.v.includes('\n') && c.st && !c.st.w;   // 여러 줄 글자(재고사용 등)는 엑셀 '줄 바꿈'을 켜야 줄바꿈이 네모로 깨지지 않음
         const frac = typeof c.v === 'number' && c.st && c.st.nf === 'acc0' && !Number.isInteger(R2(c.v));   // 소수 수량은 소수 둘째 자리 형식으로
@@ -499,13 +590,13 @@
       for(let i = r1; i <= r2; i++) for(let j = c1; j <= c2; j++) if(!(i === rr && j === cc)) covered.add(j + ',' + i);
     });
     let w = 0; const colg = [];
-    for(let n = 1; n <= LASTC; n++){ if(!visC(n)) continue; const px = pxW(g.cols[n - 1].w || 9); w += px; colg.push(`<col style="width:${px}px">`); }
+    for(let n = 1; n <= (g.lastC || LASTC); n++){ if(!visC(n)) continue; const px = pxW(g.cols[n - 1].w || 9); w += px; colg.push(`<col style="width:${px}px">`); }
     let h = '';
     for(let r = 1; r <= maxR; r++){
       if(!visR(r)) continue;
       const R = g.rows[r];
       let tds = '';
-      for(let n = 1; n <= LASTC; n++){
+      for(let n = 1; n <= (g.lastC || LASTC); n++){
         if(!visC(n) || covered.has(n + ',' + r)) continue;
         const col = CL(n), mg = mm.get(n + ',' + r);
         let c = R.cells[col] || { v: '', st: null };
@@ -529,5 +620,5 @@
     }
     return { width: w, html: `<table class="po-sheet" style="border-collapse:collapse;table-layout:fixed;width:${w}px;font-family:'PoNanumEB','NanumSquareNeoExtraBold','나눔스퀘어 네오 ExtraBold','Malgun Gothic',sans-serif;line-height:1.15;"><colgroup>${colg.join('')}</colgroup><tbody>${h}</tbody></table>` };
   }
-  window.PoSheet = { build, toXlsx, toHtml, fmt, fontCss, FONT_URL, PROD_COLS, BOX_COLS, PACK_COLS, GROUPS };
+  window.PoSheet = { build, toXlsx, toHtml, fmt, fontCss, FONT_URL, PROD_COLS, BOX_COLS, PACK_COLS, GROUPS, BASE_LAYOUT, rawTotals };
 })();
