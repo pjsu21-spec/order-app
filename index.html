@@ -14675,7 +14675,8 @@ function mnShow(id, keepScroll) {
     coupang: { label: '쿠팡', site: 'WING', co: () => apiCo(/쿠팡/) },
     hsmoa: { label: '홈쇼핑모아', site: '판매자센터', co: () => apiCo(/홈쇼핑모아/) || apiCo(/버즈니/) },   // 12/22
     grip: { label: '그립', site: '그립 비즈니스센터', co: () => apiCo(/그립|grip/i) },
-    toss: { label: '토스쇼핑', site: '토스쇼핑 파트너스', co: () => apiCo(/토스쇼핑/) || apiCo(/토스/) }
+    toss: { label: '토스쇼핑', site: '토스쇼핑 파트너스', co: () => apiCo(/토스쇼핑/) || apiCo(/토스/) },
+    naver: { label: '네이버', site: '스마트스토어센터', co: () => apiCo(/스마트스토어/) || apiCo(/네이버/) }   // 12/23
   };
   // 마켓 → 우리 업체: 사람이 고른 업체(kv 'market-api'[마켓].co, 모든 직원 공용)가 있으면 그것, 없으면 업체 이름으로 찾음 (12/23)
   const apiCoSaved = {};
