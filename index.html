@@ -3662,6 +3662,7 @@
 
 <details><summary>API 주문을 지우고 다시 받기</summary>
 <p>옵션 코드를 등록하지 않아 품목이 비어 있으면, 개별 주문 리스트의 품목 칸에서 바로 골라도 됩니다. 처음부터 다시 받으려면 그 업체 발주를 삭제하고 옵션 코드를 등록한 뒤, 받은 발주서의 <span class="mn-b">↩ 다시 받기</span>를 눌러 불러옵니다. 최근 7일에 불러온 발송 전 주문만 됩니다.</p>
+<p>API 사용 시작을 누르기 전에 들어온 주문은 <span class="mn-b">📥 사용 시작 전 주문 가져오기</span>를 눌러 필요한 것만 체크해 가져옵니다(최근 3일).</p>
 </details>
 
 <details><summary>반품 / 환불 등록</summary>
@@ -14836,6 +14837,7 @@ function mnShow(id, keepScroll) {
       if(!a.since){ if(canOrder) head += ` <span class="sub" style="margin:0;">🔗 ${escapeHtml(a.label)} API${a.waiting ? ` 주문 ${a.waiting}건 대기` : ''}</span> <button type="button" class="btn-ghost small-btn" data-ib-api-start="${mk}" title="이 시각 이후 들어온 주문만 받은 발주서에 보입니다">${escapeHtml(a.label)} API 사용 시작</button>`; }
       else if(stale) head += ` <span class="sub" style="margin:0;color:var(--danger,#c0392b);" title="사무실 PC의 ${escapeHtml(a.label)} 연동 프로그램(쿠팡연동.cmd — 쿠팡 · 홈쇼핑모아 · 그립 · 토스쇼핑 같이 돌림)이 켜져 있는지 확인하세요">⚠ ${escapeHtml(a.label)} 연동 프로그램 응답 없음${bt ? ' (마지막 ' + t(bt) + ')' : ''}</span>`;
       if(a.missing && canOrder) head += ` <button type="button" class="btn-ghost small-btn" data-ib-api-re="${mk}" title="불러왔지만 지금 발주서에 없는 주문입니다. 눌러서 확인하고 다시 받을 수 있습니다">↩ ${escapeHtml(a.label)} 발주서에 없는 주문 ${a.missing}건 다시 받기</button>`;
+      if(a.early && canOrder) head += ` <button type="button" class="btn-ghost small-btn" data-ib-api-early="${mk}" title="API 사용 시작을 누르기 전에 들어온 주문입니다. 골라서 가져올 수 있습니다">📥 ${escapeHtml(a.label)} 사용 시작 전 주문 ${a.early}건 가져오기</button>`;
     });
     head += '</div>';
     let body = '';
@@ -14855,6 +14857,7 @@ function mnShow(id, keepScroll) {
     on('connect', ibPick); on('change', ibPick);
     box.querySelectorAll('[data-ib-api-start]').forEach(b => b.addEventListener('click', () => apiStart(b.dataset.ibApiStart)));
     box.querySelectorAll('[data-ib-api-re]').forEach(b => b.addEventListener('click', () => apiRefetchDialog(b.dataset.ibApiRe)));
+    box.querySelectorAll('[data-ib-api-early]').forEach(b => b.addEventListener('click', () => apiRefetchDialog(b.dataset.ibApiEarly, true)));
     on('allow', async () => { await ibRefresh(true); if(ibFolderState === 'prompt') toast('폴더 사용이 허용되지 않았습니다. [폴더 다시 고르기]로 폴더를 다시 골라 주세요'); });
     on('rescan', () => ibRefresh(false));
     on('install', async () => { try{ ibInstallEvt.prompt(); await ibInstallEvt.userChoice; }catch(e){} ibInstallEvt = null; ibRender(); });
@@ -14908,9 +14911,9 @@ function mnShow(id, keepScroll) {
     for(const [mk, M] of Object.entries(API_MARKETS)){
       let rows; try{ rows = await sbQuery('market_orders', `?market=eq.${mk}&imported_at=is.null&status=in.(ACCEPT,INSTRUCT)&order=ordered_at.asc&limit=500`); }catch(e){ continue; }   // 표가 아직 없으면(SQL 실행 전) 조용히 넘어감
       let beat = null; try{ beat = (await sbQuery('market_agent_beat', `?market=eq.${mk}`))[0] || null; }catch(e){}
-      const since = (cfg[mk] || {}).since || '';
-      const use = since ? rows.filter(r => r.ordered_at && r.ordered_at >= since) : [];
-      ibApiInfo[mk] = { since, waiting: since ? 0 : rows.length, beat, label: M.label, missing: since ? apiMissN[mk] || 0 : 0 };
+      const since = (cfg[mk] || {}).since || '', pre = new Set((cfg[mk] || {}).pre || []);   // pre: 사용 시작 전 주문 중 사람이 골라 가져온 것 (12/23)
+      const use = since ? rows.filter(r => r.ordered_at && (r.ordered_at >= since || pre.has(r.id))) : [];
+      ibApiInfo[mk] = { since, waiting: since ? 0 : rows.length, beat, label: M.label, missing: since ? apiMissN[mk] || 0 : 0, early: since ? apiEarlyN[mk] || 0 : 0 };
       if(!use.length) continue;
       const coName = apiCoOf(mk);
       const aoa = apiOrdersAoa(coName, use);
@@ -14961,18 +14964,30 @@ function mnShow(id, keepScroll) {
     return aoa;
   }
   // 불러왔는데 지금 발주서(모든 날짜 · 발송 보류 포함)에 없는 주문 — 업체 발주를 지우고 다시 받을 때 (12/23). 최근 7일에 불러온 발송 전 주문만
-  const apiMissN = {}; let apiMissBusy = false;   // 목록이 뜬 뒤 따로 확인 (목록은 4초 안에 떠야 해서)
+  const apiMissN = {}, apiEarlyN = {}; let apiMissBusy = false;   // 목록이 뜬 뒤 따로 확인 (목록은 4초 안에 떠야 해서)
   async function apiMissCheck(){
     if(apiMissBusy || !Object.values(ibApiInfo).some(a => a.since)) return; apiMissBusy = true;
     try{
       const mks = Object.keys(ibApiInfo).filter(mk => ibApiInfo[mk].since), ns = await Promise.all(mks.map(mk => apiMissing(mk).then(a => a.length).catch(() => apiMissN[mk] || 0)));
       let ch = false; mks.forEach((mk, i) => { if((apiMissN[mk] || 0) !== ns[i]) ch = true; apiMissN[mk] = ns[i]; if(ibApiInfo[mk]) ibApiInfo[mk].missing = ns[i]; });
+      const es = await Promise.all(mks.map(mk => apiEarly(mk).then(a => a.length).catch(() => apiEarlyN[mk] || 0)));
+      mks.forEach((mk, i) => { if((apiEarlyN[mk] || 0) !== es[i]) ch = true; apiEarlyN[mk] = es[i]; if(ibApiInfo[mk]) ibApiInfo[mk].early = es[i]; });
       if(ch && !ibBusy) ibRender();
     }finally{ apiMissBusy = false; }
   }
   async function apiMissing(mk, fresh){
     const from = new Date(Date.now() - 7 * 86400000).toISOString();
     const rows = await sbQuery('market_orders', `?market=eq.${mk}&imported_at=gte.${from}&status=in.(ACCEPT,INSTRUCT)&order=ordered_at.asc&limit=500`);
+    return apiNotInSheet(rows, fresh);
+  }
+  // 사용 시작을 누르기 전에 들어온 발송 전 주문 (최근 3일 = 연동 프로그램이 상태를 새로 받는 기간) — 3PL 발주서에 없는 것만
+  async function apiEarly(mk, fresh){
+    const cfg = ((await kvReadJson('market-api')) || {})[mk] || {}; if(!cfg.since) return [];
+    const from = new Date(Date.now() - 3 * 86400000).toISOString(), pre = new Set(cfg.pre || []);
+    const rows = (await sbQuery('market_orders', `?market=eq.${mk}&imported_at=is.null&ordered_at=gte.${from}&status=in.(ACCEPT,INSTRUCT)&order=ordered_at.asc&limit=500`)).filter(r => r.ordered_at && r.ordered_at < cfg.since && !pre.has(r.id) && !r.inv_no);
+    return apiNotInSheet(rows, fresh);
+  }
+  async function apiNotInSheet(rows, fresh){
     if(!rows.length) return [];
     const find = () => { const have = new Set(); Object.values(thirdPartyLineItems || {}).forEach(a => (a || []).forEach(l => { if(l && l.orderNo) have.add(String(l.orderNo).trim()); if(l && l.resend && l.resend.orderNo) have.add(String(l.resend.orderNo).trim()); })); return rows.filter(r => !have.has(String((r.data || {}).orderId || r.order_id || '').trim())); };
     let miss = find();
@@ -14981,25 +14996,26 @@ function mnShow(id, keepScroll) {
     const off = new Set(((await kvReadJson(HOLD_LOG)) || []).filter(x => x.act === 'cancel').map(x => String(x.orderNo || '').trim()));   // 보류에서 취소로 끝낸 주문은 뺌
     return miss.filter(r => !off.has(String((r.data || {}).orderId || r.order_id || '').trim()));
   }
-  async function apiRefetchDialog(mk){
+  async function apiRefetchDialog(mk, early){   // early = 사용 시작 전 주문 가져오기
     const M = API_MARKETS[mk]; if(!M) return;
-    let rows; try{ rows = await apiMissing(mk, true); }catch(e){ console.error(e); toast('주문을 확인하지 못했습니다. 인터넷 연결을 확인해주세요'); return; }
-    if(!rows.length){ toast(`${M.label}: 발주서에서 빠진 주문이 없습니다`); ibRefresh(false); return; }
+    let rows; try{ rows = await (early ? apiEarly : apiMissing)(mk, true); }catch(e){ console.error(e); toast('주문을 확인하지 못했습니다. 인터넷 연결을 확인해주세요'); return; }
+    if(!rows.length){ toast(early ? `${M.label}: 사용 시작 전에 들어온 발송 전 주문이 없습니다` : `${M.label}: 발주서에서 빠진 주문이 없습니다`); ibRefresh(false); return; }
     const d = document.createElement('div'); d.style.cssText = 'max-height:64vh;overflow:auto;font-size:13px;';
-    d.innerHTML = `<div class="sub" style="margin:0 0 8px;">불러왔지만 지금 발주서에 없는 발송 전 주문입니다. 체크한 주문이 받은 발주서에 다시 나옵니다. <b>일부러 지운 주문(고객 취소 등)은 체크를 풀어 주세요.</b></div>
-      <table class="mat-t" style="width:100%;"><thead><tr><th><input type="checkbox" data-rf-all checked></th><th>주문번호</th><th>받는 분</th><th>품목</th><th>불러온 때</th></tr></thead><tbody>${rows.map((r, i) => { const x = r.data || {}; return `<tr><td><input type="checkbox" data-rf="${i}" checked></td><td>${escapeHtml(x.orderId || r.order_id || '')}</td><td>${escapeHtml(piiMaskName((x.receiver || {}).name))}</td><td>${(x.items || []).filter(it => !it.canceled).map(it => escapeHtml([it.option || it.name, it.code ? '(' + it.code + ')' : '', '× ' + (Number(it.qty) || 0)].filter(Boolean).join(' '))).join('<br>')}</td><td>${escapeHtml(new Date(r.imported_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} ${escapeHtml(r.imported_by || '')}</td></tr>`; }).join('')}</tbody></table>`;
+    d.innerHTML = `<div class="sub" style="margin:0 0 8px;">${early ? `[${escapeHtml(M.label)} API 사용 시작]을 누르기 전에 들어온 최근 3일 주문 중 3PL 발주서에 없는 것입니다. 가져올 주문만 체크하세요. <b>이미 따로 보냈거나 취소된 주문이 섞여 있을 수 있으니 ${escapeHtml(M.site)}에서 확인하고 체크해 주세요.</b>` : '불러왔지만 지금 발주서에 없는 발송 전 주문입니다. 체크한 주문이 받은 발주서에 다시 나옵니다. <b>일부러 지운 주문(고객 취소 등)은 체크를 풀어 주세요.</b>'}</div>
+      <table class="mat-t" style="width:100%;"><thead><tr><th><input type="checkbox" data-rf-all${early ? '' : ' checked'}></th><th>주문번호</th><th>받는 분</th><th>품목</th><th>${early ? '주문한 때' : '불러온 때'}</th></tr></thead><tbody>${rows.map((r, i) => { const x = r.data || {}; return `<tr><td><input type="checkbox" data-rf="${i}"${early ? '' : ' checked'}></td><td>${escapeHtml(x.orderId || r.order_id || '')}</td><td>${escapeHtml(piiMaskName((x.receiver || {}).name))}</td><td>${(x.items || []).filter(it => !it.canceled).map(it => escapeHtml([it.option || it.name, it.code ? '(' + it.code + ')' : '', '× ' + (Number(it.qty) || 0)].filter(Boolean).join(' '))).join('<br>')}</td><td>${escapeHtml(new Date(early ? r.ordered_at : r.imported_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} ${escapeHtml(r.imported_by || '')}</td></tr>`; }).join('')}</tbody></table>`;
     d.querySelector('[data-rf-all]').addEventListener('change', e => d.querySelectorAll('[data-rf]').forEach(c => { c.checked = e.target.checked; }));
     let busy = false;
-    pgModal(`↩ ${M.label} 주문 다시 받기`, d, [
+    pgModal(early ? `📥 ${M.label} 사용 시작 전 주문 가져오기` : `↩ ${M.label} 주문 다시 받기`, d, [
       { text: '닫기', fn: c => c() },
-      { text: '체크한 주문 다시 받기', primary: true, fn: async c => {
-        const ids = [...d.querySelectorAll('[data-rf]:checked')].map(x => rows[+x.dataset.rf].id); if(!ids.length){ toast('다시 받을 주문을 체크해 주세요'); return; }
+      { text: early ? '체크한 주문 가져오기' : '체크한 주문 다시 받기', primary: true, fn: async c => {
+        const ids = [...d.querySelectorAll('[data-rf]:checked')].map(x => rows[+x.dataset.rf].id); if(!ids.length){ toast('주문을 체크해 주세요'); return; }
         if(busy) return; busy = true;
         try{
-          for(let i = 0; i < ids.length; i += 80) await apiImportedSet(ids.slice(i, i + 80), null, null);
-          try{ writeLog('order_upload', `${M.label} API 주문 ${ids.length}건 다시 받기`); }catch(e){}
+          if(early){ const cur = (await kvReadJson('market-api')) || {}, m = cur[mk] || {}; cur[mk] = Object.assign({}, m, { pre: [...new Set([...(m.pre || []), ...ids])].slice(-300) }); await window.storage.set('market-api', JSON.stringify(cur), true); }
+          else for(let i = 0; i < ids.length; i += 80) await apiImportedSet(ids.slice(i, i + 80), null, null);
+          try{ writeLog('order_upload', `${M.label} API 주문 ${ids.length}건 ${early ? '사용 시작 전 주문 가져오기' : '다시 받기'}`); }catch(e){}
           [...ibChk.keys()].forEach(k => { if(String(k).startsWith('api:' + mk + ':')) ibChk.delete(k); });
-          c(); await ibRefresh(false); toast(`${M.label} 주문 ${ids.length}건이 받은 발주서에 다시 나왔습니다 — 옵션 코드를 등록한 뒤 불러오세요`);
+          c(); await ibRefresh(false); toast(`${M.label} 주문 ${ids.length}건이 받은 발주서에 ${early ? '나왔습니다 — 확인하고 불러오세요' : '다시 나왔습니다 — 옵션 코드를 등록한 뒤 불러오세요'}`);
         }catch(e){ console.error(e); toast('다시 받지 못했습니다. 인터넷 연결을 확인해주세요'); }
         finally{ busy = false; }
       } }
