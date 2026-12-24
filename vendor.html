@@ -114,7 +114,7 @@
   <header><div class="in"><img src="assets/logo-white.png" alt="다름달음"><div class="co" id="co"></div><button class="sm" id="pwbtn">비밀번호 변경</button><button class="sm" id="out">로그아웃</button></div></header>
   <main>
     <div class="card">
-      <h2>발주서 올리기</h2>
+      <h2>발주서 업로드</h2>
       <div class="muted" id="cut"></div>
       <label style="margin-top:14px;">발송 날짜</label>
       <div class="days" id="days"></div>
@@ -131,7 +131,7 @@
       </ul>
     </div>
     <div>
-      <div class="top"><h2>올린 발주서</h2><span class="muted" id="at"></span><button class="sm" id="re">새로고침</button></div>
+      <div class="top"><h2>등록 발주서</h2><span class="muted" id="at"></span><button class="sm" id="re">새로고침</button></div>
       <div id="list"></div>
     </div>
   </main>
@@ -237,7 +237,7 @@
     const p = picked, rows = [p.aoa[p.h], ...p.aoa.slice(p.h + 1).filter(full).slice(0, 5)], w = Math.min(20, Math.max(...rows.map(r => r.length)));
     $('pv').innerHTML = `<div><b>${esc(p.name)}</b></div><div class="muted">${md(day)} 발송, 주문 ${p.n}줄${p.n > 5 ? ' (앞 5줄만 보입니다)' : ''}</div>
       <div class="pvt"><table>${rows.map((r, i) => `<tr class="${i ? '' : 'h'}">${Array.from({ length: w }, (_, c) => `<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</table></div>
-      ${rq ? '<div class="rq">오늘 발송은 마감됐습니다. 출고 요청으로 보내면 다름달음에서 확인한 뒤 <b>당일 발송</b> 또는 <b>다음 날 발송</b>으로 정해 알려 드립니다. 결과는 올린 발주서 목록에 표시됩니다.</div>' : ''}<label for="note">전달 사항 (선택)</label><input type="text" id="note" maxlength="300" value="${esc(p.note || '')}">
+      ${rq ? '<div class="rq">오늘 발송은 마감됐습니다. 출고 요청으로 보내면 다름달음에서 확인한 뒤 <b>당일 발송</b> 또는 <b>다음 날 발송</b>으로 정해 알려 드립니다. 결과는 등록 발주서 목록에 표시됩니다.</div>' : ''}<label for="note">전달 사항 (선택)</label><input type="text" id="note" maxlength="300" value="${esc(p.note || '')}">
       <div style="display:flex;gap:8px;margin-top:12px;"><button type="button" id="no">취소</button><button type="button" class="pri" id="yes" style="flex:1;">${rq ? '출고 요청 보내기' : md(day) + ' 발주로 올리기'}</button></div>`;
     $('note').addEventListener('input', e => { p.note = e.target.value; });
     $('no').addEventListener('click', () => { picked = null; renderPv(); });
@@ -249,7 +249,7 @@
     try{
       const j = await rpc('vendor_upload', { p_token: tok, p_date: day, p_name: p.name, p_b64: b64(p.u8), p_rows: p.n, p_note: p.note || '', ...(p.rq ? { p_req: true } : {}) });
       if(j.error){
-        toast({ cutoff: me.req ? '당일 발송분이 방금 마감됐습니다. 출고 요청으로 보내거나 다른 날짜를 골라 주세요.' : '당일 발송분이 마감됐습니다. 다른 날짜를 골라 주세요.', date: '오늘부터 7일 안의 날짜만 고를 수 있습니다.', dup: '같은 파일을 이미 올리셨습니다. 올린 발주서 목록을 확인해 주세요.', many: '하루에 올릴 수 있는 횟수를 넘었습니다. 담당자에게 문의해 주세요.', size: '파일이 너무 큽니다. 3MB 이하로 올려 주세요.', type: '엑셀 파일만 올릴 수 있습니다.', pw: '먼저 비밀번호를 바꿔 주세요.' }[j.error] || '올리지 못했습니다. 다시 시도해 주세요.');
+        toast({ cutoff: me.req ? '당일 발송분이 방금 마감됐습니다. 출고 요청으로 보내거나 다른 날짜를 골라 주세요.' : '당일 발송분이 마감됐습니다. 다른 날짜를 골라 주세요.', date: '오늘부터 7일 안의 날짜만 고를 수 있습니다.', dup: '같은 파일을 이미 올리셨습니다. 등록 발주서 목록을 확인해 주세요.', many: '하루에 올릴 수 있는 횟수를 넘었습니다. 담당자에게 문의해 주세요.', size: '파일이 너무 큽니다. 3MB 이하로 올려 주세요.', type: '엑셀 파일만 올릴 수 있습니다.', pw: '먼저 비밀번호를 바꿔 주세요.' }[j.error] || '올리지 못했습니다. 다시 시도해 주세요.');
         await load(); return renderPv();
       }
       picked = null; renderPv(); await load(); toast(j.req ? '출고 요청을 보냈습니다. 확인 결과가 목록에 표시됩니다.' : '발주서를 올렸습니다. 접수되면 상태가 바뀝니다.');
@@ -271,7 +271,7 @@
     if(picked && picked.rq !== closed(day)) renderPv();   // 보고 있는 사이 마감 시각이 지남
   }
   function renderList(){
-    if(!list.length){ $('list').innerHTML = '<div class="empty">아직 올린 발주서가 없습니다.<br>왼쪽에서 발송 날짜를 고르고 엑셀을 올려 주세요.</div>'; return; }
+    if(!list.length){ $('list').innerHTML = '<div class="empty">아직 등록된 발주서가 없습니다.<br>왼쪽에서 발송 날짜를 고르고 엑셀을 올려 주세요.</div>'; return; }
     $('list').innerHTML = list.map(u => {
       const n = Object.keys(trk(u)).length, tot = Math.max(u.row_count, n), all = n && n >= tot;
       const st = u.canceled ? ['p-x', '취소함'] : u.req === 'wait' ? ['p-rq', '출고 요청, 확인 중'] : !u.imported ? ['p-wait', '접수 대기'] : all ? ['p-ok', '송장 등록 완료'] : n ? ['p-in', `송장 ${n}/${tot}`] : ['p-in', '접수 완료'];
