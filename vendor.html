@@ -49,6 +49,7 @@
   .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
   .card h2{ font-size:18px; margin:0 0 4px; letter-spacing:-.01em; }
   .days{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 14px; }
+  .days.four{ grid-template-columns:repeat(2,1fr); }
   .days button{ padding:9px 4px; line-height:1.3; font-size:14px; }
   .days button small{ display:block; font-weight:500; color:var(--muted); font-size:12px; }
   .days button.on{ border-color:var(--accent); background:var(--accent-soft); color:#a11d2d; }
@@ -202,15 +203,17 @@
   const md = k => { const d = new Date(k + 'T00:00:00Z'); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} (${'일월화수목금토'[d.getUTCDay()]})`; };
   const closed = k => !!(me && k === me.today && me.cutoff && me.now >= me.cutoff);
   const hm = iso => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
+  const offD = k => !!(me && (me.off || []).includes(k));   // 택배 휴무일
+  const nextD = k => { for(let i = 0; i < 8 && offD(k); i++) k = addD(k, 1); return k; };
   function renderDays(){
-    if(!day || day < me.today || (closed(day) && !me.req)) day = closed(me.today) ? addD(me.today, 1) : me.today;
-    const t = me.today, t1 = addD(t, 1), other = day !== t && day !== t1;
+    if(!day || day < me.today || offD(day) || (closed(day) && !me.req)) day = nextD(closed(me.today) ? addD(me.today, 1) : me.today);
+    const t = me.today, t1 = addD(t, 1), t2 = offD(t1) ? nextD(t1) : '', other = day !== t && day !== t1 && day !== t2, no = offD(t) || (closed(t) && !me.req);
     const hh = me.cutoff ? `${+me.cutoff.slice(0, 2) < 12 ? '오전' : '오후'} ${me.cutoff}` : '';
-    $('cut').textContent = !me.cutoff ? '발송 날짜를 고르고 파일을 올려 주세요.' : closed(t) ? '※금일 발송 마감' : `당일 발송 : ${hh} 마감`; $('cut').classList.toggle('shut', closed(t));
-    $('days').innerHTML = `<button type="button" data-d="${t}" class="${day === t ? 'on' : ''}"${closed(t) && !me.req ? ' disabled' : ''}>오늘<small>${closed(t) ? (me.req ? '마감, 출고 요청' : '마감') : md(t)}</small></button><button type="button" data-d="${t1}" class="${day === t1 ? 'on' : ''}">내일<small>${md(t1)}</small></button><button type="button" data-d="" class="${other ? 'on' : ''}">다른 날<small>${other ? md(day) : '7일 이내'}</small></button>`;
+    $('cut').textContent = !me.cutoff ? '발송 날짜를 고르고 파일을 올려 주세요.' : offD(t) ? '※금일 택배 휴무' : closed(t) ? '※금일 발송 마감' : `당일 발송 : ${hh} 마감`; $('cut').classList.toggle('shut', offD(t) || closed(t)); $('days').classList.toggle('four', !!t2);
+    $('days').innerHTML = `<button type="button" data-d="${t}" class="${day === t ? 'on' : ''}"${no ? ' disabled' : ''}>오늘<small>${offD(t) ? '택배 휴무' : closed(t) ? (me.req ? '마감, 출고 요청' : '마감') : md(t)}</small></button><button type="button" data-d="${t1}" class="${day === t1 ? 'on' : ''}"${t2 ? ' disabled' : ''}>내일<small>${t2 ? '택배 휴무' : md(t1)}</small></button>${t2 ? `<button type="button" data-d="${t2}" class="${day === t2 ? 'on' : ''}">다음 발송일<small>${md(t2)}</small></button>` : ''}<button type="button" data-d="" class="${other ? 'on' : ''}">다른 날<small>${other ? md(day) : '7일 이내'}</small></button>`;
     $('days').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if(b.dataset.d){ day = b.dataset.d; show('date', false); renderDays(); renderPv(); } else { const i = $('date'); i.min = t; i.max = addD(t, 7); i.value = day; show('date', true); i.focus(); } }));
   }
-  $('date').addEventListener('change', e => { const v = e.target.value; if(v && v >= me.today && v <= addD(me.today, 7) && (!closed(v) || me.req)){ day = v; renderDays(); renderPv(); } else toast('오늘부터 7일 안의 날짜만 고를 수 있습니다.'); });
+  $('date').addEventListener('change', e => { const v = e.target.value; if(v && offD(v)){ toast(`${md(v)}은 택배 휴무일입니다. 다른 날짜를 골라 주세요.`); e.target.value = day; return; } if(v && v >= me.today && v <= addD(me.today, 7) && (!closed(v) || me.req)){ day = v; renderDays(); renderPv(); } else toast('오늘부터 7일 안의 날짜만 고를 수 있습니다.'); });
 
   // ── 파일 ──
   const b64 = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
@@ -249,7 +252,7 @@
     try{
       const j = await rpc('vendor_upload', { p_token: tok, p_date: day, p_name: p.name, p_b64: b64(p.u8), p_rows: p.n, p_note: p.note || '', ...(p.rq ? { p_req: true } : {}) });
       if(j.error){
-        toast({ cutoff: me.req ? '당일 발송분이 방금 마감됐습니다. 출고 요청으로 보내거나 다른 날짜를 골라 주세요.' : '당일 발송분이 마감됐습니다. 다른 날짜를 골라 주세요.', date: '오늘부터 7일 안의 날짜만 고를 수 있습니다.', dup: '같은 파일을 이미 올리셨습니다. 등록 발주서 목록을 확인해 주세요.', many: '하루에 올릴 수 있는 횟수를 넘었습니다. 담당자에게 문의해 주세요.', size: '파일이 너무 큽니다. 3MB 이하로 올려 주세요.', type: '엑셀 파일만 올릴 수 있습니다.', pw: '먼저 비밀번호를 바꿔 주세요.' }[j.error] || '올리지 못했습니다. 다시 시도해 주세요.');
+        toast({ off: '택배 휴무일입니다. 다른 날짜를 골라 주세요.', cutoff: me.req ? '당일 발송분이 방금 마감됐습니다. 출고 요청으로 보내거나 다른 날짜를 골라 주세요.' : '당일 발송분이 마감됐습니다. 다른 날짜를 골라 주세요.', date: '오늘부터 7일 안의 날짜만 고를 수 있습니다.', dup: '같은 파일을 이미 올리셨습니다. 등록 발주서 목록을 확인해 주세요.', many: '하루에 올릴 수 있는 횟수를 넘었습니다. 담당자에게 문의해 주세요.', size: '파일이 너무 큽니다. 3MB 이하로 올려 주세요.', type: '엑셀 파일만 올릴 수 있습니다.', pw: '먼저 비밀번호를 바꿔 주세요.' }[j.error] || '올리지 못했습니다. 다시 시도해 주세요.');
         await load(); return renderPv();
       }
       picked = null; renderPv(); await load(); toast(j.req ? '출고 요청을 보냈습니다. 확인 결과가 목록에 표시됩니다.' : '발주서를 올렸습니다. 접수되면 상태가 바뀝니다.');
@@ -328,7 +331,7 @@
   // ── 미리보기용 가짜 서버 ──
   const DM = { list: null, pw: false };
   function demo(fn, a){
-    const now = new Date(Date.now() + 9 * 36e5).toISOString(), t = now.slice(0, 10), m = { company: '예시마켓', login_id: 'sample', must_change: false, cutoff: '10:00', req: true, today: t, now: now.slice(11, 16) };
+    const now = new Date(Date.now() + 9 * 36e5).toISOString(), t = now.slice(0, 10), m = { company: '예시마켓', login_id: 'sample', must_change: false, cutoff: '10:00', req: true, off: Array.from({ length: 8 }, (_, i) => addD(t, i)).filter(k => [0, 6].includes(new Date(k + 'T00:00:00Z').getUTCDay())), today: t, now: now.slice(11, 16) };
     const mk = rows => { const ws = XLSX.utils.aoa_to_sheet([['주문번호', '수령인', '연락처', '주소', '상품명', '수량', '택배사', '운송장번호'], ...rows]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '주문'); return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }); };
     if(!DM.list){
       const R = (p, n) => Array.from({ length: n }, (_, i) => [`${p}-${String(i + 1).padStart(4, '0')}`, ['김하나', '이두리', '박세찬', '최네온', '정다섯', '강여섯'][i % 6], '010-0000-0000', '경기도 예시시 예시로 ' + (i + 1), ['스테비아 토마토 500g 4팩', '망고향 토마토 500g 4팩', '자몽향 토마토 500g 4팩'][i % 3], 1, '', '']);
