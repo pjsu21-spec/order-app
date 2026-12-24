@@ -3673,7 +3673,8 @@
 
 <details><summary>업체 발주 링크</summary>
 <p>업체에 링크 하나와 아이디를 주면 업체가 발송 날짜를 골라 발주서를 직접 올립니다. 올라온 파일은 그 납품일의 <b>받은 발주서</b>에 업체가 골라진 채로 나오니 확인하고 불러오세요. 운송장번호 매칭을 하면 업체 화면에 송장번호가 자동으로 표시되고, 업체가 자기 양식에 채워진 엑셀을 직접 받습니다.</p>
-<p>아이디 만들기·비밀번호 초기화·사용 중지는 관리자가 <span class="mn-b">🏢 업체 발주 링크</span>에서 합니다. 불러온 뒤에는 업체가 스스로 취소할 수 없습니다.</p>
+<p>아이디 만들기·비밀번호 초기화·사용 중지는 관리자가 <span class="mn-b">🏢 업체 발주 링크</span>에서 합니다. 불러온 뒤에는 업체가 스스로 취소할 수 없습니다. <span class="mn-b">거래처코드로 한 번에 만들기</span>를 누르면 3PL 업체의 거래처코드가 아이디가 되고 기본 비밀번호로 만들어집니다.</p>
+<p><b>당일 발송분은 오전 10시에 마감</b>됩니다. 그 뒤에 업체가 당일분을 보내면 <b>출고 요청</b>으로 들어와 받은 발주서 위 노란 목록에 나옵니다. <span class="mn-b">당일 발송</span> 또는 <span class="mn-b">내일 발송</span>(쉬는 날이면 다음 근무일, 날짜 직접 선택도 가능)을 누르면 업체 화면에 결과가 표시되고 그 날짜의 받은 발주서에 들어갑니다. 정하기 전에는 발주서에 들어가지 않습니다.</p>
 <p>같은 창의 <b>전체 발주내역</b>에서 모든 업체가 올린 발주서를 발송일·업체·상태로 찾고, 주문 내용과 송장번호를 볼 수 있습니다. 파일 내용은 올린 지 30일이 지나면 지워지고 목록만 남습니다.</p>
 </details>
 
@@ -14922,7 +14923,7 @@ function mnShow(id, keepScroll) {
       if(a.missing && canOrder) head += ` <button type="button" class="btn-ghost small-btn" data-ib-api-re="${mk}" title="불러왔지만 지금 발주서에 없는 주문입니다. 눌러서 확인하고 다시 받을 수 있습니다">↩ ${escapeHtml(a.label)} 발주서에 없는 주문 ${a.missing}건 다시 받기</button>`;
       if(a.early && canOrder) head += ` <button type="button" class="btn-ghost small-btn" data-ib-api-early="${mk}" title="API 사용 시작을 누르기 전에 들어온 주문입니다. 골라서 가져올 수 있습니다">📥 ${escapeHtml(a.label)} 사용 시작 전 주문 ${a.early}건 가져오기</button>`;
     });
-    head += vendHead() + '</div>';
+    head += vendHead() + '</div>' + vendWaitHtml();
     let body = '';
     if(list.length){
       const opts = '<option value="">(업체 선택)</option>' + ibMapped().map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(companyDisplayName(c))}</option>`).join('');
@@ -14931,7 +14932,7 @@ function mnShow(id, keepScroll) {
     } else if(st === 'ok') body = '<div class="sub" style="margin:4px 0 0;">최근 3일 안에 폴더에 들어온 엑셀 발주서가 없습니다.</div>';
     else if(st === 'unsupported' && !ibShared.length) body = '<div class="sub" style="margin:4px 0 0;">휴대폰(안드로이드)은 통합 시스템을 앱으로 설치한 뒤 카톡에서 파일을 <b>공유 → 다름달음 오더</b>로 보내면 여기에 뜹니다.</div>';
     box.innerHTML = head + body;
-    box.style.display = (st === 'unsupported' && !list.length && !ibInstallEvt) ? 'none' : '';
+    box.style.display = (st === 'unsupported' && !list.length && !ibInstallEvt && !VEND.wait.length) ? 'none' : ''; vendWaitBind(box);
     box.querySelectorAll('[data-ib-co]').forEach(s => { const x = list[+s.dataset.ibCo]; if(ibCo.has(x.key)) s.value = ibCo.get(x.key); s.addEventListener('change', async () => { ibCo.set(x.key, s.value); ibCoUser.add(x.key); s.classList.remove('auto'); if(x.src === 'api' && s.value){ const bb = box.querySelector('[data-ib="batch"]'); if(bb) bb.disabled = true; await apiCoRemember(x.market, s.value, true); await ibRefresh(false); } }); });   // API 주문은 고른 업체를 마켓별로 기억하고 그 업체 양식 칸 위치로 파일을 다시 만듦
     box.querySelectorAll('[data-ib-chk]').forEach(c => { const x = list[+c.dataset.ibChk]; c.addEventListener('change', () => ibChk.set(x.key, c.checked)); });
     box.querySelectorAll('[data-ib-load]').forEach(b => b.addEventListener('click', () => { const x = list[+b.dataset.ibLoad]; if(!x) return; if(x.dup && x.dup.state !== 'none' && !confirm(`${x.name}\n\n${x.dup.company}: ${x.dup.text}\n\n${x.dup.state === 'all' ? '이미 발주서에 들어간 파일입니다 (다른 직원이 불러온 경우 포함). 그래도 열까요?' : '불러오면 새 주문만 더해지고 이미 들어간 주문은 자동으로 빠집니다. 열까요?'}`)) return; ibUse(x); }));
@@ -15376,7 +15377,7 @@ function mnShow(id, keepScroll) {
   //  업체는 vendor.html 에서 자기 아이디로 로그인해 발주서를 올림 → 서버 표 vendor_uploads → 그 발송 날짜의 받은 발주서에 업체가 골라진 채로 보임
   //  불러오면 imported_at 을 적고(업체 화면 '접수 완료'), 운송장번호가 붙으면 행 번호별로 tracking 에 적음(업체 화면에 자동 표시)
   //  서버 준비(업체링크_SQL) 전에는 VEND.on = false 로 아무것도 보이지 않음
-  const VEND = { on: null, list: [], files: new Map(), sig: '', t: 0, busy: false }, VEND_URL = 'https://order.dareumdaleum.com/vendor.html';
+  const VEND = { on: null, req: null, wait: [], list: [], files: new Map(), sig: '', t: 0, busy: false }, VEND_URL = 'https://order.dareumdaleum.com/vendor.html';
   const vendCan = () => VEND.on !== false && !window.TEST_MODE && window.accessLevel('order') === 'full' && window.piiCan();
   const vendPatch = async (q, body) => {
     const r = await fetch(`${SB_URL}/rest/v1/vendor_uploads?${q}&select=id`, { method: 'PATCH', headers: { ...sbHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(body) });
@@ -15387,21 +15388,27 @@ function mnShow(id, keepScroll) {
     const r = (await sbQuery('vendor_uploads', `?id=eq.${id}&select=file_b64`))[0]; if(!r || !r.file_b64) return null;
     const u8 = Uint8Array.from(atob(r.file_b64), c => c.charCodeAt(0)); VEND.files.set(id, u8); return u8;
   };
+  // 출고 요청 칸(업체마감_출고요청_SQL)이 있는지: 실행 전이면 그 칸을 빼고 읽음
+  async function vendReqQ(){ if(VEND.req == null){ try{ await sbQuery('vendor_uploads', '?select=req&limit=1'); VEND.req = true; }catch(e){ if(!/\(400\)/.test(e.message || '')) return ''; VEND.req = false; } } return VEND.req ? ',req,req_date,req_at,req_by' : ''; }
   async function vendLoad(quiet){
-    if(!vendCan()){ VEND.list = []; return false; }
+    if(!vendCan()){ VEND.list = []; VEND.wait = []; return false; }
     let rows;
-    try{ rows = await sbQuery('vendor_uploads', `?imported_at=is.null&canceled_at=is.null&ship_date=gte.${sampleAddDays(getTodayKey(), -7)}&order=uploaded_at.asc&limit=200&select=id,company,ship_date,file_name,row_count,note,uploaded_at`); VEND.on = true; }
+    try{ rows = await sbQuery('vendor_uploads', `?imported_at=is.null&canceled_at=is.null&ship_date=gte.${sampleAddDays(getTodayKey(), -7)}&order=uploaded_at.asc&limit=200&select=id,company,ship_date,file_name,row_count,note,uploaded_at${await vendReqQ()}`); VEND.on = true; }
     catch(e){ if(/\((404|400)\)/.test(e.message || '')) VEND.on = false; return false; }
+    // 마감 뒤 출고 요청: 날짜를 정하기 전에는 불러올 수 있는 목록에 넣지 않음
+    const oldW = new Set(VEND.wait.map(u => u.id)), wait = rows.filter(r => r.req === 'wait'), newW = wait.filter(u => !oldW.has(u.id)); rows = rows.filter(r => r.req !== 'wait');
+    VEND.wait = wait; if(newW.length) toast(`🕙 ${[...new Set(newW.map(u => u.company))].join(', ')} 마감 후 출고 요청 ${newW.length}건 — 발주 입력의 받은 발주서에서 당일 발송 여부를 정해 주세요`, { error: true });
     const old = new Set(VEND.list.map(x => x.id)), first = !VEND.sig, out = [];
     for(const r of rows){
       const m = /\.(xlsx|xls|csv)$/i.exec(r.file_name) || ['.xlsx'], at = Date.parse(r.uploaded_at) || Date.now();
       const x = VEND.list.find(v => v.id === r.id) || { src: 'vendor', id: r.id, key: 'v:' + r.id, name: `${r.company} ${r.file_name.slice(0, r.file_name.length - m[0].length)} (${String(r.id).slice(0, 4)})${m[0]}`, at, ship: r.ship_date, co: r.company, note: r.note || '', n: r.row_count, file: null };
+      x.ship = r.ship_date;
       if(!x.file && r.ship_date === currentDateKey){ const u8 = await vendFile(r.id); if(u8) x.file = new File([u8], x.name, { lastModified: at }); }
       if(companies.some(c => c.name === r.company) && !ibCoUser.has(x.key)){ ibCo.set(x.key, r.company); ibCoUser.add(x.key); }
       ibKind.set(x.key, 'order'); ibApiPending.set(x.name, { vendor: r.id, company: r.company, ship: r.ship_date, ids: [] });
       out.push(x);
     }
-    VEND.list = out; const sig = 'v' + out.map(x => x.id + (x.file ? 1 : 0)).join(','), ch = sig !== VEND.sig; VEND.sig = sig;
+    VEND.list = out; const sig = 'v' + out.map(x => x.id + x.ship + (x.file ? 1 : 0)).join(',') + '|' + wait.map(u => u.id).join(','), ch = sig !== VEND.sig; VEND.sig = sig;
     const fresh = out.filter(x => !old.has(x.id));
     if(!quiet && !first && fresh.length) toast(`🏢 ${[...new Set(fresh.map(x => x.co))].join(', ')} 업체가 발주서를 올렸습니다 (${[...new Set(fresh.map(x => shortDate(x.ship)))].join(', ')} 발송) — 발주 입력의 받은 발주서에서 불러오세요`);
     return ch;
@@ -15414,6 +15421,31 @@ function mnShow(id, keepScroll) {
     const by = {}; VEND.list.filter(x => x.ship !== currentDateKey).forEach(x => { by[x.ship] = (by[x.ship] || 0) + 1; });
     const s = Object.entries(by).sort().map(([d, n]) => `<span style="${d < getTodayKey() ? 'color:var(--danger,#c0392b);font-weight:700;' : ''}">${escapeHtml(shortDate(d))} ${n}건</span>`).join(' · ');
     return ` <button type="button" class="btn-ghost small-btn" data-ib="vendor">🏢 업체 발주 링크</button>${s ? ` <span class="sub" style="margin:0;" title="위 납품일을 그 날짜로 바꾸면 불러올 수 있습니다">다른 날짜 업체 발주서: ${s}</span>` : ''}`;
+  }
+  // 🕙 마감 후 출고 요청: 당일 발송 / 다른 날 발송을 정함 → 업체 화면에 바로 표시되고, 정한 날짜의 받은 발주서로 들어감
+  const vendOff = k => { const w = new Date(k + 'T00:00:00').getDay(); return w === 0 || w === 6 || !!(krHolName(k) && !krHolWork[k]); };
+  function vendNext(){ let k = sampleAddDays(getTodayKey(), 1); for(let i = 0; i < 13 && vendOff(k); i++) k = sampleAddDays(k, 1); return k; }
+  function vendWaitHtml(){
+    if(VEND.on !== true || !vendCan() || !VEND.wait.length) return '';
+    const today = getTodayKey(), nx = vendNext();
+    return `<div style="margin:8px 0;padding:10px 12px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;font-size:13px;"><b style="color:#92400e;">🕙 마감 후 출고 요청 ${VEND.wait.length}건</b> <span class="sub" style="margin:0;">발송 날짜를 정하면 업체 화면에 바로 표시되고, 그 날짜의 받은 발주서에 들어갑니다</span>
+      <div style="overflow-x:auto;margin-top:6px;"><table class="mat-t" style="width:100%;background:#fff;"><thead><tr><th>요청한 때</th><th>업체</th><th>파일</th><th>주문</th><th>발송 결정</th></tr></thead><tbody>${VEND.wait.map((u, i) => `<tr><td style="white-space:nowrap;">${escapeHtml(new Date(u.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td><td>${escapeHtml(u.company)}</td><td>${escapeHtml(u.file_name)}${u.note ? `<div class="sub" style="margin:0;">💬 ${escapeHtml(u.note)}</div>` : ''}</td><td style="white-space:nowrap;">${Number(u.row_count) || 0}줄 <button type="button" class="btn-ghost small-btn" data-vw-view="${i}">내용 보기</button></td><td style="white-space:nowrap;">${u.req_date === today ? `<button type="button" class="btn-primary small-btn" data-vw-today="${i}">당일 발송</button> ` : '<span class="sub" style="margin:0;">요청한 날이 지남</span> '}<button type="button" class="btn-ghost small-btn" data-vw-next="${i}">${nx === sampleAddDays(today, 1) ? '내일' : '다음 근무일'} ${escapeHtml(shortDate(nx))} 발송</button> <input type="date" data-vw-date="${i}" min="${today}" max="${sampleAddDays(today, 14)}" title="다른 날짜로 정하기" aria-label="다른 발송 날짜"></td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+  function vendWaitBind(box){
+    const on = (k, fn, ev) => box.querySelectorAll(`[data-vw-${k}]`).forEach(b => { const u = VEND.wait[+b.getAttribute('data-vw-' + k)]; b.addEventListener(ev || 'click', () => fn(u, b)); });
+    on('view', u => vendView(u).catch(e => { console.error(e); toast('내용을 불러오지 못했습니다. 인터넷 연결을 확인해주세요'); }));
+    on('today', u => vendDecide(u, getTodayKey())); on('next', u => vendDecide(u, vendNext()));
+    on('date', async (u, el) => { const v = el.value; if(!v || v < el.min || v > el.max) return; if(!(await vendDecide(u, v))) el.value = ''; }, 'change');
+  }
+  async function vendDecide(u, T){
+    const today = getTodayKey(), same = T === today;
+    if(!confirm(`${u.company} 「${u.file_name}」 주문 ${Number(u.row_count) || 0}줄\n\n${same ? '당일 발송' : shortDate(T) + ' 발송'}으로 정할까요? 업체 화면에 바로 표시되고 다시 바꿀 수 없습니다.${isProdClosed(T) ? `\n\n⚠ ${shortDate(T)}은 이미 생산 마감된 날짜입니다. 발주서에 넣으려면 마감을 해제해야 합니다.` : ''}${!same && vendOff(T) ? '\n\n⚠ 쉬는 날입니다.' : ''}`)) return false;
+    try{
+      const j = await sbRpc('app_vendor_decide', { p_id: u.id, p_date: T, p_by: getStaffName() || ((window.currentUser || {}).display_name) || '' });
+      if(j && j.error) toast({ forbidden: '발주 입력 권한과 3PL 개인정보 권한이 있어야 합니다', canceled: '업체가 취소한 요청입니다', taken: '다른 직원이 이미 정한 요청입니다', dup: '같은 파일이 그 날짜 발주서에 이미 있습니다. 업체에 확인해 주세요', date: '오늘부터 14일 안의 날짜로 정해 주세요' }[j.error] || '저장하지 못했습니다', { error: true });
+      else { try{ writeLog('order_upload', `${u.company} 마감 후 출고 요청 → ${same ? '당일' : T} 발송 (${u.file_name})`); }catch(e){} toast(`${u.company}: ${same ? '당일' : shortDate(T)} 발송으로 정했습니다${T === currentDateKey ? ' — 아래 받은 발주서에서 불러오세요' : ` — 납품일 ${shortDate(T)}의 받은 발주서에서 불러오세요`}`); }
+      await vendLoad(true); ibRender(); return !(j && j.error);
+    }catch(e){ console.error(e); toast('저장하지 못했습니다. 인터넷 연결을 확인해주세요', { error: true }); return false; }
   }
   async function vendMarkImported(p){
     if(!vendCan()) return;
@@ -15463,16 +15495,40 @@ function mnShow(id, keepScroll) {
   }
   // 관리 창: 업체가 올린 발주서 + (관리자) 업체 아이디
   const vendPw = () => { const A = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(10)); return [...r].map(n => A[n % A.length]).join(''); };
-  function vendInvite(id, pw, isNew){
-    const d = document.createElement('div'), txt = `[다름달음 업체 발주 안내]\n아래 링크에서 발주서를 올리시면 송장번호도 같은 화면에서 확인하고 엑셀로 받으실 수 있습니다.\n\n링크: ${VEND_URL}\n아이디: ${id}\n초기 비밀번호: ${pw}\n\n처음 로그인하면 비밀번호를 바꿔 주세요.`;
-    d.innerHTML = `<div class="sub" style="margin:0 0 8px;">초기 비밀번호는 <b>지금만</b> 볼 수 있습니다. 복사해서 그 업체에만 보내 주세요. 업체가 처음 로그인할 때 자기 비밀번호로 바꾸며, 바꾼 비밀번호는 관리자도 볼 수 없습니다.</div><textarea readonly style="width:100%;height:190px;font-size:13px;"></textarea>`; d.querySelector('textarea').value = txt;
-    pgModal(isNew ? '🏢 업체 아이디를 만들었습니다' : '🏢 비밀번호를 초기화했습니다', d, [{ text: '닫기', fn: c => c() }, { text: '📋 안내 문구 복사', primary: true, fn: async () => { try{ await navigator.clipboard.writeText(txt); }catch(e){ d.querySelector('textarea').select(); document.execCommand('copy'); } toast('복사했습니다'); } }]);
+  const vendTxt = (id, pw) => `[다름달음 업체 발주 안내]\n아래 링크에서 발주서를 올리시면 송장번호도 같은 화면에서 확인하고 엑셀로 받으실 수 있습니다.\n\n링크: ${VEND_URL}\n아이디: ${id}\n초기 비밀번호: ${pw}\n\n받으시면 바로 로그인해서 비밀번호를 바꿔 주세요.\n당일 발송 발주는 오전 10시에 마감합니다. 그 뒤에는 같은 화면에서 출고 요청을 보내 주시면 확인 후 발송 날짜를 알려 드립니다.`;
+  // 거래처코드를 아이디로 한 번에 만들기 (마켓 직접입점 업체는 우리가 직접 받는 주문이라 처음에는 체크하지 않음)
+  function vendBulk(acc, call, draw){
+    const has = new Set(acc.map(a => a.company)), ids = new Set(acc.map(a => a.login_id)), cnt = {}, L = companies.filter(c => c.isThirdParty).map(c => ({ n: c.name, id: String(c.code || '').trim().toLowerCase() }));
+    L.forEach(x => { if(x.id) cnt[x.id] = (cnt[x.id] || 0) + 1; });
+    L.forEach(x => { x.why = has.has(x.n) ? '이미 아이디가 있음' : !x.id ? '거래처코드 없음 (매출처 정보에서 입력)' : !/^[a-z0-9_.-]{4,30}$/.test(x.id) ? '아이디로 쓸 수 없는 코드 (영문·숫자 4~30자)' : ids.has(x.id) ? '다른 업체가 쓰는 아이디' : cnt[x.id] > 1 ? '같은 코드를 쓰는 업체가 있음' : ''; x.dir = isOnlineDirect(x.n); });
+    L.sort((a, b) => !!a.why - !!b.why || a.dir - b.dir || a.n.localeCompare(b.n, 'ko'));
+    const d = document.createElement('div'); d.style.cssText = 'max-height:64vh;overflow:auto;font-size:13px;';
+    d.innerHTML = `<div class="sub" style="margin:0 0 8px;">거래처코드가 아이디가 되고, 비밀번호는 모두 기본 비밀번호로 만들어집니다. 업체는 처음 로그인할 때 비밀번호를 바꿔야 발주서를 올릴 수 있습니다. <b>링크를 바로 보낼 업체만 만드는 것이 안전합니다.</b></div><table class="mat-t" style="width:100%;"><thead><tr><th style="width:44px;"><input type="checkbox" data-bk-all></th><th>업체</th><th>아이디 (거래처코드)</th><th>비고</th></tr></thead><tbody>${L.map((x, i) => `<tr${x.why ? ' style="opacity:.55"' : ''}><td><input type="checkbox" data-bk="${i}"${x.why ? ' disabled' : x.dir ? '' : ' checked'}></td><td>${escapeHtml(x.n)}</td><td>${escapeHtml(x.id || '-')}</td><td>${escapeHtml(x.why || (x.dir ? '마켓 직접입점 (보통 필요 없음)' : ''))}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">3PL 매출처가 없습니다</td></tr>'}</tbody></table>`;
+    d.querySelector('[data-bk-all]').addEventListener('change', e => d.querySelectorAll('[data-bk]:not(:disabled)').forEach(c => { c.checked = e.target.checked; }));
+    let busy = false;
+    pgModal('🏢 거래처코드로 업체 아이디 만들기', d, [{ text: '닫기', fn: c => c() }, { text: '체크한 업체 아이디 만들기', primary: true, fn: async c => {
+      const S = [...d.querySelectorAll('[data-bk]:checked')].map(b => L[+b.dataset.bk]); if(!S.length){ toast('업체를 체크해 주세요'); return; } if(busy) return; busy = true;
+      try{
+        const r = await call('app_vendor_bulk', { p_rows: S.map(x => ({ company: x.n, login: x.id })) }); if(!r) return;
+        try{ writeLog('settings', `업체 발주 아이디 ${r.made.length}개 한 번에 만듦: ${r.made.map(m => m.company).join(', ')}`.slice(0, 900)); }catch(e){}
+        c(); await draw();
+        const o = document.createElement('div'); o.style.cssText = 'max-height:64vh;overflow:auto;font-size:13px;';
+        o.innerHTML = `<div class="sub" style="margin:0 0 8px;">업체마다 안내 문구를 복사해 보내 주세요. 업체가 비밀번호를 바꾸기 전까지는 업체 아이디 목록에서도 다시 복사할 수 있습니다.${r.skip.length ? `<div style="color:var(--danger,#c0392b);">만들지 못함: ${escapeHtml(r.skip.map(k => k.company).join(', '))}</div>` : ''}</div><table class="mat-t" style="width:100%;"><thead><tr><th>업체</th><th>아이디</th><th></th></tr></thead><tbody>${r.made.map((m, i) => `<tr><td>${escapeHtml(m.company)}</td><td>${escapeHtml(m.login_id)}</td><td><button type="button" class="btn-ghost small-btn" data-bc="${i}">📋 안내 문구 복사</button></td></tr>`).join('')}</tbody></table>`;
+        o.querySelectorAll('[data-bc]').forEach(b => b.addEventListener('click', async () => { const m = r.made[+b.dataset.bc]; try{ await navigator.clipboard.writeText(vendTxt(m.login_id, r.pw)); b.textContent = '✅ 복사함'; toast(`${m.company} 안내 문구를 복사했습니다`); }catch(e){ vendInvite(m.login_id, r.pw, true, m.company); } }));
+        pgModal(`🏢 업체 아이디 ${r.made.length}개를 만들었습니다`, o, [{ text: '닫기', primary: true, fn: x => x() }]);
+      }finally{ busy = false; }
+    } }]);
+  }
+  function vendInvite(id, pw, isNew, co){
+    const d = document.createElement('div'), txt = vendTxt(id, pw);
+    d.innerHTML = `<div class="sub" style="margin:0 0 8px;">복사해서 그 업체에만 보내 주세요. 업체가 처음 로그인할 때 자기 비밀번호로 바꾸며, 바꾼 비밀번호는 관리자도 볼 수 없습니다.</div><textarea readonly style="width:100%;height:190px;font-size:13px;"></textarea>`; d.querySelector('textarea').value = txt;
+    pgModal(co ? `🏢 ${co} 안내 문구` : isNew ? '🏢 업체 아이디를 만들었습니다' : '🏢 비밀번호를 초기화했습니다', d, [{ text: '닫기', fn: c => c() }, { text: '📋 안내 문구 복사', primary: true, fn: async () => { try{ await navigator.clipboard.writeText(txt); }catch(e){ d.querySelector('textarea').select(); document.execCommand('copy'); } toast('복사했습니다'); } }]);
   }
   // 전체 발주내역: 모든 업체가 올린 발주서를 발송일·업체·상태로 찾아보고 내용·송장번호 확인
   function vendHistory(){
     const box = document.createElement('div'), F = { from: sampleAddDays(getTodayKey(), -7), to: sampleAddDays(getTodayKey(), 7), co: '', st: '' }; let ups = [], seq = 0;
     const tm = iso => iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-    const sent = u => Object.keys((u.tracking || {}).t || {}).length, st = u => u.canceled_at ? 'x' : !u.imported_at ? 'w' : sent(u) >= (Number(u.row_count) || 1) ? 'd' : 'i', ST = { w: '접수 대기', i: '송장 진행 중', d: '송장 완료', x: '업체가 취소' };
+    const sent = u => Object.keys((u.tracking || {}).t || {}).length, st = u => u.canceled_at ? 'x' : u.req === 'wait' ? 'r' : !u.imported_at ? 'w' : sent(u) >= (Number(u.row_count) || 1) ? 'd' : 'i', ST = { r: '출고 요청', w: '접수 대기', i: '송장 진행 중', d: '송장 완료', x: '업체가 취소' };
     const has = u => !u.canceled_at && Date.now() - Date.parse(u.uploaded_at) < 30 * 86400000;
     box.innerHTML = `<b>전체 발주내역</b><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0;"><label>발송일 <input type="date" data-h="from" value="${F.from}"></label><span>~</span><input type="date" data-h="to" value="${F.to}"><select data-h="co"></select><select data-h="st"><option value="">모든 상태</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div><div data-h="out"></div>`;
     const h = k => box.querySelector(`[data-h="${k}"]`), out = h('out');
@@ -15480,11 +15536,11 @@ function mnShow(id, keepScroll) {
       const names = [...new Set(ups.map(u => u.company).concat(F.co || []))].sort(); h('co').innerHTML = '<option value="">모든 업체</option>' + names.map(n => `<option${n === F.co ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
       const L = ups.filter(u => (!F.co || u.company === F.co) && (!F.st || st(u) === F.st)), ok = L.filter(u => !u.canceled_at), sum = f => ok.reduce((a, u) => a + f(u), 0);
       out.innerHTML = `<div class="sub" style="margin:0 0 6px;">발주서 <b>${ok.length}</b>건 · 주문 <b>${sum(u => Number(u.row_count) || 0)}</b>줄 · 송장 <b>${sum(sent)}</b>줄 · 접수 대기 <b>${ok.filter(u => !u.imported_at).length}</b>건${ups.length >= 500 ? ' · ⚠ 최근 500건까지만 보입니다. 발송일 범위를 줄여 주세요' : ''}</div>
-        <table class="mat-t" style="width:100%;"><thead><tr><th>발송일</th><th>업체</th><th>파일</th><th>주문</th><th>송장</th><th>올린 때</th><th>상태</th><th></th></tr></thead><tbody>${L.map(u => `<tr${u.canceled_at ? ' style="opacity:.55"' : ''}><td>${escapeHtml(shortDate(u.ship_date))}</td><td>${escapeHtml(u.company)}</td><td>${escapeHtml(u.file_name)}${u.note ? `<div class="sub" style="margin:0;">💬 ${escapeHtml(u.note)}</div>` : ''}</td><td>${Number(u.row_count) || 0}줄</td><td>${sent(u)}줄</td><td>${tm(u.uploaded_at)}</td><td>${ST[st(u)]}${u.imported_at && !u.canceled_at ? `<div class="sub" style="margin:0;">${tm(u.imported_at)} ${escapeHtml(u.imported_by || '')} 불러옴</div>` : ''}</td><td>${has(u) ? `<button type="button" class="btn-ghost small-btn" data-hv="${escapeHtml(u.id)}">내용 보기</button>` : ''}${u.imported_at && !u.canceled_at && !sent(u) && has(u) ? ` <button type="button" class="btn-ghost small-btn" data-hr="${escapeHtml(u.id)}" title="발주서에서 지운 뒤 다시 불러올 때">↩ 다시 받기</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="sub">이 조건에 맞는 발주서가 없습니다</td></tr>'}</tbody></table>`;
+        <table class="mat-t" style="width:100%;"><thead><tr><th>발송일</th><th>업체</th><th>파일</th><th>주문</th><th>송장</th><th>올린 때</th><th>상태</th><th></th></tr></thead><tbody>${L.map(u => `<tr${u.canceled_at ? ' style="opacity:.55"' : ''}><td>${escapeHtml(shortDate(u.ship_date))}</td><td>${escapeHtml(u.company)}</td><td>${escapeHtml(u.file_name)}${u.note ? `<div class="sub" style="margin:0;">💬 ${escapeHtml(u.note)}</div>` : ''}</td><td>${Number(u.row_count) || 0}줄</td><td>${sent(u)}줄</td><td>${tm(u.uploaded_at)}</td><td>${ST[st(u)]}${u.req === 'ok' || u.req === 'moved' ? `<div class="sub" style="margin:0;">마감 후 요청 → ${u.req === 'ok' ? '당일' : escapeHtml(shortDate(u.ship_date))} 발송 (${escapeHtml(u.req_by || '')})</div>` : ''}${u.imported_at && !u.canceled_at ? `<div class="sub" style="margin:0;">${tm(u.imported_at)} ${escapeHtml(u.imported_by || '')} 불러옴</div>` : ''}</td><td>${has(u) ? `<button type="button" class="btn-ghost small-btn" data-hv="${escapeHtml(u.id)}">내용 보기</button>` : ''}${u.imported_at && !u.canceled_at && !sent(u) && has(u) ? ` <button type="button" class="btn-ghost small-btn" data-hr="${escapeHtml(u.id)}" title="발주서에서 지운 뒤 다시 불러올 때">↩ 다시 받기</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="sub">이 조건에 맞는 발주서가 없습니다</td></tr>'}</tbody></table>`;
     };
     const load = async () => {
       const n = ++seq; out.textContent = '불러오는 중…';
-      try{ const r = await sbQuery('vendor_uploads', `?ship_date=gte.${F.from}&ship_date=lte.${F.to}&order=ship_date.desc,uploaded_at.desc&limit=500&select=id,company,ship_date,file_name,row_count,note,uploaded_at,canceled_at,imported_at,imported_by,tracking`); if(n === seq){ ups = r; show(); } }
+      try{ const r = await sbQuery('vendor_uploads', `?ship_date=gte.${F.from}&ship_date=lte.${F.to}&order=ship_date.desc,uploaded_at.desc&limit=500&select=id,company,ship_date,file_name,row_count,note,uploaded_at,canceled_at,imported_at,imported_by,tracking${await vendReqQ()}`); if(n === seq){ ups = r; show(); } }
       catch(e){ console.error(e); if(n === seq) out.textContent = '불러오지 못했습니다. 인터넷 연결을 확인해주세요'; }
     };
     ['from', 'to', 'co', 'st'].forEach(k => h(k).addEventListener('change', e => { if(!e.target.value && (k === 'from' || k === 'to')){ e.target.value = F[k]; return; } F[k] = e.target.value; k === 'from' || k === 'to' ? load() : show(); }));
@@ -15509,23 +15565,24 @@ function mnShow(id, keepScroll) {
     const hist = vendHistory();
     const tm = iso => iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     const ERR = { forbidden: '관리자만 할 수 있습니다', dup: '이미 있는 아이디입니다', login: '아이디는 영문 소문자·숫자 4자 이상으로 정해 주세요', company: '업체를 골라 주세요', pw: '비밀번호는 8자 이상이어야 합니다' };
-    const call = async (fn, a) => { let j; try{ j = await sbRpc(fn, a); }catch(e){ console.error(e); toast('저장하지 못했습니다. 인터넷 연결을 확인해주세요'); return false; } if(j && j.error){ toast(ERR[j.error] || '저장하지 못했습니다'); return false; } return true; };
+    const call = async (fn, a) => { let j; try{ j = await sbRpc(fn, a); }catch(e){ console.error(e); toast('저장하지 못했습니다. 인터넷 연결을 확인해주세요'); return false; } if(j && j.error){ toast(ERR[j.error] || '저장하지 못했습니다'); return false; } return j || true; };
     const draw = async () => {
       let acc = [];
       try{ if(adm) acc = await sbRpc('app_vendor_accounts', {}); }catch(e){ console.error(e); d.textContent = '불러오지 못했습니다. 인터넷 연결을 확인해주세요'; return; }
       if(!Array.isArray(acc)) acc = [];
-      const cos = companies.filter(c => c.isThirdParty).map(c => c.name);
+      const cos = companies.filter(c => c.isThirdParty).map(c => c.name), todo = companies.filter(c => c.isThirdParty && !isOnlineDirect(c.name) && !acc.some(a => a.company === c.name));
       d.innerHTML = `<div class="sub" style="margin:0 0 10px;">모든 업체가 같은 링크를 쓰고, 로그인한 업체의 발주서만 보입니다: <b>${VEND_URL}</b> <button type="button" class="btn-ghost small-btn" data-v="link">링크 복사</button></div>
-        ${adm ? `<b>업체 아이디</b><table class="mat-t" style="width:100%;margin:6px 0 10px;"><thead><tr><th>업체</th><th>아이디</th><th>당일 마감</th><th>마지막 로그인</th><th>상태</th><th></th></tr></thead><tbody>${acc.map((a, i) => `<tr${a.active ? '' : ' style="opacity:.55"'}><td>${escapeHtml(a.company)}${cos.includes(a.company) ? '' : ' <span style="color:var(--danger,#c0392b);">⚠ 3PL 매출처에 없는 이름</span>'}</td><td>${escapeHtml(a.login_id)}</td><td><input type="time" data-vc="${i}" value="${escapeHtml(a.cutoff || '')}"></td><td>${tm(a.last_login) || '없음'}</td><td>${!a.active ? '중지' : a.locked ? '잠김 (10분)' : a.must_change ? '초기 비밀번호 (업체가 바꾸기 전)' : '사용 중'}</td><td><button type="button" class="btn-ghost small-btn" data-vp="${i}">비밀번호 초기화</button> <button type="button" class="btn-ghost small-btn" data-va="${i}">${a.active ? '사용 중지' : '다시 사용'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="sub">아직 만든 아이디가 없습니다</td></tr>'}</tbody></table>
-        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;"><select data-v="co"><option value="">(3PL 업체 선택)</option>${cos.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</select><input data-v="id" type="text" placeholder="아이디 (영문·숫자)" maxlength="30" style="width:170px;"><input data-v="pw" type="text" placeholder="초기 비밀번호 (비우면 자동)" maxlength="72" autocomplete="off" style="width:200px;"><label>당일 마감 <input data-v="cut" type="time"></label><button type="button" class="btn-primary small-btn" data-v="new">＋ 아이디 만들기</button></div>` : ''}
+        ${adm ? `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:0;"><b>업체 아이디</b><button type="button" class="btn-primary small-btn" data-v="bulk">거래처코드로 한 번에 만들기${todo.length ? ` (${todo.length}곳)` : ''}</button><span class="sub" style="margin:0;">당일 발송분은 모든 업체 오전 10시 마감입니다</span></div><table class="mat-t" style="width:100%;margin:6px 0 10px;"><thead><tr><th>업체</th><th>아이디</th><th>마지막 로그인</th><th>상태</th><th></th></tr></thead><tbody>${acc.map((a, i) => `<tr${a.active ? '' : ' style="opacity:.55"'}><td>${escapeHtml(a.company)}${cos.includes(a.company) ? '' : ' <span style="color:var(--danger,#c0392b);">⚠ 3PL 매출처에 없는 이름</span>'}</td><td>${escapeHtml(a.login_id)}</td><td>${tm(a.last_login) || '없음'}</td><td>${!a.active ? '중지' : a.locked ? '잠김 (10분)' : a.must_change ? '초기 비밀번호 (업체가 바꾸기 전)' : '사용 중'}</td><td>${a.pw0 && a.active ? `<button type="button" class="btn-ghost small-btn" data-vi="${i}">📋 안내 문구</button> ` : ''}<button type="button" class="btn-ghost small-btn" data-vp="${i}">비밀번호 초기화</button> <button type="button" class="btn-ghost small-btn" data-va="${i}">${a.active ? '사용 중지' : '다시 사용'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="sub">아직 만든 아이디가 없습니다</td></tr>'}</tbody></table>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;"><select data-v="co"><option value="">(3PL 업체 선택)</option>${cos.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</select><input data-v="id" type="text" placeholder="아이디 (영문·숫자)" maxlength="30" style="width:170px;"><input data-v="pw" type="text" placeholder="초기 비밀번호 (비우면 기본)" maxlength="72" autocomplete="off" style="width:200px;"><button type="button" class="btn-primary small-btn" data-v="new">＋ 아이디 만들기</button></div>` : ''}
         <div data-v="hist"></div>`;
       d.querySelector('[data-v="hist"]').replaceWith(hist);
       const q = k => d.querySelector(`[data-v="${k}"]`), on = (k, fn, ev) => d.querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener(ev || 'click', () => fn(+b.getAttribute('data-' + k), b)));
       q('link').addEventListener('click', async () => { try{ await navigator.clipboard.writeText(VEND_URL); toast('링크를 복사했습니다'); }catch(e){ toast(VEND_URL); } });
-      if(adm) q('new').addEventListener('click', async () => { const id = q('id').value.trim().toLowerCase(), pw = q('pw').value.trim() || vendPw(), co = q('co').value; if(await call('app_vendor_create', { p_company: co, p_login: id, p_pw: pw, p_cutoff: q('cut').value })){ try{ writeLog('settings', `${co} 업체 발주 아이디 만듦 (${id})`); }catch(e){} await draw(); vendInvite(id, pw, true); } });
+      if(adm) q('new').addEventListener('click', async () => { const id = q('id').value.trim().toLowerCase(), co = q('co').value, r = await call('app_vendor_create', { p_company: co, p_login: id, p_pw: q('pw').value.trim(), p_cutoff: '' }); if(r){ const pw = r.pw || q('pw').value.trim(); try{ writeLog('settings', `${co} 업체 발주 아이디 만듦 (${id})`); }catch(e){} await draw(); vendInvite(id, pw, true); } });
       on('vp', async i => { const a = acc[i], t = prompt(`${a.company} (${a.login_id})의 비밀번호를 초기화합니다.\n지금 비밀번호는 바로 쓸 수 없게 되고, 업체가 다음 로그인 때 새로 정합니다.\n\n초기 비밀번호 (그대로 두거나 8자 이상으로 바꿔 입력):`, vendPw()); if(t === null) return; const pw = t.trim(); if(await call('app_vendor_update', { p_id: a.id, p_do: 'pw', p_val: pw })){ try{ writeLog('settings', `${a.company} 업체 발주 비밀번호 초기화 (${a.login_id})`); }catch(e){} await draw(); vendInvite(a.login_id, pw, false); } });
       on('va', async i => { const a = acc[i]; if(a.active && !confirm(`${a.company} (${a.login_id})를 사용 중지할까요?\n바로 로그아웃되고 발주서를 올릴 수 없습니다.`)) return; if(await call('app_vendor_update', { p_id: a.id, p_do: a.active ? 'off' : 'on', p_val: '' })) await draw(); });
-      on('vc', async (i, el) => { if(await call('app_vendor_update', { p_id: acc[i].id, p_do: 'cutoff', p_val: el.value })) toast(el.value ? `${acc[i].company}: 당일 발송분은 ${el.value}까지 받습니다` : `${acc[i].company}: 당일 마감 시각을 없앴습니다`); }, 'change');
+      on('vi', i => vendInvite(acc[i].login_id, acc[i].pw0, true, acc[i].company));
+      const bk = q('bulk'); if(bk) bk.addEventListener('click', () => vendBulk(acc, call, draw));
     };
     d.textContent = '불러오는 중…'; pgModal('🏢 업체 발주 링크', d, [{ text: '닫기', fn: c => c() }]); await draw();
   }

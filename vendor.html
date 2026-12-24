@@ -67,6 +67,7 @@
   .up .l1{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .up .dt{ font-weight:800; font-size:16px; }
   .up .fn{ flex:1; min-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .p-rq{ background:#fff3d6; color:#8a5300; } .rq{ margin:10px 0; padding:9px 12px; border-radius:8px; background:#fff3d6; color:#6b4100; font-size:14px; } .rq.ok{ background:var(--ok-soft); color:var(--ok); }
   .pill{ font-size:12.5px; font-weight:700; border-radius:99px; padding:3px 10px; white-space:nowrap; }
   .p-wait{ background:var(--wait-soft); color:var(--wait); } .p-in{ background:var(--info-soft); color:var(--info); } .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-x{ background:#eee; color:#777; }
   .bar{ height:8px; border-radius:99px; background:#f1e7e0; overflow:hidden; margin:11px 0 6px; }
@@ -121,6 +122,7 @@
       <div class="pv" id="pv" hidden></div>
       <ul class="how">
         <li>평소 쓰시던 양식 그대로 올리시면 됩니다.</li>
+        <li>당일 발송은 오전 10시에 마감합니다. 그 뒤에는 출고 요청으로 보내 주세요.</li>
         <li>접수되기 전에는 직접 취소하고 다시 올릴 수 있습니다.</li>
         <li>송장번호가 나오면 올리신 양식에 채워서 내려받을 수 있습니다.</li>
       </ul>
@@ -195,16 +197,16 @@
   // ── 날짜 ──
   const addD = (k, n) => { const d = new Date(k + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const md = k => { const d = new Date(k + 'T00:00:00Z'); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} (${'일월화수목금토'[d.getUTCDay()]})`; };
-  const closed = k => !!(me && k === me.today && me.cutoff && me.now > me.cutoff);
+  const closed = k => !!(me && k === me.today && me.cutoff && me.now >= me.cutoff);
   const hm = iso => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' });
   function renderDays(){
-    if(!day || day < me.today || closed(day)) day = closed(me.today) ? addD(me.today, 1) : me.today;
+    if(!day || day < me.today || (closed(day) && !me.req)) day = closed(me.today) ? addD(me.today, 1) : me.today;
     const t = me.today, t1 = addD(t, 1), other = day !== t && day !== t1;
-    $('cut').textContent = me.cutoff ? `당일 발송분은 ${me.cutoff}까지 올려 주세요.${closed(t) ? ' 오늘은 마감됐습니다.' : ''}` : '발송 날짜를 고르고 파일을 올려 주세요.';
-    $('days').innerHTML = `<button type="button" data-d="${t}" class="${day === t ? 'on' : ''}"${closed(t) ? ' disabled' : ''}>오늘<small>${closed(t) ? '마감' : md(t)}</small></button><button type="button" data-d="${t1}" class="${day === t1 ? 'on' : ''}">내일<small>${md(t1)}</small></button><button type="button" data-d="" class="${other ? 'on' : ''}">다른 날<small>${other ? md(day) : '7일 이내'}</small></button>`;
+    $('cut').textContent = me.cutoff ? `당일 발송분은 ${me.cutoff}까지 올려 주세요.${closed(t) ? ' 오늘은 마감됐습니다.' + (me.req ? ' 오늘 꼭 보내야 하면 [오늘]을 골라 출고 요청을 보내 주세요.' : '') : ''}` : '발송 날짜를 고르고 파일을 올려 주세요.';
+    $('days').innerHTML = `<button type="button" data-d="${t}" class="${day === t ? 'on' : ''}"${closed(t) && !me.req ? ' disabled' : ''}>오늘<small>${closed(t) ? (me.req ? '마감, 출고 요청' : '마감') : md(t)}</small></button><button type="button" data-d="${t1}" class="${day === t1 ? 'on' : ''}">내일<small>${md(t1)}</small></button><button type="button" data-d="" class="${other ? 'on' : ''}">다른 날<small>${other ? md(day) : '7일 이내'}</small></button>`;
     $('days').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if(b.dataset.d){ day = b.dataset.d; show('date', false); renderDays(); renderPv(); } else { const i = $('date'); i.min = t; i.max = addD(t, 7); i.value = day; show('date', true); i.focus(); } }));
   }
-  $('date').addEventListener('change', e => { const v = e.target.value; if(v && v >= me.today && v <= addD(me.today, 7) && !closed(v)){ day = v; renderDays(); renderPv(); } else toast('오늘부터 7일 안의 날짜만 고를 수 있습니다.'); });
+  $('date').addEventListener('change', e => { const v = e.target.value; if(v && v >= me.today && v <= addD(me.today, 7) && (!closed(v) || me.req)){ day = v; renderDays(); renderPv(); } else toast('오늘부터 7일 안의 날짜만 고를 수 있습니다.'); });
 
   // ── 파일 ──
   const b64 = u8 => { let s = ''; for(let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
@@ -227,12 +229,12 @@
     }catch(e){ console.error(e); toast('파일을 읽지 못했습니다.'); }
   }
   function renderPv(){
-    show('pv', !!picked); if(!picked) return;
+    show('pv', !!picked); if(!picked) return; const rq = closed(day); picked.rq = rq;   // rq: 마감 뒤 당일분 → 출고 요청
     const p = picked, rows = [p.aoa[p.h], ...p.aoa.slice(p.h + 1).filter(full).slice(0, 5)], w = Math.min(20, Math.max(...rows.map(r => r.length)));
     $('pv').innerHTML = `<div><b>${esc(p.name)}</b></div><div class="muted">${md(day)} 발송, 주문 ${p.n}줄${p.n > 5 ? ' (앞 5줄만 보입니다)' : ''}</div>
       <div class="pvt"><table>${rows.map((r, i) => `<tr class="${i ? '' : 'h'}">${Array.from({ length: w }, (_, c) => `<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</table></div>
-      <label for="note">전달 사항 (선택)</label><input type="text" id="note" maxlength="300" value="${esc(p.note || '')}">
-      <div style="display:flex;gap:8px;margin-top:12px;"><button type="button" id="no">취소</button><button type="button" class="pri" id="yes" style="flex:1;">${md(day)} 발주로 올리기</button></div>`;
+      ${rq ? '<div class="rq">오늘 발송은 마감됐습니다. 출고 요청으로 보내면 다름달음에서 확인한 뒤 <b>당일 발송</b> 또는 <b>다음 날 발송</b>으로 정해 알려 드립니다. 결과는 올린 발주서 목록에 표시됩니다.</div>' : ''}<label for="note">전달 사항 (선택)</label><input type="text" id="note" maxlength="300" value="${esc(p.note || '')}">
+      <div style="display:flex;gap:8px;margin-top:12px;"><button type="button" id="no">취소</button><button type="button" class="pri" id="yes" style="flex:1;">${rq ? '출고 요청 보내기' : md(day) + ' 발주로 올리기'}</button></div>`;
     $('note').addEventListener('input', e => { p.note = e.target.value; });
     $('no').addEventListener('click', () => { picked = null; renderPv(); });
     $('yes').addEventListener('click', upload);
@@ -241,12 +243,12 @@
     if(me.must_change) return pwDialog(false);
     const b = $('yes'), p = picked; b.disabled = true; b.textContent = '올리는 중…';
     try{
-      const j = await rpc('vendor_upload', { p_token: tok, p_date: day, p_name: p.name, p_b64: b64(p.u8), p_rows: p.n, p_note: p.note || '' });
+      const j = await rpc('vendor_upload', { p_token: tok, p_date: day, p_name: p.name, p_b64: b64(p.u8), p_rows: p.n, p_note: p.note || '', ...(p.rq ? { p_req: true } : {}) });
       if(j.error){
-        toast({ cutoff: '당일 발송분이 마감됐습니다. 다른 날짜를 골라 주세요.', date: '오늘부터 7일 안의 날짜만 고를 수 있습니다.', dup: '같은 날짜에 같은 파일을 이미 올리셨습니다.', many: '하루에 올릴 수 있는 횟수를 넘었습니다. 담당자에게 문의해 주세요.', size: '파일이 너무 큽니다. 3MB 이하로 올려 주세요.', type: '엑셀 파일만 올릴 수 있습니다.', pw: '먼저 비밀번호를 바꿔 주세요.' }[j.error] || '올리지 못했습니다. 다시 시도해 주세요.');
+        toast({ cutoff: me.req ? '당일 발송분이 방금 마감됐습니다. 출고 요청으로 보내거나 다른 날짜를 골라 주세요.' : '당일 발송분이 마감됐습니다. 다른 날짜를 골라 주세요.', date: '오늘부터 7일 안의 날짜만 고를 수 있습니다.', dup: '같은 파일을 이미 올리셨습니다. 올린 발주서 목록을 확인해 주세요.', many: '하루에 올릴 수 있는 횟수를 넘었습니다. 담당자에게 문의해 주세요.', size: '파일이 너무 큽니다. 3MB 이하로 올려 주세요.', type: '엑셀 파일만 올릴 수 있습니다.', pw: '먼저 비밀번호를 바꿔 주세요.' }[j.error] || '올리지 못했습니다. 다시 시도해 주세요.');
         await load(); return renderPv();
       }
-      picked = null; renderPv(); await load(); toast('발주서를 올렸습니다. 접수되면 상태가 바뀝니다.');
+      picked = null; renderPv(); await load(); toast(j.req ? '출고 요청을 보냈습니다. 확인 결과가 목록에 표시됩니다.' : '발주서를 올렸습니다. 접수되면 상태가 바뀝니다.');
     }catch(e){ netFail(e); if(picked) renderPv(); }
   }
   const drop = $('drop');
@@ -262,14 +264,15 @@
   async function load(){
     const j = await rpc('vendor_list', { p_token: tok }); me = j.me; list = j.list || [];
     $('co').textContent = me.company; $('at').textContent = me.now + ' 기준'; renderDays(); renderList();
+    if(picked && picked.rq !== closed(day)) renderPv();   // 보고 있는 사이 마감 시각이 지남
   }
   function renderList(){
     if(!list.length){ $('list').innerHTML = '<div class="empty">아직 올린 발주서가 없습니다.<br>왼쪽에서 발송 날짜를 고르고 엑셀을 올려 주세요.</div>'; return; }
     $('list').innerHTML = list.map(u => {
       const n = Object.keys(trk(u)).length, tot = Math.max(u.row_count, n), all = n && n >= tot;
-      const st = u.canceled ? ['p-x', '취소함'] : !u.imported ? ['p-wait', '접수 대기'] : all ? ['p-ok', '송장 등록 완료'] : n ? ['p-in', `송장 ${n}/${tot}`] : ['p-in', '접수 완료'];
+      const st = u.canceled ? ['p-x', '취소함'] : u.req === 'wait' ? ['p-rq', '출고 요청, 확인 중'] : !u.imported ? ['p-wait', '접수 대기'] : all ? ['p-ok', '송장 등록 완료'] : n ? ['p-in', `송장 ${n}/${tot}`] : ['p-in', '접수 완료'];
       return `<div class="up${u.canceled ? ' x' : ''}"><div class="l1"><span class="dt">${md(u.ship_date)}</span><span class="fn" title="${esc(u.file_name)}">${esc(u.file_name)}</span><span class="pill ${st[0]}">${st[1]}</span></div>
-        <div class="muted">주문 ${u.row_count}줄, ${hm(u.uploaded_at)}에 올림${u.note ? `<br>전달 사항: ${esc(u.note)}` : ''}</div>
+        <div class="muted">주문 ${u.row_count}줄, ${hm(u.uploaded_at)}에 올림${u.note ? `<br>전달 사항: ${esc(u.note)}` : ''}</div>${u.canceled || !u.req ? '' : u.req === 'wait' ? '<div class="rq">마감 뒤에 보낸 당일 출고 요청입니다. 발송 날짜가 정해지면 여기에 표시됩니다.</div>' : `<div class="rq ok"><b>${u.req === 'ok' ? '당일 발송으로 정해졌습니다' : `${md(u.ship_date)} 발송으로 정해졌습니다`}</b>${u.req_at ? ` (${hm(u.req_at)})` : ''}</div>`}
         ${u.canceled || !u.imported ? '' : `<div class="bar"><i style="width:${Math.round(n / tot * 100)}%"></i></div><div class="muted">${n ? `송장번호 ${n}줄 등록${u.tracked_at ? ` (${hm(u.tracked_at)})` : ''}` : '송장번호가 나오면 여기에 자동으로 표시됩니다.'}${held(u).length ? `, 확인 중인 주문 ${held(u).length}줄` : ''}</div>`}
         ${u.canceled ? '' : `<div class="l3">${u.imported ? `<button class="sm ${n ? 'pri' : ''}" data-dl="${u.id}"${n && u.has_file ? '' : ' disabled'}>송장 채운 엑셀 받기</button><button class="sm" data-op="${u.id}"${u.has_file ? '' : ' disabled'}>${opened === u.id ? '접기' : '주문별 송장 보기'}</button>` : `<button class="sm" data-op="${u.id}">${opened === u.id ? '접기' : '내용 보기'}</button><button class="sm" data-cx="${u.id}">올리기 취소</button>`}</div>`}
         <div class="rows" data-rows="${u.id}" hidden></div></div>`;
@@ -321,7 +324,7 @@
   // ── 미리보기용 가짜 서버 ──
   const DM = { list: null, pw: false };
   function demo(fn, a){
-    const now = new Date(Date.now() + 9 * 36e5).toISOString(), t = now.slice(0, 10), m = { company: '예시마켓', login_id: 'sample', must_change: false, cutoff: '', today: t, now: now.slice(11, 16) };
+    const now = new Date(Date.now() + 9 * 36e5).toISOString(), t = now.slice(0, 10), m = { company: '예시마켓', login_id: 'sample', must_change: false, cutoff: '10:00', req: true, today: t, now: now.slice(11, 16) };
     const mk = rows => { const ws = XLSX.utils.aoa_to_sheet([['주문번호', '수령인', '연락처', '주소', '상품명', '수량', '택배사', '운송장번호'], ...rows]); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '주문'); return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }); };
     if(!DM.list){
       const R = (p, n) => Array.from({ length: n }, (_, i) => [`${p}-${String(i + 1).padStart(4, '0')}`, ['김하나', '이두리', '박세찬', '최네온', '정다섯', '강여섯'][i % 6], '010-0000-0000', '경기도 예시시 예시로 ' + (i + 1), ['스테비아 토마토 500g 4팩', '망고향 토마토 500g 4팩', '자몽향 토마토 500g 4팩'][i % 3], 1, '', '']);
@@ -336,7 +339,7 @@
     if(fn === 'vendor_list') return { me: m, list: DM.list.map(({ b, ...u }) => ({ ...u })) };
     if(fn === 'vendor_file') return { b64: DM.list.find(u => u.id === a.p_id).b };
     if(fn === 'vendor_cancel'){ DM.list.find(u => u.id === a.p_id).canceled = true; return { ok: true }; }
-    if(fn === 'vendor_upload'){ if(DM.list.some(u => u.b === a.p_b64 && u.ship_date === a.p_date && !u.canceled)) return { error: 'dup' }; DM.list.unshift({ id: 'n' + Date.now(), ship_date: a.p_date, file_name: a.p_name, row_count: a.p_rows, note: a.p_note, uploaded_at: new Date().toISOString(), canceled: false, imported: false, has_file: true, b: a.p_b64 }); return { ok: true }; }
+    if(fn === 'vendor_upload'){ if(DM.list.some(u => u.b === a.p_b64 && u.ship_date === a.p_date && !u.canceled)) return { error: 'dup' }; DM.list.unshift({ id: 'n' + Date.now(), ship_date: a.p_date, file_name: a.p_name, row_count: a.p_rows, note: a.p_note, req: a.p_req ? 'wait' : null, uploaded_at: new Date().toISOString(), canceled: false, imported: false, has_file: true, b: a.p_b64 }); return { ok: true, req: !!a.p_req }; }
     return { ok: true };
   }
   window.__v = { fill, toAoa, startOf, pick };
