@@ -1820,6 +1820,7 @@
 
     <div id="agg-3pl-wrap" style="display:none;">
       <div id="opt-unparsed-note" style="display:none;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:#fff7e6;border:1px solid #fcd34d;font-size:13px;line-height:1.6;"></div>
+      <div id="tpl-cx-box" style="display:none;"></div>
       <div id="tpl-hold-box" style="display:none;"></div>
       <h3>품목별 합계</h3>
       <div id="agg-3pl-check" style="display:none;"></div>
@@ -3655,9 +3656,15 @@
 <div class="mn-note"><b>샘플 택배</b>샘플 신청에서 "택배 발송 요청"을 고른 신청은 발주서 반영일의 3PL 개별 주문에 자동으로 들어갑니다. 업체명 <b>다름달음</b>, 업체 주문번호 빈칸, 담당자 = 신청자 이름, 배송 요청사항 = "샘플"(신청서에 적은 배송 요청사항이 있으면 앞에). 신청을 수정하거나 취소하면 따라 바뀌고, 매출에는 잡히지 않습니다. 사내관리번호는 그날 3PL 줄 중 가장 큰 번호 다음으로 매겨져 다른 직원 주문과 겹치지 않습니다.</div>
 
 <details><summary>발송 보류 (제주·도서산간, 배송 불가·지연 안내)</summary>
-<p>3PL 출고 집계의 개별 주문 리스트에서 제주·도서산간 주소에는 주황색 표시가 붙습니다. 안내가 필요한 주문은 <span class="mn-b">⏸ 보류</span>를 누르고 사유를 고릅니다. 그날 3PL 집계·택배사 발주서·생산 수량에서 빠지고, 맨 위 <b>발송 보류</b> 목록에 처리할 때까지 남습니다.</p>
+<p>3PL 출고 집계의 개별 주문 리스트에서 제주·도서산간 주소에는 주황색 표시가 붙습니다. 안내가 필요한 주문은 <span class="mn-b">⚙ 관리</span>에서 <span class="mn-b">⏸ 발송 보류</span>를 누르고 사유를 고릅니다. 그날 3PL 집계·택배사 발주서·생산 수량에서 빠지고, 맨 위 <b>발송 보류</b> 목록에 처리할 때까지 남습니다.</p>
 <p>고객 답변을 받으면 날짜를 고르고 <span class="mn-b">🚚 이 날짜로 발송</span>을 누르거나 <span class="mn-b">주문 취소</span>를 누릅니다. 마켓의 주문 취소와 지연 안내는 판매자센터에서 따로 해야 합니다. 보류할 때 발송할 날짜를 바로 넣으면 그 날짜 3PL 발주서로 옮겨집니다.</p>
 <p><b>업체 송장 회신</b>: 보류한 주문은 원래 날짜의 회신 파일에서 송장번호가 빈칸으로 나옵니다. 나중에 다른 날짜로 발송해 송장번호가 나오면, <b>원래 날짜</b>를 열고 회신 파일을 다시 받으면 그 번호까지 채워집니다.</p>
+</details>
+
+<details><summary>마켓에서 취소된 주문 · 주문별 관리</summary>
+<p>마켓에서 취소된 주문이 발주서에 있으면 3PL 출고 집계 위쪽에 <b>빨간 목록</b>으로 나옵니다. 자동으로 지우지 않으니 확인하고 <span class="mn-b">취소 처리</span>를 누르세요. 일부만 취소된 주문은 판매자센터에서 <b>남은 수량</b>을 확인하고 <span class="mn-b">수량 수정</span>으로 맞춘 뒤 <span class="mn-b">확인함</span>을 누릅니다. 연동 프로그램이 약 10분마다 확인하므로 택배사 발주서를 받기 직전에 한 번 더 보세요.</p>
+<p>개별 주문 줄의 <span class="mn-b">⚙ 관리</span>에서 마켓 상태 확인, 수량·받는 분 수정, 발송일 변경, 발송 보류, 취소 처리, 삭제를 할 수 있고 누가 바꿨는지 기록이 남습니다. 마켓의 취소 승인과 환불은 판매자센터에서 해 주세요.</p>
+<p>발주서에서 지웠는데 받은 발주서에 <span class="mn-b">↩ 다시 받기</span>로 남는 주문은 그 버튼을 눌러 <span class="mn-b">목록에서 삭제</span>할 수 있습니다.</p>
 </details>
 
 <details><summary>택배가 쉬는 날: 주문을 한꺼번에 다른 날짜로</summary>
@@ -4563,7 +4570,7 @@ window.ppOpenWrite = () => { window.ppWriteUntil = Date.now() + 60000; };
           { status: 403, headers: { 'Content-Type': 'application/json', 'X-Readonly-Guard': '1' } }
         ));
       }
-      if (typeof input === 'string' && url.startsWith(REST) && (!url.startsWith(REST + 'rpc/') || url.startsWith(REST + 'rpc/app_vendor_'))) {   // 업체 아이디 관리 함수는 토큰을 헤더로 확인
+      if (typeof input === 'string' && url.startsWith(REST) && (!url.startsWith(REST + 'rpc/') || url.startsWith(REST + 'rpc/app_vendor_') || url.startsWith(REST + 'rpc/app_market_remove'))) {   // 업체 아이디 관리 함수는 토큰을 헤더로 확인
         tok = appToken();
         if (tok) init = withToken(init, tok);
       }
@@ -9099,8 +9106,11 @@ function mnShow(id, keepScroll) {
   // (1) 주문번호 열이 있는 3PL/온라인몰: 이미 불러온 주문 줄(업체+주문번호+품목+수령인+수량)은 건너뜀
   // (2) 그 외 업체: 같은 내용 파일을 다시 올리면 경고 후 한 번 더 눌러야 불러옴
   function orderLineKey(company, orderNo, itemText, recipientName, qty){
-    return [company, orderNo, normalize(itemText), recipientName, Number(qty) || 0].join('|');
+    return [company, orderNo, normalize(itemText), recipientName && typeof recipientName === 'object' ? recipientName.h : tplNh(recipientName), Number(qty) || 0].join('|');
   }
+  // 받는 분 이름을 짧은 표시로 (이름을 고친 줄도 처음 이름의 표시(n0h)로 같은 주문인지 알아봄)
+  function tplNh(s){ s = String(s || ''); let a = 5381, b = 52711; for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; } return a.toString(36) + b.toString(36); }
+  const tplN0 = l => l.n0h != null ? { h: l.n0h } : l.recipientName || '', tplQ0 = l => Number(l.q0 != null ? l.q0 : l.qty) || 0;
   function existingOrderLineCounts(companyName){
     const counts = new Map();
     Object.values(thirdPartyLineItems).forEach(rows=>{
@@ -9109,10 +9119,10 @@ function mnShow(id, keepScroll) {
         if(r.company !== companyName || !r.orderNo) return;
         const k = r.internalOrderNo || r.id;
         const g = byLine[k] || (byLine[k] = { r, qty: 0 });
-        g.qty += Number(r.qty) || 0; // 박스가 나뉜 줄은 합쳐서 한 줄로 취급
+        g.qty += tplQ0(r); // 박스가 나뉜 줄은 합쳐서 한 줄로 취급
       });
       Object.values(byLine).forEach(g=>{
-        const key = orderLineKey(companyName, g.r.orderNo, g.r.itemNameRaw, g.r.recipientName || '', g.qty);
+        const key = orderLineKey(companyName, g.r.orderNo, g.r.itemNameRaw, tplN0(g.r), g.qty);
         counts.set(key, (counts.get(key) || 0) + 1);
       });
     });
@@ -13836,7 +13846,7 @@ function mnShow(id, keepScroll) {
     renderUnmatchedAlert();
     try{ ppMissingBar(); }catch(e){ /* 개인구매 알림은 부가 */ }
     const wrap = document.getElementById('agg-3pl-detail-wrap');
-    try{ tplHoldRender(); }catch(e){ console.error(e); }
+    try{ tplHoldRender(); mkcRender(); }catch(e){ console.error(e); }
     const rows = currentLineItems();
     piiRenderBar(rows); piiRenderMigrate();
     if(rows.length === 0){
@@ -13896,7 +13906,8 @@ function mnShow(id, keepScroll) {
     // 품목 선택 칸: 줄마다 전체 품목 목록을 미리 만들면(줄 수 × 품목 수) 다시 그릴 때마다 느려서, 지금 품목 하나만 넣어 두고 누를 때 목록을 채움 (12/22)
     const itemOptsHtml = dict.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
     rows.forEach((r, idx)=>{
-      const tr = document.createElement('tr');
+      const tr = document.createElement('tr'), cxm = mkcOf(r);
+      if(cxm) tr.style.background = '#fef2f2';
 
       const checkTd = document.createElement('td');
       const checkbox = document.createElement('input');
@@ -13924,6 +13935,7 @@ function mnShow(id, keepScroll) {
       orderNoTd.textContent = r.orderNo;
       if(isResendLine(r)){ orderNoTd.style.cssText = 'color:#1d4ed8; font-weight:700;'; orderNoTd.textContent = '🔁 ' + (r.orderNo || RESEND_NO); orderNoTd.title = `재발송 — 원래 ${shortDate(r.resend.from)} 주문 ${r.resend.orderNo || ''} (사내관리번호 ${r.resend.no || '-'}) · 매출·명세서엔 안 잡힘`; }
       if(r.heldFrom){ const b = document.createElement('div'); b.textContent = `⏸ ${shortDate(r.heldFrom)} 주문`; b.title = '발송 보류했다가 이 날짜로 옮긴 주문입니다'; b.style.cssText = 'font-size:11px;color:#b45309;font-weight:700;'; orderNoTd.appendChild(b); }
+      if(cxm){ const b = document.createElement('div'); b.textContent = cxm.full ? '🚫 마켓 취소' : '🚫 일부 취소'; b.title = mkcWhat(cxm); b.style.cssText = 'font-size:11px;color:#b91c1c;font-weight:700;'; orderNoTd.appendChild(b); }
       tr.appendChild(orderNoTd);
 
       const nameTd = document.createElement('td');
@@ -14027,11 +14039,11 @@ function mnShow(id, keepScroll) {
         spBtn.addEventListener('click', () => r.sampleKey ? tplResplitSample(r) : tplResplitBoxes(r));
         actionTd.appendChild(spBtn);
       }
-      if(!r.sampleKey && !r.ppId && !(r.trackingNo && r.trackingNo.trim())){
+      if(!r.sampleKey && !r.ppId){
         const hb = document.createElement('button');
-        hb.className = 'btn-ghost small-btn'; hb.textContent = '⏸ 보류'; hb.style.marginRight = '4px';
-        hb.title = '이 주문을 집계에서 빼고 발송 보류 목록에 둡니다 (배송 불가 · 지연 안내 중)';
-        hb.addEventListener('click', () => tplHoldDialog([r]));
+        hb.className = 'btn-ghost small-btn'; hb.textContent = '⚙ 관리'; hb.style.marginRight = '4px';
+        hb.title = '마켓 상태 확인 · 수량과 받는 분 수정 · 발송일 변경 · 발송 보류 · 취소 처리 · 삭제';
+        hb.addEventListener('click', () => tplManage(r));
         actionTd.appendChild(hb);
       }
       const delBtn = document.createElement('button');
@@ -14103,6 +14115,7 @@ function mnShow(id, keepScroll) {
       if(qtys.length === group.length && qtys.every((q, i) => q === Number(group[i].qty))){ toast('지금과 같게 나뉘어 있습니다'); return true; }
       const base = group[0], pos = bucket.indexOf(base);
       const fresh = qtys.map((q, i) => { const o = Object.assign({}, base, { id: cryptoId(), qty: q, boxIndex: i + 1, boxTotal: qtys.length, trackingNo: '' }); delete o.boxPer; delete o.boxNo; return o; });
+      if(group.some(x => x.q0 != null)){ const q0 = r2(group.reduce((t, x) => t + tplQ0(x), 0)); fresh.forEach((o, i) => { o.q0 = i ? 0 : q0; }); }   // 처음 수량은 합계만 맞으면 됨
       for(let i = bucket.length - 1; i >= 0; i--) if(same(bucket[i])) bucket.splice(i, 1);
       bucket.splice(Math.min(pos, bucket.length), 0, ...fresh);
       saveLineItems();
@@ -14412,8 +14425,8 @@ function mnShow(id, keepScroll) {
   }
   function tplHoldRender(){
     const box = document.getElementById('tpl-hold-box'), tab = document.getElementById('tab-3pl-btn'); if(!box) return;
-    const gs = tplHoldGroups();
-    if(tab) tab.textContent = '3PL 출고 집계' + (gs.length ? ` ⏸${gs.length}` : '');
+    const gs = tplHoldGroups(), nCx = mkcGroups().length;
+    if(tab) tab.textContent = '3PL 출고 집계' + (gs.length ? ` ⏸${gs.length}` : '') + (nCx ? ` 🚫${nCx}` : '');
     if(!gs.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
     const today = getTodayKey(), can = window.accessLevel('order') === 'full' && window.piiCan(), defT = currentDateKey >= today && !isProdClosed(currentDateKey) ? currentDateKey : today;
     const days = d => Math.max(0, Math.round((Date.parse(today) - Date.parse(d)) / 86400000));
@@ -14980,7 +14993,7 @@ function mnShow(id, keepScroll) {
     let cfg = {}; try{ cfg = (await kvReadJson('market-api')) || {}; }catch(e){ return; }
     Object.keys(API_MARKETS).forEach(mk => { apiCoSaved[mk] = (cfg[mk] || {}).co || ''; });
     for(const [mk, M] of Object.entries(API_MARKETS)){
-      let rows; try{ rows = await sbQuery('market_orders', `?market=eq.${mk}&imported_at=is.null&status=in.(ACCEPT,INSTRUCT)&order=ordered_at.asc&limit=500`); }catch(e){ continue; }   // 표가 아직 없으면(SQL 실행 전) 조용히 넘어감
+      let rows; try{ rows = await sbQuery('market_orders', `?market=eq.${mk}&imported_at=is.null&status=in.(ACCEPT,INSTRUCT)${await mkHidQ()}&order=ordered_at.asc&limit=500`); }catch(e){ continue; }   // 표가 아직 없으면(SQL 실행 전) 조용히 넘어감
       let beat = null; try{ beat = (await sbQuery('market_agent_beat', `?market=eq.${mk}`))[0] || null; }catch(e){}
       const since = (cfg[mk] || {}).since || '', pre = new Set((cfg[mk] || {}).pre || []);   // pre: 사용 시작 전 주문 중 사람이 골라 가져온 것 (12/23)
       const use = since ? rows.filter(r => r.ordered_at && (r.ordered_at >= since || pre.has(r.id))) : [];
@@ -14993,7 +15006,7 @@ function mnShow(id, keepScroll) {
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), '주문');
       const file = new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], name, { lastModified: at, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const key = 'api:' + mk + ':' + use.map(r => r.id).join(',').length + ':' + at;
-      ibApiPending.set(name, { market: mk, ids: use.map(r => r.id) });
+      ibApiPending.set(name, { market: mk, ids: use.map(r => r.id), cx: Object.fromEntries(use.filter(r => { const cx = ((r.data || {}).items || []).filter(i => i.cx); return cx.length && cx.every(i => i.canceled); }).map(r => [String((r.data || {}).orderId || r.order_id || ''), mkcSig((r.data || {}).items)])) });
       if(coName && !ibCoUser.has(key)) ibCo.set(key, coName);
       ibApi.push({ src: 'api', key, name, at, file, aoa, market: mk });
     }
@@ -15048,14 +15061,14 @@ function mnShow(id, keepScroll) {
   }
   async function apiMissing(mk, fresh){
     const from = new Date(Date.now() - 7 * 86400000).toISOString();
-    const rows = await sbQuery('market_orders', `?market=eq.${mk}&imported_at=gte.${from}&status=in.(ACCEPT,INSTRUCT)&order=ordered_at.asc&limit=500`);
+    const rows = await sbQuery('market_orders', `?market=eq.${mk}&imported_at=gte.${from}&status=in.(ACCEPT,INSTRUCT)${await mkHidQ()}&order=ordered_at.asc&limit=500`);
     return apiNotInSheet(rows, fresh);
   }
   // 사용 시작을 누르기 전에 들어온 발송 전 주문 (최근 3일 = 연동 프로그램이 상태를 새로 받는 기간) — 3PL 발주서에 없는 것만
   async function apiEarly(mk, fresh){
     const cfg = ((await kvReadJson('market-api')) || {})[mk] || {}; if(!cfg.since) return [];
     const from = new Date(Date.now() - 3 * 86400000).toISOString(), pre = new Set(cfg.pre || []);
-    const rows = (await sbQuery('market_orders', `?market=eq.${mk}&imported_at=is.null&ordered_at=gte.${from}&status=in.(ACCEPT,INSTRUCT)&order=ordered_at.asc&limit=500`)).filter(r => r.ordered_at && r.ordered_at < cfg.since && !pre.has(r.id) && !r.inv_no);
+    const rows = (await sbQuery('market_orders', `?market=eq.${mk}&imported_at=is.null&ordered_at=gte.${from}&status=in.(ACCEPT,INSTRUCT)${await mkHidQ()}&order=ordered_at.asc&limit=500`)).filter(r => r.ordered_at && r.ordered_at < cfg.since && !pre.has(r.id) && !r.inv_no);
     return apiNotInSheet(rows, fresh);
   }
   async function apiNotInSheet(rows, fresh){
@@ -15072,12 +15085,24 @@ function mnShow(id, keepScroll) {
     let rows; try{ rows = await (early ? apiEarly : apiMissing)(mk, true); }catch(e){ console.error(e); toast('주문을 확인하지 못했습니다. 인터넷 연결을 확인해주세요'); return; }
     if(!rows.length){ toast(early ? `${M.label}: 사용 시작 전에 들어온 발송 전 주문이 없습니다` : `${M.label}: 발주서에서 빠진 주문이 없습니다`); ibRefresh(false); return; }
     const d = document.createElement('div'); d.style.cssText = 'max-height:64vh;overflow:auto;font-size:13px;';
-    d.innerHTML = `<div class="sub" style="margin:0 0 8px;">${early ? `[${escapeHtml(M.label)} API 사용 시작]을 누르기 전에 들어온 최근 3일 주문 중 3PL 발주서에 없는 것입니다. 가져올 주문만 체크하세요. <b>이미 따로 보냈거나 취소된 주문이 섞여 있을 수 있으니 ${escapeHtml(M.site)}에서 확인하고 체크해 주세요.</b>` : '불러왔지만 지금 발주서에 없는 발송 전 주문입니다. 체크한 주문이 받은 발주서에 다시 나옵니다. <b>일부러 지운 주문(고객 취소 등)은 체크를 풀어 주세요.</b>'}</div>
-      <table class="mat-t" style="width:100%;"><thead><tr><th><input type="checkbox" data-rf-all${early ? '' : ' checked'}></th><th>주문번호</th><th>받는 분</th><th>품목</th><th>${early ? '주문한 때' : '불러온 때'}</th></tr></thead><tbody>${rows.map((r, i) => { const x = r.data || {}; return `<tr><td><input type="checkbox" data-rf="${i}"${early ? '' : ' checked'}></td><td>${escapeHtml(x.orderId || r.order_id || '')}</td><td>${escapeHtml(piiMaskName((x.receiver || {}).name))}</td><td>${(x.items || []).filter(it => !it.canceled).map(it => escapeHtml([it.option || it.name, it.code ? '(' + it.code + ')' : '', '× ' + (Number(it.qty) || 0)].filter(Boolean).join(' '))).join('<br>')}</td><td>${escapeHtml(new Date(early ? r.ordered_at : r.imported_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} ${escapeHtml(r.imported_by || '')}</td></tr>`; }).join('')}</tbody></table>`;
+    d.innerHTML = `<div class="sub" style="margin:0 0 8px;">${early ? `[${escapeHtml(M.label)} API 사용 시작]을 누르기 전에 들어온 최근 3일 주문 중 3PL 발주서에 없는 것입니다. 가져올 주문만 체크하세요. <b>이미 따로 보냈거나 취소된 주문이 섞여 있을 수 있으니 ${escapeHtml(M.site)}에서 확인하고 체크해 주세요.</b>` : '불러왔지만 지금 발주서에 없는 발송 전 주문입니다. 필요한 주문은 체크하고 <b>다시 받기</b>를, 취소 등으로 일부러 지운 주문은 체크하고 <b>목록에서 삭제</b>를 누르세요. 취소된 주문은 연동 프로그램이 마켓에서 확인하면 저절로 빠집니다.'}</div>
+      <table class="mat-t" style="width:100%;"><thead><tr><th><input type="checkbox" data-rf-all></th><th>주문번호</th><th>받는 분</th><th>품목</th><th>${early ? '주문한 때' : '불러온 때'}</th></tr></thead><tbody>${rows.map((r, i) => { const x = r.data || {}; return `<tr><td><input type="checkbox" data-rf="${i}"></td><td>${escapeHtml(x.orderId || r.order_id || '')}</td><td>${escapeHtml(piiMaskName((x.receiver || {}).name))}</td><td>${(x.items || []).filter(it => !it.canceled).map(it => escapeHtml([it.option || it.name, it.code ? '(' + it.code + ')' : '', '× ' + (Number(it.qty) || 0)].filter(Boolean).join(' '))).join('<br>')}</td><td>${escapeHtml(new Date(early ? r.ordered_at : r.imported_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} ${escapeHtml(r.imported_by || '')}</td></tr>`; }).join('')}</tbody></table>`;
     d.querySelector('[data-rf-all]').addEventListener('change', e => d.querySelectorAll('[data-rf]').forEach(c => { c.checked = e.target.checked; }));
     let busy = false;
     pgModal(early ? `📥 ${M.label} 사용 시작 전 주문 가져오기` : `↩ ${M.label} 주문 다시 받기`, d, [
       { text: '닫기', fn: c => c() },
+      { text: '🗑 체크한 주문 목록에서 삭제', fn: async c => {
+        const L = [...d.querySelectorAll('[data-rf]:checked')].map(x => rows[+x.dataset.rf]); if(!L.length){ toast('주문을 체크해 주세요'); return; } if(busy) return;
+        if(!confirm(`${M.label} 주문 ${L.length}건을 우리 서버 목록에서 삭제할까요?\n\n${L.slice(0, 8).map(r => `${(r.data || {}).orderId || r.order_id} ${piiMaskName(((r.data || {}).receiver || {}).name)}`).join('\n')}${L.length > 8 ? '\n…' : ''}\n\n받는 사람 정보도 지워지고 다시 불러올 수 없습니다. 마켓의 주문은 그대로이니, 발송해야 할 주문이 아닌지 ${M.site}에서 확인해 주세요.`)) return;
+        busy = true;
+        try{
+          const n = await sbRpc('app_market_remove', { p_ids: L.map(r => r.id), p_by: getStaffName() || ((window.currentUser || {}).display_name) || '' });
+          if(n < 0){ toast('삭제할 권한이 없습니다'); return; }
+          try{ writeLog('order_upload', `${M.label} API 주문 ${n}건 목록에서 삭제: ${L.map(r => (r.data || {}).orderId || r.order_id).join(', ')}`.slice(0, 900)); }catch(e){}
+          c(); await ibRefresh(false); toast(n === L.length ? `${n}건을 목록에서 삭제했습니다` : `${n}건을 삭제했습니다 (${L.length - n}건은 송장을 보내는 중이거나 이미 삭제됨)`);
+        }catch(e){ console.error(e); toast(e.rpcMissing ? '서버 준비(취소감지 SQL 실행)가 필요합니다' : '삭제하지 못했습니다. 인터넷 연결을 확인해주세요'); }
+        finally{ busy = false; }
+      } },
       { text: early ? '체크한 주문 가져오기' : '체크한 주문 다시 받기', primary: true, fn: async c => {
         const ids = [...d.querySelectorAll('[data-rf]:checked')].map(x => rows[+x.dataset.rf].id); if(!ids.length){ toast('주문을 체크해 주세요'); return; }
         if(busy) return; busy = true;
@@ -15102,6 +15127,7 @@ function mnShow(id, keepScroll) {
     const p = ibApiPending.get(fileName); if(!p || (!p.vendor && !p.ids.length)) return;
     ibApiPending.delete(fileName);
     if(p.vendor) return vendMarkImported(p);
+    if(p.cx && Object.keys(p.cx).length) mkcOkAdd(p.cx);
     const upCo = (document.getElementById('upload-company-select') || {}).value || '';
     if(upCo) await apiCoRemember(p.market, upCo, false);   // [열기]로 처음 불러온 업체도 기억
     try{
@@ -15127,6 +15153,155 @@ function mnShow(id, keepScroll) {
       toast(`${M.label} API 주문을 지금부터 받습니다`);
       await ibRefresh(false);
     }catch(e){ console.error(e); toast('저장하지 못했습니다'); }
+  }
+  // ══════════════════ 🚫 마켓 취소 감지 · 주문별 관리 (12/24) ══════════════════
+  //  연동 프로그램이 취소된 품목에 cx(취소) · cxText · cxQty(일부 수량) 를 적어 줌 → 우리 발주서에 남은 줄이 있으면 경고 (자동으로 지우지 않음)
+  //  '확인함'은 kv tpl-cancel-ok = { 주문번호: 취소 내용 표시 } — 취소 내용이 더 늘면 다시 경고
+  const MKC = { m: new Map(), ok: {}, seen: null, busy: false }, MKC_OK = 'tpl-cancel-ok', ORDER_LOG = 'tpl-order-log';
+  let mkHid = null;   // 취소감지_SQL 실행 전에는 '삭제' 칸이 없음 → 조건을 빼고 읽음
+  async function mkHidQ(){
+    if(mkHid != null) return mkHid;
+    try{ await sbQuery('market_orders', '?select=hidden_at&limit=1'); mkHid = '&hidden_at=is.null'; }catch(e){ if(!/\((400|404)\)/.test(e.message || '')) return ''; mkHid = ''; }
+    return mkHid;
+  }
+  const mkcCan = () => window.accessLevel('order') === 'full' && window.piiCan();
+  const mkcSig = items => (items || []).filter(i => i && i.cx).map(i => (i.opc || i.vendorItemId || '') + ':' + (i.canceled ? 'all' : i.cxQty || 0)).sort().join(',');
+  async function mkcLoad(quiet){
+    if(MKC.busy || !mkcCan()) return; MKC.busy = true;
+    try{
+      const from = encodeURIComponent(new Date(Date.now() - 30 * 86400000).toISOString()), hid = await mkHidQ(), cs = encodeURIComponent('{"items":[{"cx":true}]}');
+      const hit = await sbQuery('market_orders', `?ordered_at=gte.${from}&data=cs.${cs}${hid}&select=order_id&limit=1000&order=ordered_at.desc`), nos = [...new Set(hit.map(r => String(r.order_id || '')).filter(Boolean))], rows = [];
+      // 한 주문이 여러 묶음배송이면 취소되지 않은 묶음도 함께 봐야 '전부 취소'인지 알 수 있음
+      for(let i = 0; i < nos.length; i += 60) rows.push(...await sbQuery('market_orders', `?order_id=in.(${encodeURIComponent(nos.slice(i, i + 60).map(n => '"' + n.replace(/"/g, '') + '"').join(','))})${hid}&select=id,market,order_id,status,items:data->items`));
+      try{ MKC.ok = (await kvReadJson(MKC_OK)) || {}; }catch(e){}
+      const m = new Map();
+      rows.forEach(r => { const x = m.get(r.order_id) || { no: r.order_id, mk: r.market, items: [] }; x.items.push(...(r.items || [])); m.set(r.order_id, x); });
+      m.forEach(x => { x.full = x.items.length > 0 && x.items.every(i => i.canceled && i.cx); x.sig = mkcSig(x.items); x.txt = [...new Set(x.items.filter(i => i.cx).map(i => i.cxText).filter(Boolean))].join(' · ') || '취소'; });
+      MKC.m = m; const now = mkcGroups(), ks = new Set(now.map(g => g.no + g.x.sig)), fresh = MKC.seen ? now.filter(g => !MKC.seen.has(g.no + g.x.sig)) : now; MKC.seen = ks;
+      if(!quiet && fresh.length) toast(`🚫 마켓에서 취소된 주문 ${fresh.length}건이 발주서에 있습니다 — 3PL 출고 집계에서 확인해 주세요`, { error: true });
+      try{ renderThirdPartyLineItems(); }catch(e){}
+    }catch(e){ console.error('취소 확인', e); }
+    finally{ MKC.busy = false; }
+  }
+  function mkcOf(l){
+    if(!l || !l.orderNo || l.sampleKey || l.ppId || isResendLine(l)) return null;
+    const x = MKC.m.get(String(l.orderNo).trim()); if(!x || MKC.ok[x.no] === x.sig) return null;
+    const co = apiCoOf(x.mk); return co && co !== l.company ? null : x;
+  }
+  // 경고할 주문: 보류 목록 · 오늘 이후 · 지금 보는 날짜
+  function mkcGroups(){
+    const g = new Map(), today = getTodayKey();
+    Object.entries(thirdPartyLineItems || {}).forEach(([d, a]) => { if(d !== HOLD_DK && d < today && d !== currentDateKey) return; (a || []).forEach(l => { const x = mkcOf(l); if(!x) return; const k = d + '|' + tplHoldKey(l), o = g.get(k) || { d, key: tplHoldKey(l), no: x.no, x, ls: [] }; o.ls.push(l); g.set(k, o); }); });
+    return [...g.values()].sort((a, b) => a.d.localeCompare(b.d));
+  }
+  const mkcWhat = x => x.full ? `전부 취소 (${x.txt})` : '일부 취소: ' + x.items.filter(i => i.cx).map(i => `${i.option || i.name || ''} ${i.canceled ? (Number(i.qty) || 0) : i.cxQty || ''}개`).join(', ') + ` (${x.txt})`;
+  function mkcRender(){
+    const box = document.getElementById('tpl-cx-box'); if(!box) return; const G = mkcGroups();
+    if(!G.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    const can = mkcCan(), hasT = g => g.ls.some(l => String(l.trackingNo || '').trim()), all = G.filter(g => g.d === currentDateKey && g.x.full && !hasT(g));
+    box.style.cssText = 'margin:0 0 12px;padding:10px 12px;border:1px solid #dc2626;border-radius:8px;background:#fef2f2;font-size:13px;';
+    box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><b style="color:#b91c1c;">🚫 마켓에서 취소된 주문 ${G.length}건</b><span class="sub" style="margin:0;">아직 발주서에 들어 있습니다. 확인하고 처리해 주세요${G.some(g => !g.x.full) ? " · 일부 취소는 판매자센터에서 남은 수량을 확인하세요" : ""}</span>${can && all.length > 1 ? `<button type="button" class="btn-danger small-btn" data-cx-all>전부 취소된 ${all.length}건 한 번에 취소 처리</button>` : ''}</div>
+      <div style="overflow-x:auto;"><table class="mat-t" style="width:100%;background:#fff;"><thead><tr><th>발송일</th><th>업체</th><th>주문번호</th><th>받는 분</th><th>발주서 품목</th><th>마켓 상태</th>${can ? '<th>처리</th>' : ''}</tr></thead><tbody>${G.map((g, i) => `<tr><td style="white-space:nowrap;">${g.d === HOLD_DK ? '발송 보류' : escapeHtml(shortDate(g.d))}</td><td>${escapeHtml(g.ls[0].company)}</td><td>${escapeHtml(g.no)}</td><td>${escapeHtml(piiShow(g.ls[0], 'recipientName'))}</td><td>${escapeHtml(tplHoldItems(g.ls))}</td><td style="color:#b91c1c;font-weight:700;">${escapeHtml(mkcWhat(g.x))}${hasT(g) ? '<div style="font-size:11px;">운송장번호가 이미 붙음</div>' : ''}</td>${can ? `<td style="white-space:nowrap;">${g.x.full ? `<button type="button" class="btn-danger small-btn" data-cx="${i}">취소 처리</button> ` : g.d === currentDateKey ? `<button type="button" class="btn-primary small-btn" data-cx-ed="${i}">수량 수정</button> ` : ''}<button type="button" class="btn-ghost small-btn" data-cx-ok="${i}" title="그대로 발송할 주문이거나 이미 수량을 고쳤을 때">확인함</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    box.style.display = 'block';
+    box.querySelectorAll('[data-cx]').forEach(b => { b.onclick = () => { const g = G[+b.dataset.cx]; g.d === HOLD_DK ? tplHoldFinish(g.ls[0].hold.id, 'cancel') : tplOrderRemove(g.d, [g.key], 'cancel'); }; });
+    box.querySelectorAll('[data-cx-ed]').forEach(b => { b.onclick = () => tplManage(G[+b.dataset.cxEd].ls[0]); });
+    box.querySelectorAll('[data-cx-ok]').forEach(b => { b.onclick = () => { const g = G[+b.dataset.cxOk]; if(confirm(`${g.ls[0].company} ${g.no}\n${mkcWhat(g.x)}\n\n이 경고를 끌까요? 발주서의 주문은 그대로 남아 발송됩니다.`)) mkcOkAdd({ [g.no]: g.x.sig }); }; });
+    const ab = box.querySelector('[data-cx-all]'); if(ab) ab.onclick = () => tplOrderRemove(currentDateKey, all.map(g => g.key), 'cancel');
+  }
+  async function mkcOkAdd(o){
+    try{ const cur = (await kvReadJson(MKC_OK)) || {}, n = Object.assign({}, cur, o), ks = Object.keys(n); ks.slice(0, Math.max(0, ks.length - 500)).forEach(k => delete n[k]); await window.storage.set(MKC_OK, JSON.stringify(n), true); MKC.ok = n; renderThirdPartyLineItems(); }
+    catch(e){ console.error(e); toast('저장하지 못했습니다. 인터넷 연결을 확인해주세요'); }
+  }
+  // 택배사 발주서를 받기 전: 취소된 주문이 들어 있으면 물어봄
+  function tplCancelGuard(rows){
+    const s = new Map(); rows.forEach(l => { const x = mkcOf(l); if(x) s.set(tplHoldKey(l), `${l.company} ${x.no} · ${mkcWhat(x)}`); });
+    return !s.size || confirm(`🚫 마켓에서 취소된 주문 ${s.size}건이 들어 있습니다.\n\n${[...s.values()].slice(0, 8).join('\n')}${s.size > 8 ? '\n…' : ''}\n\n[취소]를 누르고 위 빨간 목록에서 먼저 처리하는 것이 좋습니다.\n그래도 이대로 받을까요?`);
+  }
+  async function tplLogAdd(ls, txt){
+    try{ const a = (await kvReadJson(ORDER_LOG)) || []; a.unshift({ co: ls[0].company || '', no: ls[0].orderNo || ls[0].internalOrderNo || '', at: new Date().toISOString(), by: getStaffName() || '', txt }); await window.storage.set(ORDER_LOG, JSON.stringify(a.slice(0, 1500)), true); }catch(e){ console.error('주문 기록', e); }
+  }
+  const tplFixed = l => l.sampleKey ? '샘플 택배는 샘플 신청에서 바꿔 주세요' : l.ppId ? '개인구매는 개인구매 신청내역에서 바꿔 주세요' : '';
+  // 주문 통째로 빼기: act 'cancel'(취소 처리 — 기록이 남고 '다시 받기'에 나오지 않음) · 'delete'(발주서에서만 삭제)
+  let tplOrdBusy = false;
+  async function tplOrderRemove(dk, keys, act){
+    if(tplOrdBusy || prodCloseBlocked(dk) || !tplHoldCan()) return false;
+    const pick = () => { const M = new Map(); (thirdPartyLineItems[dk] || []).forEach(l => { if(!l || tplFixed(l)) return; const k = tplHoldKey(l); if(keys.includes(k)){ if(!M.has(k)) M.set(k, []); M.get(k).push(l); } }); return M; };
+    const pre = [...pick().values()]; if(!pre.length){ toast('다른 직원이 이미 처리한 주문입니다'); tplHoldRedraw(); return false; }
+    const tr = pre.some(ls => ls.some(l => String(l.trackingNo || '').trim())), live = pre.some(ls => { const x = MKC.m.get(String(ls[0].orderNo || '').trim()); return !(x && x.full); });
+    if(!confirm(`${pre.slice(0, 6).map(ls => `${ls[0].company} ${piiMaskName(ls[0].recipientName)} ${tplHoldItems(ls)}`).join('\n')}${pre.length > 6 ? `\n… 모두 ${pre.length}건` : ''}\n\n${act === 'cancel' ? '취소로 처리할까요? 발주서 · 생산 수량 · 매출에서 빠집니다.' : '발주서에서 삭제할까요? 생산 수량에서도 빠집니다.'}${act === 'cancel' && live ? '\n마켓에는 아직 전부 취소로 나오지 않습니다. 마켓의 취소 · 환불은 판매자센터에서 따로 해 주세요.' : ''}${tr ? '\n\n⚠ 운송장번호가 이미 붙어 있습니다. 택배사에도 출고 중지를 알려 주세요.' : ''}`)) return false;
+    tplOrdBusy = true;
+    try{
+      try{ await uploadSyncLatest(); }catch(e){ /* 저장할 때 다시 합침 */ }
+      if(prodCloseBlocked(dk)) return false;
+      const M = pick(); if(!M.size){ toast('다른 직원이 이미 처리한 주문입니다'); tplHoldRedraw(); return false; }
+      const gone = new Set([...M.values()].flat()); thirdPartyLineItems[dk] = (thirdPartyLineItems[dk] || []).filter(l => !gone.has(l));
+      M.forEach(ls => tplHoldQty(dk, ls, -1));
+      await Promise.all([saveLineItems(), saveOrdersByDate()]);
+      for(const ls of M.values()){ if(act === 'cancel') await tplHoldLogAdd({ h: { from: dk, reason: MKC.m.has(String(ls[0].orderNo || '').trim()) ? '마켓 취소' : '취소 처리' }, ls }, 'cancel', {}); else await tplLogAdd(ls, `${shortDate(dk)} 발주서에서 삭제 (${tplHoldItems(ls)})`); }
+      try{ writeLog('order_edit', `${dk} 3PL 주문 ${act === 'cancel' ? '취소 처리' : '삭제'} ${M.size}건: ${[...M.values()].map(ls => `${ls[0].company} ${ls[0].orderNo || ls[0].internalOrderNo || ''} ${tplHoldItems(ls)}`).join(' / ')}`.slice(0, 900)); }catch(e){}
+      tplHoldRedraw(); toast(`${M.size}건을 ${act === 'cancel' ? '취소 처리' : '삭제'}했습니다`); return true;
+    }catch(e){ console.error(e); toast('⚠ 처리하지 못했습니다 — 새로고침 후 다시 확인해 주세요', { error: true }); return false; }
+    finally{ tplOrdBusy = false; }
+  }
+  const mkStText = r => { const s = String(r.status || ''), it = r.items || []; return it.length && it.every(i => i.cx) ? '취소' : s === 'ACCEPT' ? '결제완료 (배송준비 전)' : s === 'INSTRUCT' ? '배송준비중' : /^(DEPARTURE|DELIVERING|H304|G11|[TN]DELIVERING)$/.test(s) ? '배송 중' : /^(FINAL_DELIVERY|H305|G13|[TN]DELIVERED)$/.test(s) ? '배송 완료' : /CONFIRM|DECIDED|^G9[01]$|^H601$/.test(s) ? '구매 확정' : '발송 전이 아님 (' + s + ')'; };
+  // ⚙ 관리: 한 주문의 마켓 상태 · 받는 분 · 수량 · 발송일 · 보류 · 취소 · 삭제를 한 창에서
+  function tplManage(r){
+    const dk = currentDateKey, fx = tplFixed(r); if(fx){ toast(fx); return; } if(!tplHoldCan()) return;
+    const key = tplHoldKey(r), ls = currentLineItems().filter(l => l && tplHoldKey(l) === key), ids = ls.map(l => l.id), L = ls[0]; if(!L) return;
+    const tr = ls.some(l => String(l.trackingNo || '').trim()), closed = isProdClosed(dk), mask = ls.some(l => l._pii === 'mask'), lockQ = closed || tr, x = mkcOf(L), dis = v => v ? ' disabled' : '';
+    const d = document.createElement('div'); d.style.cssText = 'font-size:13px;max-height:70vh;overflow:auto;';
+    const F = [['recipientName', '받는 분'], ['recipientPhone', '전화번호'], ['address', '배송지'], ['note', '요청사항']], nm = l => (l.itemId && itemNameById(l.itemId)) || l.itemNameRaw || '';
+    d.innerHTML = `<div style="display:flex;gap:6px 18px;flex-wrap:wrap;margin-bottom:10px;"><span>업체 <b>${escapeHtml(L.company)}</b></span><span>주문번호 <b>${escapeHtml(L.orderNo || '-')}</b></span><span>발송일 <b>${escapeHtml(shortDate(dk))}</b>${L.heldFrom ? ` <span class="sub" style="margin:0;">(원래 ${escapeHtml(shortDate(L.heldFrom))})</span>` : ''}</span><span>마켓 상태 <b data-o="st">확인 중…</b></span></div>
+      ${x ? `<div style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-weight:700;">🚫 ${escapeHtml(mkcWhat(x))}</div>` : ''}${closed ? '<div style="margin:0 0 10px;color:var(--danger,#c0392b);">🔒 마감된 날짜라 바꿀 수 없습니다. 마감을 해제한 뒤 바꿔 주세요.</div>' : tr ? '<div style="margin:0 0 10px;color:#b45309;">운송장번호가 붙어 있어 수량과 발송일은 바꿀 수 없습니다. 받는 분 정보를 고치면 택배사에도 따로 알려 주세요.</div>' : ''}
+      <table class="mat-t" style="width:100%;"><thead><tr><th>품목</th><th>수량(팩)</th><th>운송장번호</th></tr></thead><tbody>${ls.map((l, i) => `<tr><td>${escapeHtml(nm(l))}${l.boxTotal > 1 ? ` <span class="sub" style="margin:0;">(박스 ${l.boxIndex}/${l.boxTotal})</span>` : ''}</td><td><input type="number" min="0" step="any" data-oq="${i}" value="${Number(l.qty) || 0}" style="width:90px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;text-align:right;background:#fff;"${dis(lockQ)}></td><td>${escapeHtml(l.trackingNo || '-')}</td></tr>`).join('')}</tbody></table>
+      <div class="sub" style="margin:4px 0 10px;">수량을 0으로 하면 그 품목 줄이 빠집니다. 품목을 바꾸려면 목록의 품목 칸을 쓰세요.</div>
+      <div style="display:grid;grid-template-columns:80px 1fr;gap:6px 8px;align-items:center;">${F.map(([f, t]) => `<label for="om-${f}">${t}</label><input id="om-${f}" type="text" data-of="${f}" maxlength="300" value="${escapeHtml(String(L[f] || ''))}"${dis(closed || mask)}>`).join('')}</div>
+      <div style="display:flex;justify-content:flex-end;margin:8px 0 12px;"><button type="button" class="btn-primary small-btn" data-o="save"${dis(closed)}>수량 · 받는 분 저장</button></div>
+      <div class="row" style="margin:0;padding-top:12px;border-top:1px solid var(--line);gap:8px;align-items:center;flex-wrap:wrap;"><label>발송일 <input type="date" data-o="date" min="${getTodayKey()}"${dis(lockQ || mask)}></label><button type="button" class="btn-ghost small-btn" data-o="move"${dis(lockQ || mask)}>이 날짜로 옮기기</button><span style="flex:1;"></span><button type="button" class="btn-ghost small-btn" data-o="hold"${dis(lockQ || mask)}>⏸ 발송 보류</button><button type="button" class="btn-danger small-btn" data-o="cancel"${dis(closed)}>🚫 취소 처리</button><button type="button" class="btn-ghost small-btn" data-o="del"${dis(closed)} title="잘못 들어간 주문을 발주서에서만 뺍니다. 마켓 주문이면 [다시 받기]로 다시 불러올 수 있습니다">🗑 삭제</button></div>
+      <div data-o="log" style="margin-top:12px;"></div>`;
+    const q = k => d.querySelector(`[data-o="${k}"]`), md = pgModal('⚙ 주문 관리', d, [{ text: '닫기', fn: c => c() }]); let busy = false;
+    const run = async fn => { if(busy) return; busy = true; try{ await fn(); }catch(e){ console.error(e); toast('⚠ 처리하지 못했습니다 — 새로고침 후 다시 확인해 주세요', { error: true }); } finally{ busy = false; } };
+    const cur = async () => { try{ await uploadSyncLatest(); }catch(e){ /* 저장할 때 다시 합침 */ } if(prodCloseBlocked(dk)) return null; const c = (thirdPartyLineItems[dk] || []).filter(l => l && ids.includes(l.id)); if(c.length !== ids.length){ toast('다른 직원이 방금 바꾼 주문입니다 — 다시 열어 주세요'); md.close(); tplHoldRedraw(); return null; } return c; };
+    q('save').addEventListener('click', () => run(async () => {
+      const qs = ls.map((l, i) => Number(d.querySelector(`[data-oq="${i}"]`).value)); if(qs.some(n => !(n >= 0))){ toast('수량을 확인해 주세요'); return; }
+      if(!lockQ && qs.every(n => n === 0)){ toast('모두 0이면 [취소 처리]나 [삭제]를 눌러 주세요'); return; }
+      const nv = {}; if(!mask) F.forEach(([f]) => { const v = d.querySelector(`[data-of="${f}"]`).value.trim(); if(v !== String(L[f] || '').trim()) nv[f] = v; });
+      if('recipientName' in nv && !nv.recipientName || 'address' in nv && !nv.address){ toast('받는 분과 배송지는 비울 수 없습니다'); return; }
+      const was = ls.map(l => Number(l.qty) || 0), chQ = lockQ ? [] : ls.map((l, i) => i).filter(i => qs[i] !== was[i]); if(!chQ.length && !Object.keys(nv).length){ toast('바뀐 내용이 없습니다'); return; }
+      const c = await cur(); if(!c) return;
+      if(Object.keys(nv).length && c.some(l => l._pii === 'mask')){ toast('받는 사람 정보를 불러오지 못해 저장하지 않았습니다 — 새로고침 후 다시 해 주세요', { error: true }); return; }   // 가린 값이 진짜 값을 덮지 않게
+      const by = new Map(c.map(l => [l.id, l])), txt = [];
+      if(chQ.some(i => String(by.get(ids[i]).trackingNo || '').trim())){ toast('그 사이 운송장번호가 붙어 수량을 바꿀 수 없습니다'); md.close(); tplHoldRedraw(); return; }
+      chQ.forEach(i => {
+        const l = by.get(ids[i]), o = Number(l.qty) || 0; tplHoldQty(dk, [Object.assign({}, l, { qty: qs[i] - o })], 1); txt.push(`${nm(l)} ${o} → ${qs[i]}팩`);
+        if(qs[i] === 0){ thirdPartyLineItems[dk] = thirdPartyLineItems[dk].filter(z => z !== l); const sb = l.internalOrderNo && thirdPartyLineItems[dk].find(z => z && z.internalOrderNo === l.internalOrderNo && ids.includes(z.id)); if(sb) sb.q0 = tplQ0(sb) + tplQ0(l); } else { if(l.q0 == null) l.q0 = o; l.qty = qs[i]; }   // q0: 처음 수량 (같은 파일을 다시 올려도 중복으로 알아보게)
+      });
+      if(Object.keys(nv).length){ c.forEach(l => { if('recipientName' in nv && l.n0h == null) l.n0h = tplNh(l.recipientName); Object.assign(l, nv); l._pii = 'real'; if(piiStore[dk] && piiStore[dk][l.id]) piiStore[dk][l.id] = piiPick(l); }); txt.push(F.filter(([f]) => f in nv).map(a => a[1]).join(' · ') + ' 수정'); }
+      await Promise.all([saveLineItems(), saveOrdersByDate()]); await tplLogAdd(c, txt.join(', '));
+      try{ writeLog('order_edit', `${dk} 3PL 주문 수정: ${L.company} ${L.orderNo || L.internalOrderNo || ''} ${txt.join(', ')}`.slice(0, 900)); }catch(e){}
+      md.close(); tplHoldRedraw(); toast('저장했습니다' + (x && !x.full && chQ.length ? ' — 취소 수량을 맞췄으면 위 빨간 목록에서 [확인함]을 눌러 주세요' : ''));
+    }));
+    q('move').addEventListener('click', () => run(async () => {
+      const T = q('date').value; if(T === dk){ toast('지금 발송일과 같습니다'); return; } if(!tplHoldDateOk(T)) return;
+      const c = await cur(); if(!c) return; if(c.some(tplMoveWhy)){ toast('옮길 수 없습니다: ' + c.map(tplMoveWhy).find(Boolean)); return; }
+      const gone = new Set(c); thirdPartyLineItems[dk] = thirdPartyLineItems[dk].filter(l => !gone.has(l)); tplHoldQty(dk, c, -1); tplHoldMove({ h: { from: dk }, ls: c }, T);
+      await Promise.all([saveLineItems(), saveOrdersByDate()]); await tplLogAdd(c, `발송일 ${shortDate(dk)} → ${shortDate(T)}`);
+      try{ writeLog('order_edit', `${dk} 3PL 주문 발송일 변경 → ${T}: ${L.company} ${L.orderNo || L.internalOrderNo || ''} ${tplHoldItems(c)}`); }catch(e){}
+      md.close(); tplHoldRedraw(); toast(`${shortDate(T)} 3PL 발주로 옮겼습니다`);
+    }));
+    q('hold').addEventListener('click', () => { md.close(); tplHoldDialog([L]); });
+    q('cancel').addEventListener('click', () => run(async () => { if(await tplOrderRemove(dk, [key], 'cancel')) md.close(); }));
+    q('del').addEventListener('click', () => run(async () => { if(await tplOrderRemove(dk, [key], 'delete')) md.close(); }));
+    // 마켓 상태 · 바꾼 기록 (창은 먼저 띄움)
+    (async () => {
+      let t = 'API로 받은 주문이 아님';
+      try{ if(L.orderNo){ const rs = await sbQuery('market_orders', `?order_id=eq.${encodeURIComponent(String(L.orderNo).trim())}&select=market,status,updated_at,inv_status,items:data->items`), own = rs.filter(z => { const c = apiCoOf(z.market); return !c || c === L.company; }); if(own.length) t = [...new Set(own.map(mkStText))].join(' / ') + (own.some(z => z.inv_status === 'done') ? ' · 송장 보냄' : ''); } }catch(e){ t = '확인하지 못함'; }
+      q('st').textContent = t;
+    })();
+    (async () => {
+      const no = L.orderNo || L.internalOrderNo || '', a = []; try{ ((await kvReadJson(ORDER_LOG)) || []).forEach(z => { if(z.co === L.company && z.no === no) a.push(z); }); ((await kvReadJson(HOLD_LOG)) || []).forEach(z => { if(L.orderNo && z.company === L.company && z.orderNo === L.orderNo) a.push({ at: z.at, by: z.by, txt: z.act === 'ship' ? `${shortDate(z.from)} 주문을 보류 후 ${shortDate(z.to)} 발송으로` : '취소 처리' }); }); }catch(e){ return; }
+      if(a.length) q('log').innerHTML = '<b>바꾼 기록</b>' + a.sort((m, n) => String(n.at).localeCompare(String(m.at))).slice(0, 20).map(z => `<div class="sub" style="margin:3px 0 0;">${escapeHtml(new Date(z.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} ${escapeHtml(z.by || '')} · ${escapeHtml(z.txt)}</div>`).join('');
+    })();
   }
   // ── 🚚 마켓에 송장 보내기 (12/22 — 쿠팡 · 홈쇼핑모아) ──
   //  이 날짜 3PL 개별 주문 중 API로 연결된 마켓 업체 줄을 주문번호로 묶어 첫 운송장번호를 서버 주문 보관함(market_orders)에 '보낼 것'으로 적음
@@ -15417,6 +15592,8 @@ function mnShow(id, keepScroll) {
   (function wireInbox(){
     if(!document.getElementById('inbox-box')) return;
     setTimeout(() => ibRefresh(false), 1500);
+    setTimeout(() => mkcLoad(), 7000);
+    setInterval(() => { if(!document.hidden) mkcLoad(); }, 180000);   // 마켓에서 취소된 주문
     setTimeout(vendSoon, 9000);   // 다른 직원 화면이 전달하지 못한 송장이 있으면 한 번 맞춤
     setInterval(() => { if(VEND.on !== true || document.hidden || ibBusy) return; vendLoad().then(c => { if(c && !ibBusy) ibRender(); }).catch(e => console.error(e)); }, 60000);   // 업체가 새로 올린 발주서
     window.addEventListener('focus', () => { if(ibFolderState === 'ok') ibRefresh(false); });   // 카톡에서 파일을 받고 돌아오면 목록 갱신
@@ -15443,7 +15620,7 @@ function mnShow(id, keepScroll) {
     const groups = new Map();   // 주문 줄 키 → [사내관리번호 묶음(박스 나눔 포함)]
     const byNo = {};
     currentLineItems().forEach(r => { if(r && r.company === companyName && r.orderNo){ const k = r.internalOrderNo || r.id; (byNo[k] = byNo[k] || []).push(r); } });
-    Object.values(byNo).forEach(rs => { const q = rs.reduce((a, r) => a + (Number(r.qty) || 0), 0), k = orderLineKey(companyName, rs[0].orderNo, rs[0].itemNameRaw, rs[0].recipientName || '', q); (groups.get(k) || groups.set(k, []).get(k)).push(rs); });
+    Object.values(byNo).forEach(rs => { const q = rs.reduce((a, r) => a + tplQ0(r), 0), k = orderLineKey(companyName, rs[0].orderNo, rs[0].itemNameRaw, tplN0(rs[0]), q); (groups.get(k) || groups.set(k, []).get(k)).push(rs); });
     if(!groups.size) return false;
     const batchId = cryptoId(); let n = 0;
     const cell = (row, i) => (i !== undefined && i >= 0) ? cleanCell(row[i]) : '';
@@ -20294,6 +20471,7 @@ function mnShow(id, keepScroll) {
       const sel = all.filter(r => ids.has(r.id));
       if(sel.length && confirm(`개별 주문 리스트에 체크한 ${sel.length}건이 있습니다.\n\n[확인] 체크한 건만 (추가 발주서)\n[취소] 전체 ${all.length}건`)){ rows = sel; extra = true; }
     }
+    if(!tplCancelGuard(rows)) return;
     const { wb, name } = jmCourierBook(rows, extra);
     const blob = new Blob([XLSX.write(wb, { bookType: 'biff8', type: 'array' })], { type: 'application/vnd.ms-excel' });
     const r = await shareFileOrDownload(blob, name, '제이엠로지스 발주서');
@@ -20310,6 +20488,7 @@ function mnShow(id, keepScroll) {
   document.getElementById('export-courier-form-btn').addEventListener('click', ()=>{
     const rows = currentLineItems();
     if(rows.length === 0){ toast('3PL 개별 주문 건이 없습니다'); return; }
+    if(!tplCancelGuard(rows)) return;
     if(!piiGuard('download', '택배사 발주서 ' + rows.length + '건')) return;
     const senderName = document.getElementById('sender-name').value.trim();
     const senderPhone = document.getElementById('sender-phone').value.trim();
@@ -20334,9 +20513,10 @@ function mnShow(id, keepScroll) {
   document.getElementById('export-courier-selected-btn').addEventListener('click', ()=>{
     const checked = Array.from(document.querySelectorAll('.detail-row-check:checked'));
     if(checked.length === 0){ toast('개별 주문 리스트에서 출력할 주문을 먼저 체크해주세요'); return; }
-    if(!piiGuard('download', '택배사 발주서(선택) ' + checked.length + '건')) return;
     const selectedIds = new Set(checked.map(cb=>cb.dataset.id));
     const rows = currentLineItems().filter(r=>selectedIds.has(r.id));
+    if(!tplCancelGuard(rows)) return;
+    if(!piiGuard('download', '택배사 발주서(선택) ' + checked.length + '건')) return;
     const senderName = document.getElementById('sender-name').value.trim();
     const senderPhone = document.getElementById('sender-phone').value.trim();
     const header = ['예약구분','집하예정일','보내는분성명','보내는분전화번호','받는사람','주문자 연락처','수취인 연락처','받는분우편번호','주소','배송메세지1','운송장번호','고객주문번호','상품명(약자)','수량','판매처'];
