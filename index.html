@@ -2812,6 +2812,9 @@
     </div>
     <div id="class-price-editor" style="overflow-x:auto;"></div>
 
+    <h3 style="margin-top:18px;">개인구매 단가</h3>
+    <div class="row" style="margin:0 0 6px;align-items:center;"><button type="button" class="btn-ghost small-btn" data-pp-price>💰 개인구매 단가 설정</button><span class="sub" style="margin:0;">직원 개인구매(직접 수령 · 택배)에만 쓰는 단가입니다. 넣지 않은 품목은 오프라인 › 수도권 › 직거래 단가를 씁니다.</span></div>
+
     <h3 style="margin-top:18px;">업체별 예외 단가 <span class="sub" style="font-weight:400;margin:0;">(거래처별 품목 단가)</span></h3>
     <div class="sub" style="margin:0 0 8px;">매출처 정보에서 구분이 설정된 업체만 표시됩니다. <b>회색 숫자</b>는 거래 방식 단가를 그대로 따르는 칸이고, 숫자를 넣은 칸(<span style="background:#fff1d6;padding:0 4px;border-radius:3px;">노란 칸</span>)이 그 업체만의 예외 단가입니다. 거래 방식 단가와 같은 값을 넣으면 예외가 삭제되고 다시 따르게 됩니다.</div>
     <div class="row" style="margin:0 0 6px;">
@@ -3197,7 +3200,7 @@
     </div>
 
     <div id="sample-section-pp" style="display:none;">
-      <h3 style="margin-top:0;">직원 개인구매</h3>
+      <div class="row" style="margin:0 0 8px;align-items:center;justify-content:space-between;"><h3 style="margin:0;">직원 개인구매</h3><button type="button" class="btn-ghost small-btn" id="pp-price-btn" data-pp-price style="display:none;">💰 단가 설정</button></div>
       <div id="pp-ro-note" class="sub" style="display:none;margin:0 0 8px;color:var(--danger,#c0392b);font-weight:700;">샘플 신청 권한(신청 · 주문 취합)이 있는 직원만 개인구매를 추가할 수 있습니다. 담당자에게 요청해 주세요.</div>
       <div class="row" style="margin-top:0;align-items:center;flex-wrap:wrap;">
         <label style="font-size:13px;font-weight:600;">납품일 :</label>
@@ -3602,6 +3605,7 @@
 <ul>
   <li><b>직접 수령</b>: "OOO 과장 개인 구매" 업체로 집계표에 들어갑니다.</li>
   <li><b>택배 발송</b>: 받는 분·연락처·주소를 적으면 3PL 출고에 추가됩니다.</li>
+  <li><b>단가</b>: <span class="mn-b">💰 단가 설정</span>에서 개인구매에만 쓰는 품목 단가를 넣습니다(발주 입력 권한 '전체'). 비워 둔 품목은 직거래 단가를 씁니다.</li>
 </ul>
 
 <h3>5. 전일 재고 / 생산량</h3>
@@ -7768,7 +7772,7 @@ function mnShow(id, keepScroll) {
   const LOAD_STATE_KEYS = ['dictionary', 'companies', 'delivery-date', 'orders-by-date', 'thirdparty-lineitems', 'raw-materials', 'previous-stock',
     'raw-material-usage', 'company-categories', 'retention-months', 'internal-order-counters', 'uploaded-original-files', 'sender-info',
     'production-template-b64', 'sku-group-map', 'sku-column-map', 'tracking-col-mappings', 'ecount-settings', 'sales-by-date', 'delivery-fee-items',
-    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'online-option-codes', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close', 'kr-holidays', 'kr-holidays-work', 'courier-off'];
+    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'online-option-codes', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close', 'kr-holidays', 'kr-holidays-work', 'courier-off', 'pp-prices'];
   // soft=true (화면에서 '새로고침'을 누른 경우): 서버 연결에 실패하면 예외를 던지고 화면의 현재 내용을 그대로 둠
   async function loadState(soft){
     if(window.storage.prefetch){
@@ -7962,6 +7966,11 @@ function mnShow(id, keepScroll) {
       const v = cp ? JSON.parse(cp.value) : null;
       classPrices = (v && v.map && typeof v.map === 'object') ? v.map : {};
     }catch(e){ classPrices = {}; }
+    try{
+      const pp = await window.storage.get('pp-prices', true);
+      const v = pp ? JSON.parse(pp.value) : null;
+      ppPrices = (v && v.map && typeof v.map === 'object') ? v.map : {};
+    }catch(e){ ppPrices = {}; }
     try{
       const cct = await window.storage.get('company-class-tree', true);
       const v = cct ? JSON.parse(cct.value) : null;
@@ -9590,10 +9599,13 @@ function mnShow(id, keepScroll) {
   //  거래처 단가 = 업체 예외(company.priceMap) → 없으면 그 거래처 분류의 단가. 이카운트·거래명세서·월간 매출이 effectivePriceMap 을 씀
   let classPrices = {};
   const cpNum = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
-  // 직원 개인구매 업체(구분 '개인구매': 'OOO 개인 구매' · 개인구매(택배))는 분류가 없으므로 우리 회사 직거래 단가(오프라인 › 수도권 › 직거래)를 씀 — 업체 예외 단가가 있으면 그것 먼저
+  // 직원 개인구매 업체(구분 '개인구매': 'OOO 개인 구매' · 개인구매(택배))는 분류가 없으므로 💰 개인구매 단가(ppPrices) → 없으면 우리 회사 직거래 단가(오프라인 › 수도권 › 직거래)를 씀 — 업체 예외 단가가 있으면 그것 먼저
   const PP_PRICE_CLASS = 'off-c-d';
   const priceClassOf = c => (c && (c.classId || (c.category === '개인구매' ? PP_PRICE_CLASS : ''))) || '';
-  function classPriceOf(company, itemId){ const k = priceClassOf(company), m = k ? classPrices[k] : null; return m ? cpNum(m[itemId]) : null; }
+  // 개인구매 단가 (12/24) ── kv 'pp-prices' = { v:1, map:{ 품목id: 단가 } } — 단위는 다른 단가와 같이 박스입수가 있으면 박스당, 없으면 팩당. 넣지 않은 품목은 직거래 단가
+  let ppPrices = {};
+  const isPpCo = c => !!(c && (c.category === '개인구매' || (!c.category && !c.classId && / 개인 구매$/.test(String(c.name || '')))));
+  function classPriceOf(company, itemId){ if(isPpCo(company)){ const p = cpNum(ppPrices[itemId]); return p != null ? p : cpNum((classPrices[PP_PRICE_CLASS] || {})[itemId]); } const k = priceClassOf(company), m = k ? classPrices[k] : null; return m ? cpNum(m[itemId]) : null; }
   // 온라인(직접입점) 업체 단가: 🗂 기준정보 › 온라인의 옵션 코드(확인됨) 중 그 품목만 든 코드의 판매가 → 팩당 → 이카운트 단위(박스입수가 있으면 박스)
   //  1팩 코드가 있으면 그 값, 없으면 팩 수가 가장 작은 코드. (주문 줄에 마켓 판매가가 있으면 이카운트는 그 값을 먼저 씀)
   function onlineDirectPriceMap(){
@@ -9614,7 +9626,8 @@ function mnShow(id, keepScroll) {
     if(!company) return {};
     if(isDirectCo(company)) return onlineDirectPriceMap();   // 온라인(직접입점): 기준정보 › 온라인 기준
     const out = {};
-    Object.entries((priceClassOf(company) && classPrices[priceClassOf(company)]) || {}).forEach(([k, v]) => { if(cpNum(v) != null) out[k] = cpNum(v); });
+    const pp = isPpCo(company), cm = classPrices[pp ? PP_PRICE_CLASS : priceClassOf(company)];
+    Object.entries(pp ? Object.assign({}, cm, ppPrices) : cm || {}).forEach(([k, v]) => { if(cpNum(v) != null) out[k] = cpNum(v); });
     Object.entries(company.priceMap || {}).forEach(([k, v]) => { if(cpNum(v) != null) out[k] = cpNum(v); });
     return out;
   }
@@ -17297,13 +17310,58 @@ function mnShow(id, keepScroll) {
     ppResetForm();
     await ppReqSave(rec, oldRec);
   }
+  // ── 💰 개인구매 단가 설정 (12/24) ── 저장은 발주 입력 '전체' 권한 (서버 규칙과 같음)
+  const ppPriceCan = () => !!(window.currentUser && (window.currentUser.role === 'admin' || window.accessLevel('order') === 'full'));
+  async function ppPriceOpen(){
+    if(!ppPriceCan()){ toast("발주 입력 권한 '전체'가 있는 직원만 개인구매 단가를 바꿀 수 있습니다"); return; }
+    try{ const v = await kvReadJson('pp-prices'); ppPrices = (v && v.map && typeof v.map === 'object') ? v.map : {}; }catch(e){ toast('최신 단가를 읽지 못했습니다 — 잠시 뒤 다시 열어 주세요', { error: true }); return; }
+    const boxOf = d => Number(d.boxUnitCount) || 0, r2 = v => Math.round(v * 100) / 100, base = d => cpNum((classPrices[PP_PRICE_CLASS] || {})[d.id]);
+    const read = i => { const t = i.value.replace(/[,원\s]/g, ''); if(!t) return null; const n = Number(t); return isFinite(n) && n >= 0 ? n : NaN; }, fmt = v => v == null ? '' : r2(v).toLocaleString();
+    const el = document.createElement('div'); el.style.cssText = 'font-size:13px;';
+    el.innerHTML = `<div class="sub" style="margin:0 0 8px;">1팩이나 1박스 중 한쪽에 넣으면 다른 쪽은 자동으로 계산됩니다. <b>비워 두면 회색 직거래 단가</b>를 씁니다. 저장하면 그 뒤에 만드는 이카운트 매출 엑셀 · 거래명세서 · 월간 매출부터 이 단가로 나옵니다.</div>
+      <input type="search" data-q="s" placeholder="품목 검색" aria-label="품목 검색" style="margin:0 0 8px;min-width:200px;">
+      <div style="max-height:56vh;overflow:auto;"><table class="mat-t" style="width:100%;"><thead><tr><th>품목</th><th>1팩 단가</th><th>1박스 단가</th><th>직거래 단가 (참고)</th></tr></thead><tbody>${dict.map(d => { const n = boxOf(d), v = cpNum(ppPrices[d.id]), b = base(d), inp = (k, val, ph) => `<input type="text" inputmode="numeric" data-${k} aria-label="${escapeHtml(d.name)} ${k === 'p' ? '1팩' : '1박스'} 단가" value="${fmt(val)}" placeholder="${ph == null ? '' : fmt(ph)}" style="width:100px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--card,#fff);"> 원`;
+        return `<tr data-id="${escapeHtml(d.id)}"><td style="text-align:left;">${escapeHtml(d.name)}</td><td style="white-space:nowrap;">${inp('p', v == null ? null : n ? v / n : v, b == null ? null : n ? b / n : b)}</td><td style="white-space:nowrap;">${n ? inp('b', v, b) + ` <span class="sub" style="margin:0;">(${n}팩)</span>` : '-'}</td><td style="white-space:nowrap;">${b == null ? '없음' : fmt(b) + '원 / ' + (n ? '박스' : '팩')}</td></tr>`; }).join('')}</tbody></table></div>`;
+    // 바꾼 줄만 기록: 품목id → 저장 단위 단가 (null = 지움, NaN = 잘못된 글자)
+    const chg = new Map();
+    el.querySelectorAll('tr[data-id]').forEach(tr => {
+      const id = tr.dataset.id, n = boxOf(dict.find(d => d.id === id)), p = tr.querySelector('[data-p]'), b = tr.querySelector('[data-b]');
+      p.addEventListener('input', () => { const v = read(p); chg.set(id, v == null ? null : n ? r2(v * n) : v); if(b) b.value = v == null || isNaN(v) ? '' : fmt(v * n); });
+      if(b) b.addEventListener('input', () => { const v = read(b); chg.set(id, v); p.value = v == null || isNaN(v) ? '' : fmt(v / n); });
+    });
+    const q = el.querySelector('[data-q="s"]'); q.addEventListener('input', () => { const k = normalize(q.value); el.querySelectorAll('tr[data-id]').forEach(tr => { tr.style.display = !k || normalize(tr.cells[0].textContent).includes(k) ? '' : 'none'; }); });
+    let busy = false;
+    pgModal('💰 개인구매 단가 설정', el, [{ text: '닫기', fn: c => { if(!busy) c(); } }, { text: '저장', primary: true, fn: async c => {
+      if(busy) return; const nm = id => { const d = dict.find(x => x.id === id); return d ? (d.shortName || d.name) : id; };
+      const bad = [...chg].find(([, v]) => v !== null && isNaN(v)); if(bad){ toast(`${nm(bad[0])}: 단가는 0 이상의 숫자로 넣어 주세요`); return; }
+      const go = [...chg].filter(([id, v]) => v !== cpNum(ppPrices[id])); if(!go.length){ toast('바뀐 단가가 없습니다'); return; }
+      busy = true;
+      try{
+        const cur = await kvReadJson('pp-prices'), map = (cur && cur.map && typeof cur.map === 'object') ? cur.map : {};   // 서버 최신본에 바꾼 품목만 반영
+        go.forEach(([id, v]) => { if(v == null) delete map[id]; else map[id] = v; });
+        await window.storage.set('pp-prices', JSON.stringify({ v: 1, map }), true); ppPrices = map;
+      }catch(e){ toast('저장하지 못했습니다: ' + (e.message || e), { error: true }); busy = false; return; }
+      busy = false; c(); renderPriceMapEditor(); toast(`개인구매 단가 ${go.length}개를 저장했습니다`);
+      try{ writeLog('settings', `개인구매 단가: ${go.map(([id, v]) => nm(id) + ' ' + (v == null ? '지움' : v.toLocaleString() + '원')).join(', ')}`.slice(0, 900)); }catch(e){}
+      ppPriceExc(go.filter(([, v]) => v != null));
+    } }]);
+  }
+  // 구매자 업체에 따로 넣어 둔 예외 단가는 개인구매 단가보다 먼저 쓰이므로, 새 단가와 다르면 맞출지 물음
+  function ppPriceExc(go){
+    const hits = companies.filter(isPpCo).map(c => ({ c, its: go.filter(([id, v]) => { const x = cpNum((c.priceMap || {})[id]); return x != null && x !== v; }).map(x => x[0]) })).filter(h => h.its.length); if(!hits.length) return;
+    const nm = id => { const d = dict.find(x => x.id === id); return d ? (d.shortName || d.name) : id; }, b = document.createElement('div');
+    b.innerHTML = `<div style="margin:0 0 8px;">아래 <b>${hits.length}곳</b>은 업체별 예외 단가가 들어 있어 새 개인구매 단가로 바뀌지 않습니다. 예외 단가를 지우고 새 단가로 맞출까요?</div><div style="max-height:240px;overflow:auto;font-size:12.5px;">${hits.map(h => `<div>· <b>${escapeHtml(h.c.name)}</b> — ${h.its.map(id => escapeHtml(nm(id)) + ' ' + Number(h.c.priceMap[id]).toLocaleString() + '원').join(', ')}</div>`).join('')}</div>`;
+    pgModal('업체별 예외 단가', b, [{ text: '예외 단가 그대로 두기', fn: c => c() }, { text: '새 단가로 맞추기', primary: true, fn: async c => { hits.forEach(h => h.its.forEach(id => { delete h.c.priceMap[id]; })); c(); await saveCompanies(); renderPriceMapEditor(); toast(`${hits.length}곳을 새 개인구매 단가로 맞췄습니다`); } }]);
+  }
+  document.querySelectorAll('[data-pp-price]').forEach(b => b.addEventListener('click', ppPriceOpen));
   // 샘플 신청 → 개인구매 탭
   const ppDateKey = () => { const v = (document.getElementById('pp-date') || {}).value; return parseDateKey(v) ? v : currentDateKey; };
   function ppShow(){
     const d = document.getElementById('pp-date'); if(d && !parseDateKey(d.value)) d.value = currentDateKey;
     const can = window.ppCan();
     const note = document.getElementById('pp-ro-note'); if(note) note.style.display = can ? 'none' : 'block';
-    document.querySelectorAll('#sample-section-pp input, #sample-section-pp button, #sample-section-pp select').forEach(el => { if(el.id !== 'pp-date' && el.id !== 'pp-range') el.disabled = !can; });
+    document.querySelectorAll('#sample-section-pp input, #sample-section-pp button, #sample-section-pp select').forEach(el => { if(el.id !== 'pp-date' && el.id !== 'pp-range' && el.id !== 'pp-price-btn') el.disabled = !can; });
+    { const pb = document.getElementById('pp-price-btn'); if(pb) pb.style.display = ppPriceCan() ? '' : 'none'; }
     ppRenderItems(); ppRenderList();
     ppReqLoad().then(() => { ppRenderList(); ppMissingBar(); });   // 신청내역은 탭을 열 때마다 서버에서 새로 읽음
   }
