@@ -53,6 +53,16 @@
   .days button{ padding:9px 4px; line-height:1.3; font-size:14px; }
   .days button small{ display:block; font-weight:500; color:var(--muted); font-size:12px; }
   .days button.on{ border-color:var(--accent); background:var(--accent-soft); color:#a11d2d; }
+  .left{ display:grid; gap:20px; min-width:0; }
+  .cal summary{ cursor:pointer; font-size:18px; font-weight:700; letter-spacing:-.01em; }
+  .cal .nav{ display:flex; align-items:center; justify-content:space-between; margin:12px 0 8px; } .cal .nav b{ font-size:16px; }
+  .cal .g{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; text-align:center; }
+  .cal .g span{ font-size:12px; color:var(--muted); padding:3px 0; }
+  .cal .g div{ min-height:46px; padding:5px 1px; border-radius:8px; font-size:14px; line-height:1.25; font-variant-numeric:tabular-nums; border:1px solid transparent; }
+  .cal .g small{ display:block; font-size:10.5px; line-height:1.2; word-break:break-all; }
+  .cal .past{ color:#c2b7b1; } .cal .off{ background:var(--accent-soft); color:#a11d2d; } .cal .off.hd{ font-weight:700; } .cal .ship{ background:var(--ok-soft); color:var(--ok); }
+  .cal .g .now{ border-color:var(--ink); font-weight:800; }
+  .cal .lg{ margin:10px 0 0; font-size:12.5px; color:var(--muted); } .cal .lg i{ display:inline-block; width:11px; height:11px; border-radius:3px; background:var(--accent-soft); border:1px solid #f0b8bf; margin-right:5px; vertical-align:-1px; }
   .drop{ border:2px dashed #e2c9bf; border-radius:14px; background:#fffaf6 url(assets/fruit-top.png) right bottom/210px auto no-repeat; padding:26px 18px 58px; text-align:center; cursor:pointer; }
   .drop.over{ border-color:var(--accent); background-color:var(--accent-soft); }
   .drop b{ display:block; font-size:16px; margin-bottom:3px; }
@@ -91,7 +101,7 @@
   .ov h2{ margin:0 0 4px; font-size:19px; } .ov .f{ margin-top:13px; }
   @media (max-width:860px){
     #login{ grid-template-columns:1fr; grid-template-rows:200px 1fr; } .side{ align-items:flex-start; }
-    main{ grid-template-columns:minmax(0,1fr); padding:14px 12px 60px; gap:14px; } .card{ padding:16px; }
+    main{ grid-template-columns:minmax(0,1fr); padding:14px 12px 60px; gap:14px; } .left{ gap:14px; } .card{ padding:16px; }
     header .in{ padding:10px 14px; gap:10px; } header img{ height:25px; }
   }
 </style>
@@ -114,7 +124,7 @@
 <section id="app" hidden>
   <header><div class="in"><img src="assets/logo-white.png" alt="다름달음"><div class="co" id="co"></div><button class="sm" id="pwbtn">비밀번호 변경</button><button class="sm" id="out">로그아웃</button></div></header>
   <main>
-    <div class="card">
+    <div class="left"><div class="card">
       <h2>발주서 업로드</h2>
       <div class="muted" id="cut"></div>
       <label style="margin-top:14px;">발송 날짜</label>
@@ -131,6 +141,7 @@
         <li>오전 10시 이후 업로드 시 [오늘] 선택 후 출고 요청</li>
       </ul>
     </div>
+    <details class="card cal" id="cal" hidden><summary>택배 휴무 달력</summary><div id="calb"></div></details></div>
     <div>
       <div class="top"><h2>등록 발주서</h2><span class="muted" id="at"></span><button class="sm" id="re">새로고침</button></div>
       <div id="list"></div>
@@ -213,6 +224,23 @@
     $('days').innerHTML = `<button type="button" data-d="${t}" class="${day === t ? 'on' : ''}"${no ? ' disabled' : ''}>오늘<small>${offD(t) ? '택배 휴무' : closed(t) ? (me.req ? '마감, 출고 요청' : '마감') : md(t)}</small></button><button type="button" data-d="${t1}" class="${day === t1 ? 'on' : ''}"${t2 ? ' disabled' : ''}>내일<small>${t2 ? '택배 휴무' : md(t1)}</small></button>${t2 ? `<button type="button" data-d="${t2}" class="${day === t2 ? 'on' : ''}">다음 발송일<small>${md(t2)}</small></button>` : ''}<button type="button" data-d="" class="${other ? 'on' : ''}">다른 날<small>${other ? md(day) : '7일 이내'}</small></button>`;
     $('days').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if(b.dataset.d){ day = b.dataset.d; show('date', false); renderDays(); renderPv(); } else { const i = $('date'); i.min = t; i.max = addD(t, 7); i.value = day; show('date', true); i.focus(); } }));
   }
+  // ── 택배 휴무 달력 (이번 달부터 넉 달, 10분마다 또는 새로고침 때 다시 받음) ──
+  let cal = null, calAt = 0, calM = 0;
+  async function loadCal(force){
+    if(!force && Date.now() - calAt < 600000) return;
+    try{ const j = await rpc('vendor_calendar', { p_token: tok }); if(!j || !j.off) return; cal = j; calAt = Date.now(); if($('cal').hidden){ $('cal').open = innerWidth > 860; show('cal', true); } renderCal(); }
+    catch(e){ if(e.message !== 'login') console.warn('calendar', e); }   // 달력을 못 받아도 발주는 그대로
+  }
+  function renderCal(){
+    const y0 = +me.today.slice(0, 4), m0 = +me.today.slice(5, 7) - 1, first = new Date(Date.UTC(y0, m0 + calM, 1)), y = first.getUTCFullYear(), m = first.getUTCMonth(), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    let h = [...'일월화수목금토'].map(d => `<span>${d}</span>`).join('') + '<i></i>'.repeat(first.getUTCDay());
+    for(let i = 1; i <= n; i++){
+      const k = new Date(Date.UTC(y, m, i)).toISOString().slice(0, 10), past = k < me.today, o = !past && k in cal.off, nm = o ? cal.off[k] : '', s = !past && (cal.ship || []).includes(k);
+      h += `<div class="${past ? 'past' : o ? 'off' + (nm ? ' hd' : '') : s ? 'ship' : ''}${k === me.today ? ' now' : ''}"${o ? ` title="${esc(nm || '주말')} 택배 휴무"` : ''}>${i}${o ? `<small>${esc(nm === '택배 휴무' ? '휴무' : nm || '휴무')}</small>` : s ? '<small>발송</small>' : ''}</div>`;
+    }
+    $('calb').innerHTML = `<div class="nav"><button type="button" class="sm" data-c="-1" aria-label="이전 달"${calM <= 0 ? ' disabled' : ''}>‹</button><b>${y}년 ${m + 1}월</b><button type="button" class="sm" data-c="1" aria-label="다음 달"${calM >= 3 ? ' disabled' : ''}>›</button></div><div class="g">${h}</div><p class="lg"><i></i>택배 휴무일에는 발송되지 않습니다. 일정은 바뀔 수 있습니다.</p>`;
+    $('calb').querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { calM += +b.dataset.c; renderCal(); }));
+  }
   $('date').addEventListener('change', e => { const v = e.target.value; if(v && offD(v)){ toast(`${md(v)}은 택배 휴무일입니다. 다른 날짜를 골라 주세요.`); e.target.value = day; return; } if(v && v >= me.today && v <= addD(me.today, 7) && (!closed(v) || me.req)){ day = v; renderDays(); renderPv(); } else toast('오늘부터 7일 안의 날짜만 고를 수 있습니다.'); });
 
   // ── 파일 ──
@@ -270,7 +298,7 @@
   const trk = u => (u.tracking && u.tracking.t) || {}, held = u => (u.tracking && u.tracking.h) || [];
   async function load(){
     const j = await rpc('vendor_list', { p_token: tok }); me = j.me; list = j.list || [];
-    $('co').textContent = me.company; $('at').textContent = me.now + ' 기준'; renderDays(); renderList();
+    $('co').textContent = me.company; $('at').textContent = me.now + ' 기준'; renderDays(); renderList(); loadCal();
     if(picked && picked.rq !== closed(day)) renderPv();   // 보고 있는 사이 마감 시각이 지남
   }
   function renderList(){
@@ -324,7 +352,7 @@
     try{ const f = await fileOf(u); if(f){ const o = fill(u, f); XLSX.writeFile(o.wb, u.file_name.replace(/\.(xlsx|xls|csv)$/i, '') + '_송장.xlsx', { bookType: 'xlsx' }); toast(`송장번호 ${o.n}줄을 채운 엑셀을 받았습니다.`); } }catch(e){ netFail(e); }
     b.disabled = false;
   }
-  $('re').addEventListener('click', () => load().then(() => toast('최신 상태입니다.')).catch(netFail));
+  $('re').addEventListener('click', () => load().then(() => loadCal(true)).then(() => toast('최신 상태입니다.')).catch(netFail));
   async function enter(){ go('app'); await load(); }
   setInterval(() => { if(tok && me && !document.hidden && !document.querySelector('.ov')) load().catch(() => {}); }, 60000);
 
@@ -344,6 +372,7 @@
     if(fn === 'vendor_login') return { token: 'demo', me: m };
     if(fn === 'vendor_me') return { me: m };
     if(fn === 'vendor_list') return { me: m, list: DM.list.map(({ b, ...u }) => ({ ...u })) };
+    if(fn === 'vendor_calendar'){ const off = {}; for(let i = 0; i < 125; i++){ const k = addD(t, i); if([0, 6].includes(new Date(k + 'T00:00:00Z').getUTCDay())) off[k] = ''; } return { off: { ...off, '2026-12-25': '성탄절', '2027-01-01': '신정' }, ship: [] }; }
     if(fn === 'vendor_file') return { b64: DM.list.find(u => u.id === a.p_id).b };
     if(fn === 'vendor_cancel'){ DM.list.find(u => u.id === a.p_id).canceled = true; return { ok: true }; }
     if(fn === 'vendor_upload'){ if(DM.list.some(u => u.b === a.p_b64 && u.ship_date === a.p_date && !u.canceled)) return { error: 'dup' }; DM.list.unshift({ id: 'n' + Date.now(), ship_date: a.p_date, file_name: a.p_name, row_count: a.p_rows, note: a.p_note, req: a.p_req ? 'wait' : null, uploaded_at: new Date().toISOString(), canceled: false, imported: false, has_file: true, b: a.p_b64 }); return { ok: true, req: !!a.p_req }; }
