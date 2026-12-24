@@ -67,6 +67,8 @@
   .up .l1{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .up .dt{ font-weight:800; font-size:16px; }
   .up .fn{ flex:1; min-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #cut.shut{ color:#d0021b; font-weight:700; }
+  ul.how li::before{ content:"* "; }
   .p-rq{ background:#fff3d6; color:#8a5300; } .rq{ margin:10px 0; padding:9px 12px; border-radius:8px; background:#fff3d6; color:#6b4100; font-size:14px; } .rq.ok{ background:var(--ok-soft); color:var(--ok); }
   .pill{ font-size:12.5px; font-weight:700; border-radius:99px; padding:3px 10px; white-space:nowrap; }
   .p-wait{ background:var(--wait-soft); color:var(--wait); } .p-in{ background:var(--info-soft); color:var(--info); } .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-x{ background:#eee; color:#777; }
@@ -121,10 +123,11 @@
       <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
       <div class="pv" id="pv" hidden></div>
       <ul class="how">
-        <li>평소 쓰시던 양식 그대로 올리시면 됩니다.</li>
-        <li>당일 발송은 오전 10시에 마감합니다. 그 뒤에는 출고 요청으로 보내 주세요.</li>
-        <li>접수되기 전에는 직접 취소하고 다시 올릴 수 있습니다.</li>
-        <li>송장번호가 나오면 올리신 양식에 채워서 내려받을 수 있습니다.</li>
+        <li>자율 양식 업로드</li>
+        <li>당일 발송: 오전 10시 마감</li>
+        <li>접수 이전 직접 취소 후 재등록 가능</li>
+        <li>송장번호 발번 후 업로드 양식으로 다운 가능</li>
+        <li>오전 10시 이후 업로드 시 [오늘] 선택 후 출고 요청</li>
       </ul>
     </div>
     <div>
@@ -202,7 +205,8 @@
   function renderDays(){
     if(!day || day < me.today || (closed(day) && !me.req)) day = closed(me.today) ? addD(me.today, 1) : me.today;
     const t = me.today, t1 = addD(t, 1), other = day !== t && day !== t1;
-    $('cut').textContent = me.cutoff ? `당일 발송분은 ${me.cutoff}까지 올려 주세요.${closed(t) ? ' 오늘은 마감됐습니다.' + (me.req ? ' 오늘 꼭 보내야 하면 [오늘]을 골라 출고 요청을 보내 주세요.' : '') : ''}` : '발송 날짜를 고르고 파일을 올려 주세요.';
+    const hh = me.cutoff ? `${+me.cutoff.slice(0, 2) < 12 ? '오전' : '오후'} ${me.cutoff}` : '';
+    $('cut').textContent = !me.cutoff ? '발송 날짜를 고르고 파일을 올려 주세요.' : closed(t) ? '※금일 발송 마감' : `당일 발송 : ${hh} 마감`; $('cut').classList.toggle('shut', closed(t));
     $('days').innerHTML = `<button type="button" data-d="${t}" class="${day === t ? 'on' : ''}"${closed(t) && !me.req ? ' disabled' : ''}>오늘<small>${closed(t) ? (me.req ? '마감, 출고 요청' : '마감') : md(t)}</small></button><button type="button" data-d="${t1}" class="${day === t1 ? 'on' : ''}">내일<small>${md(t1)}</small></button><button type="button" data-d="" class="${other ? 'on' : ''}">다른 날<small>${other ? md(day) : '7일 이내'}</small></button>`;
     $('days').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if(b.dataset.d){ day = b.dataset.d; show('date', false); renderDays(); renderPv(); } else { const i = $('date'); i.min = t; i.max = addD(t, 7); i.value = day; show('date', true); i.focus(); } }));
   }
