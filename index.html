@@ -1708,6 +1708,7 @@
         </div>
         <details class="help"><summary>ⓘ 설명</summary><div class="sub" style="margin:6px 0 0;">업체마다 파일 형식이 달라도 괜찮습니다 — 한 번 지정해두면 같은 업체 파일은 다음부터 자동으로 같은 열을 사용합니다. 온라인몰(토스쇼핑 등)은 <b>옵션 관리 코드 열</b>을 지정하면 "투맛토(망고향) 1팩 + (자몽향) 1팩"처럼 묶인 옵션을 품목별로 나누고, 수량 열(주문건수)만큼 곱합니다.</div></details>
         <div id="upload-file-preview" style="margin-top:10px; overflow-x:auto;"></div>
+        <div class="row tpl-sd" id="upload-sd" style="display:none;"></div>
         <div class="row">
           <button class="btn-primary small-btn" id="upload-apply-btn">이 매핑으로 불러오기</button>
         </div>
@@ -3668,8 +3669,13 @@
 </details>
 
 <details><summary>생산 근무일과 택배 휴무일 따로 지정</summary>
-<p>발주 입력의 <span class="mn-b">공휴일·택배 휴무일 지정</span>에서 관리자가 날짜마다 <b>생산 근무</b>와 <b>택배 출고</b>를 따로 정합니다. 택배는 토·일요일과 공휴일이 기본 휴무이고, 택배 없는 날이나 토요일 출고는 창 아래 <b>그 밖의 택배 일정</b>에 넣습니다.</p>
+<p>발주 입력의 <span class="mn-b">공휴일·택배 휴무일 지정</span>에서 관리자가 날짜마다 <b>생산 근무</b>와 <b>택배 출고</b>를 따로 정합니다. 택배는 토·일요일과 공휴일이 기본 휴무이고, 평일 휴무, 택배 없는 날, 토요일 근무·출고는 창 아래 <b>연휴/휴무 외 일정</b>에서 날짜를 고르고 생산과 택배를 체크해 저장합니다. 이미 저장한 주간 생산계획은 바뀌지 않으니 그 주 화면에서 휴무를 직접 바꿔 주세요.</p>
 <p>택배 휴무일은 3PL 발주, 업체 발주 링크, 출고 요청, 발송일 옮기기에만 쓰입니다. 업체는 휴무일을 발송 날짜로 고를 수 없고, 업체 화면의 <b>택배 휴무 달력</b>에서 이번 달부터 넉 달치 휴무일을 볼 수 있습니다. 우리가 휴무일에 3PL 발주를 넣으려 하면 한 번 물어봅니다. 생산과 일반 거래처 출고는 막지 않습니다.</p>
+</details>
+
+<details><summary>3PL 불러올 때 출고일 고르기</summary>
+<p>받은 발주서의 <span class="mn-b">체크한 파일 한 번에 불러오기</span> 아래와 파일을 열었을 때 나오는 불러오기 버튼 위에서 <b>🚚 3PL 출고일</b>을 고르면, 납품일을 바꾸지 않아도 그 날짜의 3PL 발주와 수량으로 바로 들어갑니다. 일반 거래처 발주서는 지금처럼 화면의 납품일로 들어갑니다.</p>
+<p>납품일이 오늘이면 오전 10시 전에는 <b>오늘</b>, 10시부터는 <b>다음 택배 출고일</b>이 먼저 골라져 있습니다. 10시 이후에 오늘 보낼 주문을 불러올 때는 <span class="mn-b">오늘</span>을 눌러 주세요. 업체 발주 링크로 올라온 발주서는 업체가 고른 발송일로 들어갑니다.</p>
 </details>
 
 <details><summary>택배가 쉬는 날: 주문을 한꺼번에 다른 날짜로</summary>
@@ -8509,10 +8515,11 @@ function mnShow(id, keepScroll) {
     if(ti && document.activeElement !== ti) ti.value = currentDateKey || '';
     if(tw){
       const hn = currentDateKey ? krHolName(currentDateKey) : '';
-      tw.textContent = currentDateKey ? '(' + '일월화수목금토'[new Date(currentDateKey + 'T00:00:00').getDay()] + ')' + (hn ? ' 🎌' + hn + (krHolOff(currentDateKey) ? '' : '(근무)') : '') + (cdOff(currentDateKey) ? ' 🚚휴무' : '') : '';
+      tw.textContent = currentDateKey ? '(' + '일월화수목금토'[new Date(currentDateKey + 'T00:00:00').getDay()] + ')' + (hn ? ' 🎌' + hn + (krHolOff(currentDateKey) ? '' : '(근무)') : krHolOff(currentDateKey) ? ' 🏭휴무' : '') + (cdOff(currentDateKey) ? ' 🚚휴무' : '') : '';
     }
     try{ krHolInfo(); }catch(e){ /* 공휴일 안내는 부가 */ }
     try{ prodCloseUi(); }catch(e){ /* 마감 표시는 부가 */ }
+    try{ tsdPaint(); }catch(e){ /* 아직 준비 전 */ }
   }
 
   function onDateChanged(){
@@ -9346,7 +9353,7 @@ function mnShow(id, keepScroll) {
   function dowLabel(k){ const d = parseDateKey(k); return d ? DOW_KO[d.getDay()] : ''; }
   // ── 공휴일 ──
   //  kv 'kr-holidays' = { updatedAt, years, days:{ 'YYYY-MM-DD': 이름 } } — 서버 함수 market-report가 공공데이터포털 특일 정보에서 매주 받음
-  //  kv 'kr-holidays-work' = { 'YYYY-MM-DD': true } — 공휴일이지만 회사는 근무하는 날 (관리자가 지정). 나머지 공휴일은 휴무로 봄
+  //  kv 'kr-holidays-work' = { 'YYYY-MM-DD': true } — 생산 근무 (공휴일·토요일에 일하는 날) | false: 생산 휴무 (평일·일요일에 쉬는 날) — 관리자가 지정. 지정이 없으면 공휴일·토요일은 생산 휴무
   let krHol = {}, krHolWork = {}, krHolAt = '';
   async function krHolLoad(){
     try{ const v = await kvReadJson('kr-holidays'); krHol = (v && v.days && typeof v.days === 'object') ? v.days : {}; krHolAt = (v && v.updatedAt) || ''; }catch(e){ /* 없으면 주말만 */ }
@@ -9354,7 +9361,9 @@ function mnShow(id, keepScroll) {
     try{ const c = await kvReadJson('courier-off'); cdMap = (c && typeof c === 'object' && !Array.isArray(c)) ? c : {}; }catch(e){ /* 없으면 주말·공휴일만 */ }
   }
   const krHolName = k => krHol[k] || '';
-  const krHolOff = k => !!krHol[k] && !krHolWork[k];   // 공휴일이고 근무 지정이 없으면 휴무
+  const krHolOff = k => krHolWork[k] === false || (!!krHol[k] && !krHolWork[k]);   // 공휴일이고 근무 지정이 없으면 휴무, 평일도 휴무로 지정하면 휴무
+  const prodBase = k => !krHol[k] && dowLabel(k) !== '토', prodOn = k => typeof krHolWork[k] === 'boolean' ? krHolWork[k] : prodBase(k);   // 주간 생산계획의 기본과 같음 (토요일만 휴무)
+  window.krProdWork = k => krHolWork[k] === true;
   window.krHolName = krHolName; window.krHolOff = krHolOff;
   // ── 택배 휴무일 (12/24) — 생산 근무일과 따로. 기본: 토·일요일·공휴일 휴무 / kv 'courier-off' = { 날짜: true(휴무 추가) | false(그날은 출고) } 가 우선
   //  3PL 발주 · 업체 발주 링크 · 출고 요청 · 발송일 옮기기에만 씀 (서버 _courier_off_days 와 같은 규칙)
@@ -9373,14 +9382,14 @@ function mnShow(id, keepScroll) {
     const d = parseDateKey(dateKey);
     if(!d) return '';
     d.setDate(d.getDate() + 1);
-    for(let n = 0; n < 14 && (d.getDay() === 0 || d.getDay() === 6 || krHolOff(fmtDateKey(d))); n++) d.setDate(d.getDate() + 1);
+    for(let n = 0; n < 14 && krHolWork[fmtDateKey(d)] !== true && (d.getDay() === 0 || d.getDay() === 6 || krHolOff(fmtDateKey(d))); n++) d.setDate(d.getDate() + 1);
     return fmtDateKey(d);
   }
   // 공휴일 보기·근무일 지정 (발주취합 › 날짜 설정 줄의 버튼)
   function krHolInfo(){
     const el = document.getElementById('kr-hol-info'); if(!el) return;
-    const today = getTodayKey(), next = Object.keys(krHol).sort().filter(k => k >= today && krHolOff(k)).slice(0, 2);
-    el.textContent = Object.keys(krHol).length ? '생산 휴무: ' + (next.length ? '' + next.map(k => `${Number(k.slice(5, 7))}/${Number(k.slice(8))} ${krHol[k]}`).join(', ') : '없음') + (() => { const c = []; for(let k = today, i = 0; i < 120 && c.length < 2; i++, k = sampleAddDays(k, 1)) if(cdOff(k) && (krHol[k] || cdMap[k] === true)) c.push(`${Number(k.slice(5, 7))}/${Number(k.slice(8))} ${cdName(k)}`); return ' · 🚚 택배 휴무: ' + (c.join(', ') || '주말만'); })() : '아직 받지 않음 (매일 아침 시세 리포트 때 자동으로 받음)';
+    const today = getTodayKey(), next = [...new Set([...Object.keys(krHol), ...Object.keys(krHolWork)])].sort().filter(k => k >= today && krHolOff(k)).slice(0, 2);
+    el.textContent = Object.keys(krHol).length ? '생산 휴무: ' + (next.length ? '' + next.map(k => `${Number(k.slice(5, 7))}/${Number(k.slice(8))} ${krHol[k] || '휴무 지정'}`).join(', ') : '없음') + (() => { const c = []; for(let k = today, i = 0; i < 120 && c.length < 2; i++, k = sampleAddDays(k, 1)) if(cdOff(k) && (krHol[k] || cdMap[k] === true)) c.push(`${Number(k.slice(5, 7))}/${Number(k.slice(8))} ${cdName(k)}`); return ' · 🚚 택배 휴무: ' + (c.join(', ') || '주말만'); })() : '아직 받지 않음 (매일 아침 시세 리포트 때 자동으로 받음)';
   }
   function krHolOpen(){
     const admin = !!(window.currentUser && window.currentUser.role === 'admin');
@@ -9388,13 +9397,16 @@ function mnShow(id, keepScroll) {
     let ov = document.getElementById('kr-hol-ov'); if(ov) ov.remove();
     ov = document.createElement('div'); ov.id = 'kr-hol-ov';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    const rows = keys.map(k => `<tr><td style="padding:4px 8px;white-space:nowrap;">${Number(k.slice(5, 7))}/${Number(k.slice(8))} (${dowLabel(k)})${k.slice(0, 4) !== today.slice(0, 4) ? ' <span style="color:var(--muted);font-size:11px;">' + k.slice(0, 4) + '</span>' : ''}</td><td style="padding:4px 8px;">${escapeHtmlSimple(krHol[k])}</td><td style="padding:4px 8px;text-align:center;"><label style="font-size:12px;"><input type="checkbox" data-kr-work="${k}" ${krHolWork[k] ? 'checked' : ''} ${admin ? '' : 'disabled'}> 생산 근무</label></td><td style="padding:4px 8px;text-align:center;"><label style="font-size:12px;"><input type="checkbox" data-cd-ship="${k}" ${cdOff(k) ? '' : 'checked'} ${admin ? '' : 'disabled'}> 택배 출고</label></td></tr>`).join('');
-    const ex = Object.keys(cdMap).sort().filter(k => k >= today && !krHol[k]);
+    const row = (k, name, del) => `<tr><td style="padding:4px 8px;white-space:nowrap;">${Number(k.slice(5, 7))}/${Number(k.slice(8))} (${dowLabel(k)})${k.slice(0, 4) !== today.slice(0, 4) ? ' <span style="color:var(--muted);font-size:11px;">' + k.slice(0, 4) + '</span>' : ''}</td><td style="padding:4px 8px;">${name}</td><td style="padding:4px 8px;text-align:center;"><label style="font-size:12px;"><input type="checkbox" data-kr-work="${k}" ${prodOn(k) ? 'checked' : ''} ${admin ? '' : 'disabled'}> 생산 근무</label></td><td style="padding:4px 8px;text-align:center;"><label style="font-size:12px;"><input type="checkbox" data-cd-ship="${k}" ${cdOff(k) ? '' : 'checked'} ${admin ? '' : 'disabled'}> 택배 출고</label></td>${del ? `<td style="padding:4px 8px;text-align:center;"><button class="btn-ghost small-btn" data-cd-del="${k}">지우기</button></td>` : ''}</tr>`;
+    const rows = keys.map(k => row(k, escapeHtmlSimple(krHol[k]))).join('');
+    const ex = [...new Set([...Object.keys(cdMap), ...Object.keys(krHolWork)])].sort().filter(k => k >= today && !krHol[k]);
     ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#222);border-radius:12px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>🎌 공휴일 · 🚚 택배 휴무일</b><button class="btn-ghost small-btn" data-kr-close>닫기</button></div>
       <p style="font-size:12px;color:var(--muted);margin:6px 0 10px;"><b>생산 근무</b>: 공휴일에 회사가 일하면 체크하세요. 일반 거래처의 기본 출고일과 새 주간 계획에 쓰입니다.<br><b>택배 출고</b>: 공휴일에 택배가 나가면 체크하세요. 3PL 발주와 업체 발주 링크에 쓰입니다. 토·일요일은 기본으로 택배 휴무입니다${admin ? '' : ' (관리자만 바꿀 수 있음)'}.${krHolAt ? ' · 받은 시각 ' + new Date(krHolAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</p>
       ${keys.length ? `<table style="width:100%;border-collapse:collapse;font-size:13px;">${rows}</table>` : '<p style="font-size:13px;">아직 받은 공휴일이 없습니다.</p>'}
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;"><b>🚚 그 밖의 택배 일정</b>${ex.map(k => `<div style="display:flex;gap:8px;align-items:center;margin-top:6px;"><span>${escapeHtmlSimple(shortDate(k))}</span><b style="color:${cdMap[k] ? 'var(--danger,#c0392b)' : '#15803d'};">${cdMap[k] ? '택배 휴무' : '택배 출고'}</b>${admin ? `<button class="btn-ghost small-btn" data-cd-del="${k}">지우기</button>` : ''}</div>`).join('') || '<div style="font-size:12px;color:var(--muted);margin-top:4px;">없음 (택배 없는 날, 명절 전후 휴무, 토요일 출고가 있으면 넣으세요)</div>'}${admin ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;"><input type="date" data-cd-date min="${today}" aria-label="택배 일정 날짜"><button class="btn-ghost small-btn" data-cd-add="1">택배 휴무로</button><button class="btn-ghost small-btn" data-cd-add="0">택배 출고로</button></div>` : ''}</div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;"><b>📅 연휴/휴무 외 일정</b>
+        ${ex.length ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;">${ex.map(k => row(k, [[prodOn(k) !== prodBase(k), prodOn(k) ? '생산 근무' : '생산 휴무'], [typeof cdMap[k] === 'boolean', cdMap[k] ? '택배 휴무' : '택배 출고']].filter(x => x[0]).map(x => `<b style="color:${/휴무/.test(x[1]) ? 'var(--danger,#c0392b)' : '#15803d'};">${x[1]}</b>`).join(' · '), admin)).join('')}</table>` : '<div style="font-size:12px;color:var(--muted);margin-top:4px;">없음 (평일 휴무, 택배 없는 날, 명절 전후 휴무, 토요일 근무·출고가 있으면 넣으세요)</div>'}
+        ${admin ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;"><input type="date" data-cd-date min="${today}" aria-label="일정 날짜"><label style="font-size:12px;"><input type="checkbox" data-cd-p disabled> 생산 근무</label><label style="font-size:12px;"><input type="checkbox" data-cd-s disabled> 택배 출고</label><button class="btn-primary small-btn" data-cd-add>저장</button></div><div style="font-size:12px;color:var(--muted);margin-top:4px;">날짜를 고르고, 쉬는 쪽의 체크를 풀거나 일하는 쪽을 체크한 뒤 저장하세요.</div>` : ''}</div>
       ${admin ? '<div style="margin-top:10px;"><button class="btn-ghost small-btn" data-kr-refresh>지금 다시 받기</button> <span data-kr-msg style="font-size:12px;color:var(--muted);"></span></div>' : ''}
     </div>`;
     document.body.appendChild(ov);
@@ -9407,13 +9419,27 @@ function mnShow(id, keepScroll) {
       cdMap = w; krHolInfo(); updateCurrentDateBadge(); try{ ibRender(); }catch(e){}
       try{ writeLog('settings', `택배 일정 ${k}: ${v === null ? '기본으로' : v ? '휴무' : '출고'}`); }catch(e){}
     };
+    // 생산 일정 저장: v = true(근무) · false(휴무) · null(기본으로)
+    const pdSave = async (k, v) => {
+      const cur = await kvReadJson('kr-holidays-work'), w = (cur && typeof cur === 'object' && !Array.isArray(cur)) ? cur : {};   // 서버 최신본에 이 날짜만 반영
+      if(v === null) delete w[k]; else w[k] = v;
+      Object.keys(w).forEach(d => { if(d < today) delete w[d]; });   // 지난 날짜는 정리
+      await window.storage.set('kr-holidays-work', JSON.stringify(w), true);
+      krHolWork = w; krHolInfo(); updateCurrentDateBadge();
+      try{ writeLog('settings', `생산 일정 ${k}: ${v === null ? '기본으로' : v ? '근무' : '휴무'}`); }catch(e){}
+    };
+    const cdBase = k => ['일', '토'].includes(dowLabel(k)) || !!krHol[k];
+    const setP = (k, on) => pdSave(k, on === prodBase(k) ? null : on), setC = (k, ship) => cdSave(k, ship === !cdBase(k) ? null : !ship);
     ov.addEventListener('click', async ev => {
       if(ev.target === ov || ev.target.closest('[data-kr-close]')){ ov.remove(); return; }
       const cb = ev.target.closest('[data-cd-add],[data-cd-del]');
       if(cb && admin){
         const del = cb.dataset.cdDel, k = del || ov.querySelector('[data-cd-date]').value; if(!k || k < today){ toast('오늘 이후 날짜를 골라 주세요'); return; }
-        const want = cb.dataset.cdAdd === '1', d0 = parseDateKey(k).getDay(), base = d0 === 0 || d0 === 6 || !!krHol[k];
-        try{ await cdSave(k, del || want === base ? null : want); krHolOpen(); if(!del) toast(`${shortDate(k)}: 택배 ${want ? '휴무' : '출고'}`); }catch(e){ toast('저장하지 못했습니다: ' + e.message, { error: true }); }
+        const p = del ? prodBase(k) : ov.querySelector('[data-cd-p]').checked, c = del ? !cdBase(k) : ov.querySelector('[data-cd-s]').checked;
+        if(!del && p === prodOn(k) && c === !cdOff(k)){ toast(`${shortDate(k)}은 이미 생산 ${p ? '근무' : '휴무'}, 택배 ${c ? '출고' : '휴무'}입니다 — 바꿀 쪽의 체크를 바꾼 뒤 저장하세요`); return; }
+        cb.disabled = true;
+        try{ if(typeof krHolWork[k] === 'boolean' || p !== prodOn(k)) await setP(k, p); if(typeof cdMap[k] === 'boolean' || c === cdOff(k)) await setC(k, c); krHolOpen(); toast(`${shortDate(k)}: 생산 ${p ? '근무' : '휴무'} · 택배 ${c ? '출고' : '휴무'}`); }
+        catch(e){ cb.disabled = false; toast('저장하지 못했습니다: ' + e.message, { error: true }); }
         return;
       }
       if(ev.target.closest('[data-kr-refresh]')){
@@ -9429,17 +9455,12 @@ function mnShow(id, keepScroll) {
       }
     });
     ov.addEventListener('change', async ev => {
-      const cs = ev.target.closest('[data-cd-ship]');
-      if(cs && admin){ try{ await cdSave(cs.dataset.cdShip, cs.checked ? false : null); }catch(e){ cs.checked = !cs.checked; toast('저장하지 못했습니다: ' + e.message, { error: true }); } return; }
-      const cb = ev.target.closest('[data-kr-work]'); if(!cb || !admin) return;
-      const k = cb.getAttribute('data-kr-work');
-      try{
-        const w = (await kvReadJson('kr-holidays-work').catch(() => null)) || {};   // 서버 최신본에 이 날짜만 반영
-        if(cb.checked) w[k] = true; else delete w[k];
-        Object.keys(w).forEach(d => { if(d < today) delete w[d]; });   // 지난 날짜는 정리
-        await window.storage.set('kr-holidays-work', JSON.stringify(w), true);
-        krHolWork = w; krHolInfo(); updateCurrentDateBadge();
-      }catch(e){ cb.checked = !cb.checked; toast('저장하지 못했습니다: ' + e.message, { error: true }); }
+      const dt = ev.target.closest('[data-cd-date]');
+      if(dt){ const k = dt.value, p = ov.querySelector('[data-cd-p]'), c = ov.querySelector('[data-cd-s]'); p.disabled = c.disabled = !k; p.checked = !!k && prodOn(k); c.checked = !!k && !cdOff(k); return; }   // 고른 날짜의 지금 설정을 보여 줌
+      const cs = ev.target.closest('[data-cd-ship]'), cb = cs || ev.target.closest('[data-kr-work]'); if(!cb || !admin) return;
+      const k = cs ? cs.dataset.cdShip : cb.dataset.krWork;
+      try{ await (cs ? setC : setP)(k, cb.checked); if(!krHol[k]) krHolOpen(); }
+      catch(e){ cb.checked = !cb.checked; toast('저장하지 못했습니다: ' + e.message, { error: true }); }
     });
   }
   // ── 한 거래처의 출고 건 나누기 ──
@@ -12404,7 +12425,7 @@ function mnShow(id, keepScroll) {
   function renderUploadMapping(){
     const wrap = document.getElementById('upload-mapping-wrap');
     if(!uploadedSheetData || uploadedSheetData.length === 0){ wrap.style.display = 'none'; return; }
-    wrap.style.display = 'block';
+    wrap.style.display = 'block'; tsdPaint();
 
     const companyName = document.getElementById('upload-company-select').value;
     const companyObj = companies.find(c => c.name === companyName);
@@ -14402,6 +14423,56 @@ function mnShow(id, keepScroll) {
     if(T < getTodayKey()){ toast('지난 날짜로는 보낼 수 없습니다 — 오늘 이후 날짜를 골라 주세요'); return false; }
     return !prodCloseBlocked(T) && cdAsk(T);
   }
+  // ── 🚚 3PL 출고일 (12/24): 납품일을 바꾸지 않고, 불러올 때 고른 날짜의 3PL 발주로 바로 넣음 ──
+  //  기본값: 오늘 화면이면 오전 10시 전 = 오늘, 10시부터 = 다음 택배 출고일 / 다른 날짜 화면이면 그 날짜 (택배 휴무일이면 다음 출고일)
+  //  TSD.k = 화면에 보이는 날짜 그대로 씀 · 직접 고른 날짜는 납품일을 바꾸거나 날이 바뀌면 기본값으로
+  const TSD = { k: '', pick: '', base: '', day: '', from: '', batch: false, n: 0 };
+  function tsdDefault(){
+    const t = getTodayKey(), c = currentDateKey || t, d = new Date();
+    if(c < t) return c;
+    if(c === t) return cdOff(t) || d.getHours() >= 10 ? cdNext(t) : t;
+    return cdOff(c) ? cdNext(c) : c;
+  }
+  function tsdPaint(){
+    if(TSD.batch || TSD.from) return;   // 불러오는 중에는 날짜를 바꾸지 않음
+    const t = getTodayKey(), nx = cdNext(t);
+    if(TSD.base !== currentDateKey || TSD.day !== t){ TSD.pick = ''; TSD.base = currentDateKey; TSD.day = t; }
+    TSD.k = TSD.pick || tsdDefault();
+    const k = TSD.k, b = (d, l) => `<button type="button" class="${k === d ? 'btn-primary' : 'btn-ghost'} small-btn" data-tsd="${d}" aria-pressed="${k === d}">${l} ${escapeHtml(shortDate(d))}</button>`;
+    document.querySelectorAll('.tpl-sd').forEach(el => {
+      const map = el.id === 'upload-sd', vp = map ? ibApiPending.get(uploadFileName) : null, co = map ? companies.find(c => c.name === document.getElementById('upload-company-select').value) : null;
+      el.style.display = map && !(co && co.isThirdParty) ? 'none' : '';
+      el.innerHTML = vp && vp.vendor ? `🚚 3PL 출고일 <b>${escapeHtml(shortDate(vp.ship))}</b> (업체가 고른 날짜)`
+        : `🚚 3PL 출고일 ${b(t, '오늘')} ${b(nx, '다음 출고일')} <input type="date" data-tsd-date value="${k}" aria-label="3PL 출고일 직접 고르기">${k !== t && k !== nx ? ` <b>${escapeHtml(shortDate(k))}</b>` : ''}${cdOff(k) ? ' <span style="color:var(--danger,#c0392b);">⚠ 택배 휴무일</span>' : ''}`;
+    });
+  }
+  const tsdSet = k => { if(!carryIsKey(k) || k === HOLD_DK || (k < getTodayKey() && k !== currentDateKey)){ toast('오늘 이후 날짜를 골라 주세요'); tsdPaint(); return; } TSD.pick = k; tsdPaint(); };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tsd]'); if(b) tsdSet(b.dataset.tsd); });
+  document.addEventListener('change', e => { if(e.target.matches && e.target.matches('[data-tsd-date]')) tsdSet(e.target.value); });
+  // 지금 파일이 들어갈 날짜: 업체 링크 발주서는 업체가 고른 날짜, 3PL은 고른 출고일, 일반 거래처는 납품일
+  function tsdFor(companyName, fileName){
+    const co = companies.find(c => c.name === companyName); if(!co || !co.isThirdParty) return currentDateKey;
+    const vp = ibApiPending.get(fileName); if(vp && vp.vendor) return vp.ship;
+    if(!TSD.k) tsdPaint(); return TSD.k || currentDateKey;
+  }
+  // 불러오기 처리(중간에 기다리는 곳 없음) 동안만 납품일을 출고일로 두고 끝나면 되돌림
+  function uploadApply(){
+    const T = tsdFor(document.getElementById('upload-company-select').value, uploadFileName), back = currentDateKey;
+    if(T === back){ uploadApplyRun(); return; }
+    const n0 = (thirdPartyLineItems[T] || []).length; let n = 0;
+    TSD.from = back; currentDateKey = T;
+    try{ uploadApplyRun(); }
+    finally{
+      n = (thirdPartyLineItems[T] || []).length - n0; TSD.n += Math.max(0, n);
+      currentDateKey = back; TSD.from = '';
+      renderAggTable(); renderThirdPartyAggTable(); renderThirdPartyLineItems(); renderSavedDatesBar(); renderOriginalFileSelect(); renderEcountDateSelect(); tsdPaint();
+    }
+    if(n > 0 && !TSD.batch){
+      const w = document.createElement('div'); w.style.fontSize = '14px'; w.innerHTML = `3PL 주문 <b>${n}건</b>을 <b>${escapeHtml(shortDate(T))}</b> 발주에 넣었습니다.<br>지금 화면의 납품일은 ${escapeHtml(shortDate(back))} 그대로입니다.`;
+      pgModal('🚚 3PL 발주 불러오기', w, [{ text: `${shortDate(T)} 발주 보기`, fn: c => { c(); tsdView(T); } }, { text: '확인', primary: true, fn: c => c() }]);
+    }
+  }
+  function tsdView(T){ switchToDateKey(T); document.getElementById('tab-3pl-btn').click(); }
   // 보류한 주문 한 건을 T 날짜 3PL 개별 주문 · 발주 수량에 넣음 (사내관리번호는 보내는 날 번호로)
   function tplHoldMove(g, T){
     const nos = new Map(), to = thirdPartyLineItems[T] || (thirdPartyLineItems[T] = []);
@@ -14965,10 +15036,10 @@ function mnShow(id, keepScroll) {
     if(list.length){
       const opts = '<option value="">(업체 선택)</option>' + ibMapped().map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(companyDisplayName(c))}</option>`).join('');
       body = '<div class="ib-list">' + list.map((x, i) => { const d = x.src === 'api' ? 0 : done[ibKeyOf(x.file)]; const img = ibIsImg(x); const chk = img ? false : (ibChk.has(x.key) ? ibChk.get(x.key) : !d); return `<div class="ib-it${d ? ' done' : ''}" data-k="${escapeHtml(x.key)}"><input type="checkbox" class="ib-chk" data-ib-chk="${i}"${chk ? ' checked' : ''}${canOrder && !img ? '' : ' disabled'} title="${img ? '이미지는 [열기]로 읽습니다' : '한 번에 불러오기에 넣기'}">${img ? '<span class="ib-co" style="font-size:12px;color:var(--muted);">🖼 발주표 이미지</span>' : `<select class="ib-co" data-ib-co="${i}"${canOrder ? '' : ' disabled'} title="이 파일의 업체 (주문 파일 양식이 저장된 업체만)">${opts}</select>`}<span class="ib-src">${x.src === 'api' ? '🔗 API' : x.src === 'vendor' ? '🏢 업체' : x.src === 'share' ? '📱 공유' : '📂 PC'}</span><span class="ib-nm" title="${escapeHtml(x.name)}">${escapeHtml(x.name)}</span><span class="ib-t">${t(x.at)}</span><span class="ib-meta">${d ? `<span class="ib-done" title="이 PC에서 이 파일을 불러온 시각">이 PC 불러온 시각 ${t(d)}</span>` : ''}${x.note ? `<span title="업체 전달 사항">💬 ${escapeHtml(x.note)}</span>` : ''}</span><button type="button" class="btn-ghost small-btn" data-ib-load="${i}" title="이 파일만 업로드 칸에 넣고 매핑을 확인한 뒤 불러오기">열기</button>${x.remove ? `<button type="button" class="ib-x" data-ib-del="${i}" title="목록에서 삭제">✕</button>` : ''}</div>`; }).join('') + '</div>';
-      if(canOrder) body += `<div class="ib-bar"><button type="button" class="btn-primary small-btn" data-ib="batch">✅ 체크한 파일 한 번에 불러오기</button><span class="sub" style="margin:0;">업체가 골라진 파일은 저장된 양식(매핑)으로 바로 불러옵니다. 겹치는 주문은 자동으로 빠집니다</span></div>`;
+      if(canOrder) body += `<div class="ib-bar"><button type="button" class="btn-primary small-btn" data-ib="batch">✅ 체크한 파일 한 번에 불러오기</button><span class="sub" style="margin:0;">업체가 골라진 파일은 저장된 양식(매핑)으로 바로 불러옵니다. 겹치는 주문은 자동으로 빠집니다</span></div><div class="ib-bar tpl-sd"></div>`;
     } else if(st === 'ok') body = '<div class="sub" style="margin:4px 0 0;">최근 3일 안에 폴더에 들어온 엑셀 발주서가 없습니다.</div>';
     else if(st === 'unsupported' && !ibShared.length) body = '<div class="sub" style="margin:4px 0 0;">휴대폰(안드로이드)은 통합 시스템을 앱으로 설치한 뒤 카톡에서 파일을 <b>공유 → 다름달음 오더</b>로 보내면 여기에 뜹니다.</div>';
-    box.innerHTML = head + body;
+    box.innerHTML = head + body; tsdPaint();
     box.style.display = (st === 'unsupported' && !list.length && !ibInstallEvt && !VEND.wait.length) ? 'none' : ''; vendWaitBind(box);
     box.querySelectorAll('[data-ib-co]').forEach(s => { const x = list[+s.dataset.ibCo]; if(ibCo.has(x.key)) s.value = ibCo.get(x.key); s.addEventListener('change', async () => { ibCo.set(x.key, s.value); ibCoUser.add(x.key); s.classList.remove('auto'); if(x.src === 'api' && s.value){ const bb = box.querySelector('[data-ib="batch"]'); if(bb) bb.disabled = true; await apiCoRemember(x.market, s.value, true); await ibRefresh(false); } }); });   // API 주문은 고른 업체를 마켓별로 기억하고 그 업체 양식 칸 위치로 파일을 다시 만듦
     box.querySelectorAll('[data-ib-chk]').forEach(c => { const x = list[+c.dataset.ibChk]; c.addEventListener('change', () => ibChk.set(x.key, c.checked)); });
@@ -15753,8 +15824,9 @@ function mnShow(id, keepScroll) {
   document.getElementById('upload-apply-btn').addEventListener('click', async e => {
     { const co = companies.find(c => c.name === document.getElementById('upload-company-select').value);
       if(co && co.isThirdParty && !window.piiCan()){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; piiGuard('upload'); return; } }
-    if(prodCloseBlocked(currentDateKey)){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; return; }
-    { const co = companies.find(c => c.name === document.getElementById('upload-company-select').value); if(co && co.isThirdParty && !cdAsk(currentDateKey)){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; return; } }
+    const shipT = tsdFor(document.getElementById('upload-company-select').value, uploadFileName);   // 3PL은 고른 출고일, 그 밖은 납품일
+    if(prodCloseBlocked(shipT)){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; return; }
+    { const co = companies.find(c => c.name === document.getElementById('upload-company-select').value); if(co && co.isThirdParty && !cdAsk(shipT)){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; return; } }
     { const vp = ibApiPending.get(uploadFileName); if(vp && vp.vendor && vp.ship !== currentDateKey){ e.preventDefault(); e.stopImmediatePropagation(); udSyncSkip = false; toast(`${vp.company} 업체가 ${shortDate(vp.ship)} 발송으로 올린 발주서입니다 — 위 납품일을 ${shortDate(vp.ship)}로 바꾸고 불러오세요`, { error: true }); return; } }
     if(udSyncSkip || Date.now() - udSyncAt < 4000){ udSyncSkip = false; return; }
     e.preventDefault(); e.stopImmediatePropagation();
@@ -15885,8 +15957,12 @@ function mnShow(id, keepScroll) {
     const go = checked.filter(x => ibCo.get(x.key) && companies.some(c => c.name === ibCo.get(x.key) && c.uploadMapping));
     const miss = checked.filter(x => !go.includes(x));
     if(!go.length){ alert(`업체가 매칭되지 않은 파일입니다 (${miss.length}개)\n\n${miss.map(x => '· ' + x.name).join('\n')}\n\n파일 왼쪽에서 업체를 고르거나, 처음 받는 양식이면 [열기]로 한 번 매핑을 정해 불러와 주세요.`); return; }
-    if(!confirm(`${go.length}개 파일을 저장된 양식으로 불러올까요?\n\n${go.map(x => `· ${x.name}  →  ${ibCo.get(x.key)}`).join('\n')}${miss.length ? `\n\n업체가 매칭되지 않아 건너뛰는 파일 ${miss.length}개:\n${miss.map(x => '· ' + x.name).join('\n')}` : ''}`)) return;
-    if(go.some(x => (companies.find(c => c.name === ibCo.get(x.key)) || {}).isThirdParty) && !cdAsk(currentDateKey)) return;
+    const is3 = x => !!(companies.find(c => c.name === ibCo.get(x.key)) || {}).isThirdParty, has3 = go.some(x => is3(x) && x.src !== 'vendor');
+    if(!TSD.k) tsdPaint(); const T3 = TSD.k;
+    if(!confirm(`${go.length}개 파일을 저장된 양식으로 불러올까요?${has3 ? `\n🚚 3PL 출고일: ${shortDate(T3)}${T3 !== currentDateKey ? ` (화면의 납품일 ${shortDate(currentDateKey)}과 다름)` : ''}` : ''}\n\n${go.map(x => `· ${x.name}  →  ${ibCo.get(x.key)}`).join('\n')}${miss.length ? `\n\n업체가 매칭되지 않아 건너뛰는 파일 ${miss.length}개:\n${miss.map(x => '· ' + x.name).join('\n')}` : ''}`)) return;
+    for(const d of new Set(go.filter(is3).map(x => x.src === 'vendor' ? x.ship : T3))) if(prodCloseBlocked(d) || !cdAsk(d)) return;
+    if(TSD.k !== T3){ toast('출고일이 바뀌었습니다 — 날짜를 확인하고 다시 눌러 주세요'); return; }
+    if(TSD.batch) return; TSD.batch = true; TSD.n = 0;
     const btn = box.querySelector('[data-ib="batch"]'); if(btn){ btn.disabled = true; btn.textContent = '불러오는 중…'; }
     const res = [];
     try{
@@ -15912,10 +15988,10 @@ function mnShow(id, keepScroll) {
           await new Promise(r => setTimeout(r, 150));
         }
       }finally{ window.toast = toast0; }
-    }finally{ if(btn){ btn.disabled = false; btn.textContent = '✅ 체크한 파일 한 번에 불러오기'; } }
+    }finally{ TSD.batch = false; tsdPaint(); if(btn){ btn.disabled = false; btn.textContent = '✅ 체크한 파일 한 번에 불러오기'; } }
     const wrap = document.createElement('div');
     wrap.innerHTML = `<div style="font-size:13px;line-height:1.7;">${res.map(r => `<div>${r.ok ? '✅' : '⚠'} <b>${escapeHtml(r.x.name)}</b> → ${escapeHtml(r.co)}${r.why ? ` <span class="sub" style="margin:0;">${escapeHtml(r.why)}</span>` : ''}</div>`).join('')}${miss.length ? `<div style="margin-top:8px;color:var(--danger,#c0392b);font-weight:700;">업체가 매칭되지 않은 파일 ${miss.length}개 (불러오지 않음)</div>${miss.map(x => `<div>· ${escapeHtml(x.name)}</div>`).join('')}` : ''}</div>`;
-    pgModal(`📥 한 번에 불러오기 결과 — ${res.filter(r => r.ok).length}/${go.length}개`, wrap, [{ text: '확인', primary: true, fn: c => c() }]);
+    pgModal(`📥 한 번에 불러오기 결과 — ${res.filter(r => r.ok).length}/${go.length}개`, wrap, [...(has3 && T3 !== currentDateKey && TSD.n ? [{ text: `${shortDate(T3)} 발주 보기`, fn: c => { c(); tsdView(T3); } }] : []), { text: '확인', primary: true, fn: c => c() }]);
     ibRender();
   }
   // 불러올 때 이 파일 양식·이름을 그 업체로 기억 (다음부터 자동 선택)
@@ -17437,7 +17513,8 @@ function mnShow(id, keepScroll) {
     handleOnlineOrderFile
   );
 
-  document.getElementById('upload-apply-btn').addEventListener('click', ()=>{
+  document.getElementById('upload-apply-btn').addEventListener('click', uploadApply);
+  function uploadApplyRun(){
     const companyName = document.getElementById('upload-company-select').value;
     if(!companyName){ toast('업체를 선택해주세요'); return; }
     if(!uploadedSheetData){ toast('먼저 파일을 업로드해주세요'); return; }
@@ -17591,7 +17668,10 @@ function mnShow(id, keepScroll) {
     const hdrNames = hdrRow.map(v => String(v ?? '').trim()).filter(Boolean);
     const hdrNew = onDirect && hdrNames.length && JSON.stringify(((onlineProducts.hdrs || {})[companyName]) || []) !== JSON.stringify(hdrNames) ? hdrNames : null;
     if(onlineSeen.size || hdrNew) onlineRegister(companyName, onlineSeen, hdrNew).then(n => { if(n) setTimeout(() => toast(`처음 보는 옵션 ${n}개를 🗂 기준정보 › 온라인에 등록했습니다 — 구성이 맞는지 확인해 주세요`), 2600); try{ if(window.onlineRender) window.onlineRender(); }catch(e){} }).catch(e => console.warn('온라인 매칭표 기록 실패', e));
-    if(newRows.length === 0 && dupSkipped > 0 && ofAttach(companyName, idx, startRow)) return;
+    if(newRows.length === 0 && dupSkipped > 0){
+      if(ofAttach(companyName, idx, startRow)) return;
+      if(TSD.from){ const T = currentDateKey; currentDateKey = TSD.from; try{ if(ofAttach(companyName, idx, startRow)) return; }finally{ currentDateKey = T; } }   // 원본만 다시 잇는 경우는 화면의 납품일에서도 찾음
+    }
     if(newRows.length === 0){
       if(dupSkipped > 0){
         if(ibApiPending.has(uploadFileName)) apiMarkImported(uploadFileName);   // 이미 다 들어간 API 주문
@@ -17638,10 +17718,10 @@ function mnShow(id, keepScroll) {
 
     renderAggTable(); renderThirdPartyAggTable(); renderThirdPartyLineItems();
     if(ibApiPending.has(uploadFileName)) apiMarkImported(uploadFileName);   // 🔗 API 주문 → 서버에 불러옴 표시
-    document.getElementById('tab-3pl-btn').click();
-    toast(`${newRows.length}건의 3PL 주문이 추가되었습니다${splitCount > 0 ? ` (${splitCount}건은 박스 분리됨)` : ''}${dupSkipped > 0 ? ` · 이미 불러온 ${dupSkipped}줄 제외` : ''}`);
+    if(!TSD.from) document.getElementById('tab-3pl-btn').click();
+    toast(`${TSD.from ? shortDate(currentDateKey) + ' 발주에 ' : ''}${newRows.length}건의 3PL 주문이 추가되었습니다${splitCount > 0 ? ` (${splitCount}건은 박스 분리됨)` : ''}${dupSkipped > 0 ? ` · 이미 불러온 ${dupSkipped}줄 제외` : ''}`);
     if(optMiss.length){ optMissShow(companyName, optMiss); setTimeout(() => toast(`⚠ ${companyName}: 옵션을 못 읽은 주문 ${optMiss.length}건은 수량만큼 1팩으로 넣었습니다 — 3PL 출고 집계 위 안내를 확인해 주세요`), 1800); }
-  });
+  }
   // 옵션을 못 읽은 주문 경고 (3PL 출고 집계 위, [닫기] 전까지 업체별로 모아 둠)
   const optMissByCo = {};
   function optMissShow(company, list){
@@ -30121,7 +30201,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     for(const K of WP_KINDS){
       try{
         const r = await window.storage.get(K.key + mk, true); wpData[K.k] = wpNorm(r ? JSON.parse(r.value) : null);
-        if(!r) for(let i = 0; i < 7; i++) if(window.krHolOff && window.krHolOff(sampleAddDays(mk, i))) wpData[K.k].off[i] = true;   // 새 주: 휴무 공휴일은 휴무로 시작
+        if(!r) for(let i = 0; i < 7; i++) { const dk = sampleAddDays(mk, i); if(window.krHolOff && window.krHolOff(dk)) wpData[K.k].off[i] = true; else if(window.krProdWork && window.krProdWork(dk)) wpData[K.k].off[i] = false; }   // 새 주: 생산 휴무일은 휴무, 근무로 지정한 토요일은 근무로 시작
       }
       catch(e){ wpData[K.k] = wpNorm(null); wpData[K.k]._err = true; }
     }
