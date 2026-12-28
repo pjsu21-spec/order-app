@@ -8185,8 +8185,9 @@ function mnShow(id, keepScroll) {
           }
         }catch(e){ kvSaveFailNotice('⚠ 저장하지 않았습니다 — 서버 최신 자료를 확인하지 못했습니다. 인터넷 연결 후 새로고침(F5)해 주세요'); throw e; }   // 최신본 확인 실패 → 저장 안 함
       }
-      await window.storage.set(key, JSON.stringify(L), true);
-      kvDeepSnap(key, L);
+      const js = JSON.stringify(L);
+      await window.storage.set(key, js, true);
+      kvDeepBase[key] = { ref: L, json: js };   // 기준 = 보낸 내용 (저장하는 동안 바뀐 칸은 다음 저장에 '내가 바꾼 것'으로)
       if(got && o.onGot){ try{ o.onGot(); }catch(e){ /* 화면 갱신은 부가 */ } }
     };
     const p = (kvDeepChains[key] || Promise.resolve()).then(run, run);
@@ -8281,7 +8282,8 @@ function mnShow(id, keepScroll) {
       try{ srv = await kvReadJson('orders-by-date'); if(srv && typeof srv === 'object') got = kvMergeOrders(srv); else srv = null; }catch(e){ kvSaveFailNotice('⚠ 저장하지 않았습니다 — 서버 최신 자료를 확인하지 못했습니다. 인터넷 연결 후 새로고침(F5)해 주세요'); return; }   // 최신본 확인 실패 → 저장 안 함 (예전 화면 자료로 덮어쓰기 방지, 12/7 사고)
       let blocked = [];
       if(!allow){ await prodCloseRefresh(); blocked = kvCloseOrders(srv); if(blocked.length) got = true; }
-      try{ await window.storage.set('orders-by-date', JSON.stringify(ordersByDate), true); kvMergeBase.orders = kvSnapMap(ordersByDate); }catch(e){ console.error(e); }
+      // 기준은 '보낸 내용' 그대로 (12/28): 저장이 끝난 뒤의 화면으로 잡으면, 저장하는 동안 새로 넣은 발주가 다음 저장 때 '다른 직원이 지운 것'으로 보여 사라짐
+      try{ const js = JSON.stringify(ordersByDate), sn = kvSnapMap(ordersByDate); await window.storage.set('orders-by-date', js, true); kvMergeBase.orders = sn; }catch(e){ console.error(e); }
       if(got){ try{ renderAggTable(); renderThirdPartyAggTable(); }catch(e){ /* 화면 갱신은 부가 */ } }
       if(blocked.length) kvCloseToast(blocked);
     };
@@ -8299,7 +8301,7 @@ function mnShow(id, keepScroll) {
       if(!allow){ await prodCloseRefresh(); blocked = kvCloseLines(srv); if(blocked.length) got = true; }
       piiApplyAll();
       try{ await piiSync(); }catch(e){ console.error('개인정보 저장', e); }   // 받는 사람 정보는 따로 저장한 뒤 주문 줄에서 뺌
-      try{ await window.storage.set('thirdparty-lineitems', JSON.stringify(thirdPartyLineItems, piiReplacer), true); kvMergeBase.lines = kvSnapList(thirdPartyLineItems); }catch(e){ console.error(e); }
+      try{ const js = JSON.stringify(thirdPartyLineItems, piiReplacer), sn = kvSnapList(thirdPartyLineItems); await window.storage.set('thirdparty-lineitems', js, true); kvMergeBase.lines = sn; }catch(e){ console.error(e); }   // 기준 = 보낸 내용 (위 발주와 같음)
       if(got){ try{ renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ /* 화면 갱신은 부가 */ } }
       if(blocked.length) kvCloseToast(blocked);
       try{ vendSoon(); }catch(e){ /* 업체 송장 전달은 부가 */ }
@@ -8411,7 +8413,8 @@ function mnShow(id, keepScroll) {
       }
       // 따로 저장된 묶음은 목록에 원본 내용(aoa)을 빼고 저장 (따로 저장 못 한 묶음은 잃지 않게 목록에 그대로)
       const json = JSON.stringify(uploadedOriginalFiles, function(k, v){ return (k === 'aoa' && this && this.key) ? undefined : v; });
-      try{ await window.storage.set('uploaded-original-files', json, true); kvMergeBase.orig = ofSnap(uploadedOriginalFiles); }
+      const sn = ofSnap(uploadedOriginalFiles);
+      try{ await window.storage.set('uploaded-original-files', json, true); kvMergeBase.orig = sn; }
       catch(e){ console.error(e); toast('⚠ 업체 원본 파일 목록을 서버에 저장하지 못했습니다 — 인터넷 연결을 확인한 뒤 같은 원본 엑셀을 다시 올려 주세요', { error: true }); }
       if(failed) toast(`⚠ 업체 원본 엑셀 ${failed}개를 서버에 따로 저장하지 못해 목록에 함께 넣었습니다 (다음 저장 때 다시 시도)`);
       try{ renderOriginalFileSelect(); }catch(e){ /* 화면 갱신은 부가 */ }
@@ -13977,6 +13980,14 @@ function mnShow(id, keepScroll) {
 
   // 품목별 합계(발주 수량 ordersByDate)와 개별 주문(택배) 줄(thirdPartyLineItems)은 따로 저장됨.
   // 개별 주문 엑셀을 올리면 둘 다 늘지만, 발주 입력·발주표 수정·직접 입력은 합계만 바꿈 → 어긋나면 업체별로 알려 줌
+  //  경고는 서버 최신 자료로 다시 확인해도 그대로일 때만 (12/28: 다른 직원 발주의 한쪽만 먼저 들어온 상태에서 잘못 뜨던 것)
+  const TCK = { sig: '', busy: false, pass: false };
+  async function tplCheckVerify(){
+    if(TCK.busy) return; TCK.busy = true;
+    try{ await Promise.all([uploadSyncLatest(), ordersSyncLatest()]); }catch(e){ /* 확인 못 하면 지금 자료로 알림 */ }
+    TCK.busy = false; TCK.pass = true;
+    try{ renderAggTable(); renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ console.error(e); }finally{ TCK.pass = false; }
+  }
   function tplCheckRender(orders, threePlNames){
     const box = document.getElementById('agg-3pl-check');
     if(!box) return;
@@ -14004,20 +14015,27 @@ function mnShow(id, keepScroll) {
         if(ks.length && ks.every(k => sm[k] > 0)){ const same = ks.length === Object.keys(sm).length && ks.every(k => r2(Number(O[k])) === sm[k]);
           out.push(`${nm}: 샘플 택배가 <b>다름달음(샘플)</b> 줄에 이미 있는데, ${same ? '같은 수량이' : '같은 품목이'} 일반 발주 합계에도 <b>${sumO}팩</b> 들어 있습니다${who(O._meta)} → 두 번 잡힌 것이면 이 합계를 삭제하세요 (샘플 줄은 그대로 남습니다)` + (canFix ? btn('del', c, '🗑 이 업체 합계 삭제') : isProdClosed(currentDateKey) ? ' · 생산 마감을 풀면 삭제 버튼이 나옵니다' : '')); return; }
       }
-      if(!cnt[c]){ if(sumO > 0) out.push(`${nm}: 개별 주문 없이 <b>합계만 ${sumO}팩</b> 있습니다${who(O._meta)} → 택배 주문 엑셀이 아니라 발주 입력(붙여넣기·이미지·직접 입력)으로 들어간 수량입니다. 실제 택배 주문이면 개별 주문 엑셀을 올리세요(이 합계를 먼저 삭제하지 않으면 두 배가 됩니다). 잘못 들어갔으면 삭제하세요` + btn('del', c, '🗑 이 업체 합계 삭제')); return; }
+      if(!cnt[c]){ if(sumO > 0) out.push(ofArr(currentOriginalFiles()[c]).length
+        ? `${nm}: 주문 엑셀을 불러왔는데 <b>개별 주문이 없습니다</b> (합계만 ${sumO}팩)${who(O._meta)} → <b>이대로면 택배사 발주서에서 빠집니다.</b> 합계를 삭제한 뒤 그 엑셀을 다시 불러오세요` + btn('del', c, '🗑 이 업체 합계 삭제')
+        : `${nm}: 발주 입력에서 넣은 <b>합계 ${sumO}팩</b>만 있고 개별 주문이 없습니다${who(O._meta)} → 택배로 보낼 주문이면 합계를 삭제한 뒤 주문 엑셀을 불러오세요` + btn('del', c, '🗑 이 업체 합계 삭제')); return; }
       const diffs = [...new Set([...ok, ...Object.keys(Lc)])].filter(k => r2(Number(O[k]) || 0) !== r2(Lc[k] || 0));
       if(diffs.length) out.push(`${nm}: ` + diffs.map(k => `${escapeHtml(itemNm(k))} 합계 ${r2(Number(O[k]) || 0)} / 개별 ${r2(Lc[k] || 0)}팩`).join(' · ') + who(O._meta) + ' → 개별 주문 리스트가 실제 택배 건이면 합계를 그에 맞추세요' + btn('sync', c, '↻ 개별 주문 기준으로 합계 맞추기'));
     });
     if(!out.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    { const sig = currentDateKey + '|' + out.join('|');
+      if(TCK.pass) TCK.sig = sig;
+      else if(sig !== TCK.sig){ box.style.cssText = 'margin:0 0 10px;font-size:13px;color:var(--muted);'; box.textContent = '합계와 개별 주문을 서버 최신 자료로 확인하는 중…'; tplCheckVerify(); return; } }
     box.style.cssText = 'margin:0 0 10px; padding:10px 12px; border:1px solid var(--danger,#c0392b); border-radius:8px; background:rgba(192,57,43,0.06); font-size:13px; line-height:1.6;';
     box.innerHTML = `<div style="font-weight:700; color:var(--danger,#c0392b); margin-bottom:4px;">⚠ 품목별 합계와 개별 주문 리스트가 맞지 않는 업체 ${out.length}곳</div><ul style="margin:0; padding-left:18px;">${out.map(s => `<li>${s}</li>`).join('')}</ul>`;
     box.querySelectorAll('[data-tpl-fix]').forEach(b => b.addEventListener('click', () => {
       const c = b.dataset.co, dk = currentDateKey;
       if(prodCloseBlocked(dk)) return;
       if(b.dataset.tplFix === 'del'){
-        if(!confirm(`${c} 의 ${dk} 3PL 합계(개별 주문 없이 입력된 수량)를 삭제할까요?
-실제 주문이면 삭제하지 말고 개별 주문 엑셀을 올리세요.`)) return;
+        const of0 = currentOriginalFiles(), had = ofArr(of0[c]).length > 0 && !currentLineItems().some(l => l && l.company === c);
+        if(!confirm(`${c} 의 ${dk} 3PL 합계(개별 주문 없이 남은 수량)를 삭제할까요?${had ? '\n불러왔던 원본 엑셀 기록도 함께 지웁니다. 다시 불러올 주문 엑셀이 있는지 먼저 확인하세요.' : ''}
+실제 택배 주문이면 삭제한 뒤 주문 엑셀을 다시 불러와야 발주서에 들어갑니다.`)) return;
         aggDeleteCompany(dk, c);
+        if(had){ ofDeleteKeys(ofBatchKeys(of0[c])); delete of0[c]; saveOriginalFiles(); renderOriginalFileSelect(); }   // 다시 불러오면 원본이 두 번 잡히지 않게
         try{ writeLog('order_company_delete', `${dk} ${c} 3PL 합계만 있던 발주 삭제`); }catch(e){}
         toast(`${c} 합계를 삭제했습니다`);
       } else {
@@ -15995,11 +16013,24 @@ function mnShow(id, keepScroll) {
 
   // ── 중복 방지 보강: 불러오기 직전에 다른 직원이 방금 불러온 자료까지 서버에서 다시 읽고 검사 ──
   let udSyncAt = 0, udSyncSkip = false;
-  async function uploadSyncLatest(){
+  //  (12/28) 앞선 저장이 끝난 뒤에 읽고, 화면 자료를 통째로 바꾸지 않고 합침 — 예전에는 저장하는 도중에 서버의 저장 전 자료로 바뀌어 방금 불러온 개별 주문이 사라지고 합계만 남았음
+  function uploadSyncLatest(){
+    const p = kvLinesChain.then(uploadSyncRun, uploadSyncRun);
+    kvLinesChain = p.catch(() => {});
+    return p;
+  }
+  // 발주 수량도 서버 최신본과 합침 (3PL 합계 ↔ 개별 주문을 비교하기 전)
+  function ordersSyncLatest(){
+    const run = async () => { const srv = await kvReadJson('orders-by-date'); if(srv && typeof srv === 'object'){ const sn = kvSnapMap(srv); kvMergeOrders(srv); kvMergeBase.orders = sn; } };
+    const p = kvOrdersChain.then(run, run);
+    kvOrdersChain = p.catch(() => {});
+    return p;
+  }
+  async function uploadSyncRun(){
     const read = async k => { const r = await window.storage.get(k, true); return r && r.value ? JSON.parse(r.value) : null; };
     const [tp, fp, of] = await Promise.all([read('thirdparty-lineitems'), read('upload-fingerprints'), read('uploaded-original-files')]);
     if(of && typeof of === 'object'){ ofMerge(of); kvMergeBase.orig = ofSnap(of); }
-    if(tp && typeof tp === 'object'){ thirdPartyLineItems = tp; try{ await piiLoad(); }catch(e){ /* 가린 값으로 */ } piiApplyAll(); kvMergeBase.lines = kvSnapList(tp); }
+    if(tp && typeof tp === 'object'){ try{ await piiLoad(); }catch(e){ /* 가린 값으로 */ } Object.keys(tp).forEach(d => { if(Array.isArray(tp[d])) tp[d].forEach(l => piiApply(l, d)); }); const sn = kvSnapList(tp); kvMergeLines(tp); kvMergeBase.lines = sn; piiApplyAll(); }
     if(fp && typeof fp === 'object') uploadFingerprints = fp;
     udSyncAt = Date.now();
     try{ renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ /* 화면 갱신은 부가 */ }
