@@ -2272,6 +2272,7 @@
         <button class="btn-primary small-btn" id="export-original-format-btn">업체 양식으로 다운로드</button>
         <button class="btn-ghost small-btn" id="share-original-format-btn" title="같은 파일(업체 양식 + 운송장번호)을 휴대폰·PC 공유 창으로 보냅니다 → 카카오톡 선택">📤 카톡 공유</button>
       </div>
+      <div id="orig-moved" style="display:none;"></div>
       <div class="sub" id="orig-preview-note" style="margin:6px 0 0;"></div>
       <div id="orig-preview-wrap"></div>
 
@@ -3664,7 +3665,7 @@
 <details><summary>발송 보류 (제주·도서산간, 배송 불가·지연 안내)</summary>
 <p>3PL 출고 집계의 개별 주문 리스트에서 제주·도서산간 주소에는 주황색 표시가 붙습니다. 안내가 필요한 주문은 <span class="mn-b">⚙ 관리</span>에서 <span class="mn-b">⏸ 발송 보류</span>를 누르고 사유를 고릅니다. 그날 3PL 집계·택배사 발주서·생산 수량에서 빠지고, 맨 위 <b>발송 보류</b> 목록에 처리할 때까지 남습니다.</p>
 <p>고객 답변을 받으면 날짜를 고르고 <span class="mn-b">🚚 이 날짜로 발송</span>을 누르거나 <span class="mn-b">주문 취소</span>를 누릅니다. 마켓의 주문 취소와 지연 안내는 판매자센터에서 따로 해야 합니다. 보류할 때 발송할 날짜를 바로 넣으면 그 날짜 3PL 발주서로 옮겨집니다.</p>
-<p><b>업체 송장 회신</b>: 보류한 주문은 원래 날짜의 회신 파일에서 송장번호가 빈칸으로 나옵니다. 나중에 다른 날짜로 발송해 송장번호가 나오면, <b>원래 날짜</b>를 열고 회신 파일을 다시 받으면 그 번호까지 채워집니다.</p>
+<p><b>업체 송장 회신</b>: 보류한 주문은 원래 날짜의 회신 파일에서 송장번호가 빈칸으로 나옵니다. 나중에 다른 날짜로 발송해 송장번호가 나오면, 발송한 날짜의 <b>업체 송장 회신</b> 화면에 나오는 <span class="mn-b">(원래 날짜) 파일 받기</span>를 누르면 그 번호까지 채워진 원래 날짜 파일을 받습니다. 원래 날짜를 열고 다시 받아도 같습니다.</p>
 </details>
 
 <details><summary>마켓에서 취소된 주문 · 주문별 관리</summary>
@@ -12433,6 +12434,7 @@ function mnShow(id, keepScroll) {
   function renderOriginalFileSelect(){
     const sel = document.getElementById('original-file-company-select');
     if(!sel) return;
+    try{ ofMovedRender(); }catch(e){ console.error(e); }
     const prevVal = sel.value;
     const names = Object.keys(currentOriginalFiles()).filter(n => ofArr(currentOriginalFiles()[n]).length);
     const missing = [...new Set(currentLineItems().filter(l => l && !l.sampleKey && !l.ppId && l.company && l.sourceRowIndex != null).map(l => l.company))].filter(n => !names.includes(n));
@@ -14094,6 +14096,7 @@ function mnShow(id, keepScroll) {
     document.querySelectorAll('.tpl-co-check').forEach(h => { const bs = [...document.querySelectorAll('.detail-row-check')].filter(b => b.dataset.co === h.dataset.co), n = bs.filter(b => b.checked).length; h.checked = n > 0 && n === bs.length; h.indeterminate = n > 0 && n < bs.length; });
   }
   function renderThirdPartyLineItems(){
+    try{ ofMovedRender(); }catch(e){ console.error(e); }
     renderUnmatchedAlert();
     try{ ppMissingBar(); }catch(e){ /* 개인구매 알림은 부가 */ }
     const wrap = document.getElementById('agg-3pl-detail-wrap');
@@ -20839,17 +20842,18 @@ function mnShow(id, keepScroll) {
   });
 
   // 원본 엑셀이 없는 업체: 주문번호 · 수령인 · 품목 · 수량 · 운송장번호 목록으로 (업체에 주문번호 기준으로 회신)
-  function ofExportList(companyName, share){
-    const hd = tplHeldOf(currentDateKey, companyName), rows = currentLineItems().filter(r => r && r.company === companyName && !r.sampleKey && !r.heldFrom).concat(hd.moved, hd.held);
+  function ofExportList(companyName, share, opt){
+    const dk = (opt && opt.dk) || currentDateKey, hd = tplHeldOf(dk, companyName), rows = (thirdPartyLineItems[dk] || []).filter(r => r && r.company === companyName && !r.sampleKey && !r.heldFrom).concat(hd.moved, hd.held);
     if(!rows.length){ toast('이 업체의 개별 주문이 없습니다'); return; }
     if(!piiGuard('download', companyName + ' 개별 주문 목록 ' + rows.length + '건')) return;
-    const courier = (document.getElementById('original-courier-name').value || '').trim() || deliveryCourierName || '';
+    const courier = (opt ? ofPrefOf(companyName).courierName : (document.getElementById('original-courier-name').value || '').trim()) || deliveryCourierName || '';
     const head = ['주문번호', '사내관리번호', '수령인', '연락처', '주소', '품목', '수량', '택배사', '운송장번호'];
     const aoa = [head, ...rows.map(r => [r.orderNo || '', r.internalOrderNo || '', r.recipientName || '', r.recipientPhone || '', r.address || '', r.itemNameRaw || ((dict.find(d => d.id === r.itemId) || {}).name || ''), Number(r.qty) || 0, r.trackingNo ? courier : '', r.trackingNo || ''])];
     const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 18 }, { wch: 16 }, { wch: 10 }, { wch: 14 }, { wch: 40 }, { wch: 28 }, { wch: 6 }, { wch: 12 }, { wch: 16 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '운송장');
     const no = rows.filter(r => !r.trackingNo).length;
-    ofOut(wb, `${companyName.replace(/[\\/:*?"<>|]/g, '')}_운송장_${currentDateKey.replace(/-/g, '')}.xlsx`, share, `원본 양식이 없어 주문번호 · 운송장번호 목록으로 만들었습니다 (${rows.length}줄${no ? `, 운송장 없음 ${no}줄` : ''}${hd.held.length ? ` · 발송 보류 ${hd.held.length}줄은 빈칸` : ''})`);
+    ofOut(wb, `${companyName.replace(/[\\/:*?"<>|]/g, '')}_운송장_${dk.replace(/-/g, '')}.xlsx`, share, `원본 양식이 없어 주문번호 · 운송장번호 목록으로 만들었습니다 (${rows.length}줄${no ? `, 운송장 없음 ${no}줄` : ''}${hd.held.length ? ` · 발송 보류 ${hd.held.length}줄은 빈칸` : ''})`);
+    if(!opt && !share) ofMovedAsk(companyName);
   }
   // 운송장 반영 파일 내보내기: 내려받기 또는 카톡 공유
   //  공유는 원본을 서버에서 읽느라 시간이 걸려 브라우저가 '버튼을 누른 직후'로 보지 않을 수 있어, 파일이 준비되면 [📤 공유] 버튼을 한 번 더 보여 줌
@@ -20870,15 +20874,50 @@ function mnShow(id, keepScroll) {
       } }
     ]);
   }
-  // 업체 원본 양식 그대로 + 운송장번호만 채워서 그 업체에 회신할 파일
+  // 다른 날짜 주문을 이 날짜로 옮겨 보낸 것(발송 보류 등): 회신은 처음 들어온 날짜의 업체 파일로 → 안내와 그 파일 바로 받기 (12/28)
+  const ofPrefOf = name => ((companies.find(c => c.name === name) || {}).originalExport) || {};
+  function ofMovedList(company){
+    const m = new Map();
+    (thirdPartyLineItems[currentDateKey] || []).forEach(l => {
+      if(!l || !l.heldFrom || l.sampleKey || isResendLine(l) || (company && l.company !== company)) return;
+      const k = l.heldFrom + '|' + l.company, g = m.get(k) || { dk: l.heldFrom, co: l.company, o: new Map() }, n = l.internalOrderNo || l.id;
+      g.o.set(n, g.o.get(n) !== false && !!l.trackingNo); m.set(k, g);
+    });
+    return [...m.values()].map(g => ({ dk: g.dk, co: g.co, n: g.o.size, ok: [...g.o.values()].filter(Boolean).length })).sort((a, b) => a.dk.localeCompare(b.dk) || a.co.localeCompare(b.co, 'ko'));
+  }
+  function ofMovedFill(box, G, before){
+    box.innerHTML = G.map((g, i) => `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;"><b>${escapeHtml(g.co)}</b><span>${escapeHtml(shortDate(g.dk))} 주문 ${g.n}건</span><span style="font-weight:700;color:${g.ok === g.n ? 'var(--accent)' : 'var(--danger,#c0392b)'};">${g.ok === g.n ? '운송장 있음' : g.ok ? `운송장 ${g.ok}건만 있음` : '운송장 아직 없음'}</span><button type="button" class="btn-primary small-btn" data-mv="${i}">${escapeHtml(shortDate(g.dk))} 파일 받기</button><button type="button" class="btn-ghost small-btn" data-mv="${i}" data-share="1">📤 카톡 공유</button></div>`).join('');
+    box.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { const g = G[+b.dataset.mv]; if(before && b.dataset.share) before(); ofExportMoved(g, !!b.dataset.share); }; });
+  }
+  function ofExportMoved(g, share){
+    if(g.ok < g.n && !confirm(`${g.co}: ${shortDate(g.dk)} 주문 ${g.n}건 중 ${g.n - g.ok}건은 아직 운송장번호가 없습니다.\n운송장 파일을 먼저 올려야 채워집니다. 그래도 받을까요?`)) return;
+    const opt = { dk: g.dk, co: g.co };
+    if(ofArr((uploadedOriginalFiles[g.dk] || {})[g.co]).length) return ofExportOriginal(share, opt);
+    ofExportList(g.co, share, opt);
+  }
+  function ofMovedRender(){
+    const box = document.getElementById('orig-moved'); if(!box) return;
+    const G = ofMovedList(); if(!G.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.style.cssText = 'display:block;margin:10px 0 0;padding:10px 12px;border:1px solid #f0c987;border-radius:8px;background:#fffaf0;color:#4a3410;font-size:13px;';
+    box.innerHTML = `<b>⏸ 다른 날짜에서 옮겨 온 주문 ${G.reduce((s, g) => s + g.n, 0)}건</b><div style="margin-top:2px;">${escapeHtml(shortDate(currentDateKey))} 파일에는 들어가지 않습니다. 처음 들어온 날짜의 파일로 회신하세요. API로 송장을 보내는 마켓은 받지 않아도 됩니다.</div><div></div>`;
+    ofMovedFill(box.lastElementChild, G);
+  }
+  function ofMovedAsk(company){
+    const G = ofMovedList(company); if(!G.length) return;
+    const d = document.createElement('div'); d.style.fontSize = '13px';
+    d.innerHTML = `<div>방금 받은 ${escapeHtml(shortDate(currentDateKey))} 파일에는 다른 날짜에서 옮겨 온 주문이 들어 있지 않습니다. 아래 파일도 받아서 회신하세요.</div><div></div>`;
+    let m = null; ofMovedFill(d.lastElementChild, G, () => { if(m) m.close(); });   // 공유 창이 따로 뜨므로 이 창은 닫음
+    m = pgModal('⏸ 옮겨 온 주문은 다른 파일에 있습니다', d, [{ text: '닫기', fn: c => c() }]);
+  }
+  // 업체 원본 양식 그대로 + 운송장번호만 채워서 그 업체에 회신할 파일 (opt = { dk, co }: 화면 날짜를 바꾸지 않고 그 날짜 파일)
   document.getElementById('export-original-format-btn').addEventListener('click', () => ofExportOriginal(false));
   document.getElementById('share-original-format-btn').addEventListener('click', () => ofExportOriginal(true));
-  async function ofExportOriginal(share){
-    const companyName = document.getElementById('original-file-company-select').value;
+  async function ofExportOriginal(share, opt){
+    const companyName = opt ? opt.co : document.getElementById('original-file-company-select').value, dk = opt ? opt.dk : currentDateKey, pf = opt ? ofPrefOf(opt.co) : null;
     if(!companyName){ toast('원본 파일이 있는 업체를 선택해주세요'); return; }
     if(companyName.startsWith('#miss:')){ ofExportList(companyName.slice(6), share); return; }
     { const co = companies.find(c => c.name === companyName); if(co && co.isThirdParty && !piiGuard('download', companyName + ' 원본 양식')) return; }
-    let origEntry = currentOriginalFiles()[companyName];
+    let origEntry = (uploadedOriginalFiles[dk] || {})[companyName];
     if(!origEntry){ toast('해당 업체의 원본 업로드 파일을 찾을 수 없습니다'); return; }
 
     // normalise: may be a single object (legacy) or array of batches
@@ -20889,21 +20928,21 @@ function mnShow(id, keepScroll) {
     // 일부 묶음만 못 읽었으면 읽은 묶음만으로 만듦 (예전엔 여기서 멈춰 파일이 안 나왔음)
     const okBatches = batches.filter(b => Array.isArray(b.aoa));
 
-    const trackingColRaw = (document.getElementById('original-tracking-col').value || '').trim().toUpperCase();
-    const courierCol = (document.getElementById('original-courier-col').value || '').trim().toUpperCase();
-    const courierName = (document.getElementById('original-courier-name').value || '').trim() || deliveryCourierName;
+    const trackingColRaw = ((pf ? pf.trackingCol : document.getElementById('original-tracking-col').value) || '').trim().toUpperCase();
+    const courierCol = ((pf ? pf.courierCol : document.getElementById('original-courier-col').value) || '').trim().toUpperCase();
+    const courierName = ((pf ? pf.courierName : document.getElementById('original-courier-name').value) || '').trim() || deliveryCourierName;
     if(courierCol && !courierName){ toast('택배사 이름을 입력하거나, 기준정보 > 3PL 택배비 품목 설정에 택배사명을 등록해주세요'); return; }
     if(courierCol && courierCol === trackingColRaw){ toast('운송장 열과 택배사 열이 같습니다. 다른 열을 지정해주세요'); return; }
-    saveOriginalPrefs();
+    if(!opt) saveOriginalPrefs();
 
     // Produce one output file per batch (if multiple uploads, create a zip-like multi-sheet wb)
     const wb = XLSX.utils.book_new();
-    const hd = tplHeldOf(currentDateKey, companyName);   // 보류한 주문은 빈칸, 다른 날짜로 옮겨 보낸 주문은 그 송장번호로
-    const rows = currentLineItems().filter(r=>r.company===companyName && !r.heldFrom).concat(hd.moved);
+    const hd = tplHeldOf(dk, companyName);   // 보류한 주문은 빈칸, 다른 날짜로 옮겨 보낸 주문은 그 송장번호로
+    const rows = (thirdPartyLineItems[dk] || []).filter(r=>r && r.company===companyName && !r.heldFrom).concat(hd.moved);
     const trackedRows = rows.filter(r => r && r.trackingNo);
     const waitRows = hd.held.concat(hd.moved.filter(r => !r.trackingNo));
     if(!trackedRows.length){
-      if(!confirm(`${companyName}: 오늘(${currentDateKey}) 개별 주문에 운송장번호가 하나도 없습니다.\n송장/명세서에서 운송장 파일을 먼저 올려야 원본 양식에 운송장이 채워집니다.\n\n그래도 운송장 칸이 빈 파일을 받을까요?`)) return;
+      if(!confirm(`${companyName}: ${opt ? dk : `오늘(${dk})`} 개별 주문에 운송장번호가 하나도 없습니다.\n송장/명세서에서 운송장 파일을 먼저 올려야 원본 양식에 운송장이 채워집니다.\n\n그래도 운송장 칸이 빈 파일을 받을까요?`)) return;
     }
     // 예비 연결: 원본 행 번호(sourceRowIndex)가 없거나 다른 묶음으로 잡힌 주문도 주문번호(+수령인)로 원본 행을 찾아 운송장을 채움
     //  (원본을 다시 올리거나 운송장 파일로 줄이 새로 생기면 묶음 번호가 어긋나 운송장 칸이 통째로 비던 것)
@@ -21011,12 +21050,13 @@ function mnShow(id, keepScroll) {
       XLSX.utils.book_append_sheet(wb, ws, sheetName);
     });
     if(trackedRows.length && !placed){
-      if(!confirm(`${companyName}: 운송장번호는 ${trackedRows.length}줄 있는데 원본 파일의 어느 행과도 연결되지 않았습니다.\n(원본 파일이 오늘 주문과 다른 파일이거나, 업체 설정의 주문번호 열이 바뀌었을 수 있습니다)\n\n[취소]를 누르면 원본 대신 '주문번호 · 운송장번호 목록'으로 받습니다.\n그래도 원본 양식(운송장 칸 빈 채로)을 받을까요?`)){ ofExportList(companyName, share); return; }
+      if(!confirm(`${companyName}: 운송장번호는 ${trackedRows.length}줄 있는데 원본 파일의 어느 행과도 연결되지 않았습니다.\n(원본 파일이 오늘 주문과 다른 파일이거나, 업체 설정의 주문번호 열이 바뀌었을 수 있습니다)\n\n[취소]를 누르면 원본 대신 '주문번호 · 운송장번호 목록'으로 받습니다.\n그래도 원본 양식(운송장 칸 빈 채로)을 받을까요?`)){ ofExportList(companyName, share, opt); return; }
     }
 
-    const dateLabel = (getDeliveryDateLabel() || currentDateKey).replace(/-/g,'');
+    const dateLabel = (opt ? dk : getDeliveryDateLabel() || currentDateKey).replace(/-/g,'');
     const stat = ` — 원본 ${dataRows}줄 중 운송장 ${placed}줄 채움${lost.length ? ` · 서버에서 못 읽은 원본 묶음 ${lost.length}개 제외` : ''}${waitRows.length ? ` · 발송 보류·미발송 ${waitRows.length}줄은 빈칸` : ''}`;
     ofOut(wb, `${companyName}_운송장반영_${dateLabel}.xlsx`, share, `${companyName} 원본 양식 + 운송장번호 파일${share ? '을 만들었습니다' : '이 다운로드되었습니다'}${stat}`);
+    if(!opt && !share) ofMovedAsk(companyName);
   }
 
   // 제이엠로지스 발주서 엑셀 (다운로드·공유 공용): rows = 개별 주문 줄
