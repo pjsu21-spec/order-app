@@ -16187,7 +16187,12 @@ function mnShow(id, keepScroll) {
   }
   // ── 주문번호 칸이 비어 있는 3PL 파일 (12/28 토마스트레이딩): 주문번호 대신 받는 분·품목·수량으로 이미 넣은 주문인지 봄 ──
   //  같은 분이 다른 날 같은 상품을 또 주문할 수 있어 날짜별로만 비교: 같은 출고일 = 겹치는 줄을 뺌 / 다른 날짜 = 파일 전체가 같을 때만 '이미 불러온 파일'
-  const tplNoOrderNos = (aoa, startRow, col) => !(aoa || []).slice(Math.max(0, startRow - 1)).some(row => cleanCell((row || [])[col]));
+  //  주문 줄만 봄: 시작 행이 머리글을 포함하면 '주문번호' 글자를, 합계 줄이 있으면 그 글자를 번호로 잘못 보지 않게 (12/28)
+  const tplNoOrderNos = (aoa, startRow, idx) => !(aoa || []).slice(Math.max(0, startRow - 1)).some(row => {
+    row = row || []; if(!cleanCell(row[idx.orderNo])) return false;
+    const q = idx.qty >= 0 ? cleanCell(row[idx.qty]) : ''; if(q && isNaN(parseFloat(q))) return false;   // 수량 칸이 글자 = 머리글 · 안내 줄
+    return !!(cleanCell(row[idx.item]) || (idx.optionCode >= 0 && cleanCell(row[idx.optionCode])));
+  });
   function tplBlankCounts(company, date){
     const by = {}, m = new Map();
     Object.entries(thirdPartyLineItems || {}).forEach(([d, a]) => (Array.isArray(a) ? a : []).forEach(l => {
@@ -16230,7 +16235,7 @@ function mnShow(id, keepScroll) {
       const sellerCodeIdx = onDirect ? headerColumnFor('sellerCode', hdr) : -1;
       const rlc = { idx, optInfoIdx, prodNoIdx, sellerCodeIdx, onDirect };
       let total = 0, n = 0;
-      const blank = tplNoOrderNos(aoa, startRow, idx.orderNo), blankKeys = [];
+      const blank = tplNoOrderNos(aoa, startRow, idx), blankKeys = [];
       for(let r = startRow - 1; r < aoa.length; r++){
         const row = aoa[r] || [];
         if(row.every(v => v == null || String(v).trim() === '')) continue;
@@ -17962,7 +17967,7 @@ function mnShow(id, keepScroll) {
     // 3PL: build detailed shipment rows
     // First pass: collect raw order lines grouped by address for address-based box merging (issue 2)
     // 주문번호가 없는 파일이 다른 날짜 발주에 통째로 들어 있으면 한 번 더 확인
-    if(orderDedupe && tplNoOrderNos(uploadedSheetData, startRow, idx.orderNo)){
+    if(orderDedupe && tplNoOrderNos(uploadedSheetData, startRow, idx)){
       const hdr = uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || [], od = isOnlineDirect(companyName), col = (f, ...no) => { const i = headerColumnFor(f, hdr); return i >= 0 && !no.includes(i) ? i : -1; };
       const c = { idx, optInfoIdx: col('optionInfo', idx.optionCode, idx.item), prodNoIdx: col('productNo', idx.item, idx.orderNo), sellerCodeIdx: od ? headerColumnFor('sellerCode', hdr) : -1, onDirect: od }, keys = [];
       uploadedSheetData.slice(startRow - 1).forEach(row => { row = row || []; if(row.every(v => v == null || String(v).trim() === '')) return; const who = idx.recipientName >= 0 ? cleanCell(row[idx.recipientName]) : ''; tplRowLines(companyName, row, c).orderLines.forEach(l => keys.push(orderLineKey(companyName, '', l.itemText, who, l.qty))); });
@@ -17978,7 +17983,7 @@ function mnShow(id, keepScroll) {
     // but different order lines (different products/items for the same customer) stay separate rows.
     const newRows = [];
     const existingLines = orderDedupe ? existingOrderLineCounts(companyName) : null;
-    const blankLines = orderDedupe && tplNoOrderNos(uploadedSheetData, startRow, idx.orderNo) ? tplBlankCounts(companyName, currentDateKey) : null;   // 주문번호가 하나도 없는 파일: 같은 출고일에 이미 넣은 줄은 뺌
+    const blankLines = orderDedupe && tplNoOrderNos(uploadedSheetData, startRow, idx) ? tplBlankCounts(companyName, currentDateKey) : null;   // 주문번호가 하나도 없는 파일: 같은 출고일에 이미 넣은 줄은 뺌
     // 온라인몰 옵션정보 열 ('투맛토 2팩 구성:스테비아 1팩+망고향 1팩') — 옵션 관리 코드가 비어 있는 행에 씀, 수량 열은 주문 수(세트 수)
     const prodNoIdx = (() => { const i = headerColumnFor('productNo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.item && i !== idx.orderNo ? i : -1; })();
     const onlineSeen = new Map();   // 이번 파일에서 본 옵션 → 기준정보 › 온라인에 기록
