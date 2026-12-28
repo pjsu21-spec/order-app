@@ -12659,7 +12659,27 @@ function mnShow(id, keepScroll) {
     const hint = document.createElement('span');
     hint.style.cssText = 'font-weight:400;font-size:12px;margin-left:8px;color:var(--muted);';
     hint.textContent = '발주 입력의 "인식 결과 확인" 또는 3PL 개별 주문 리스트에서 품목을 지정하면 사라집니다.';
+    if(currentLineItems().some(r => !r.itemId)){
+      const go = document.createElement('button');
+      go.type = 'button'; go.className = 'btn-ghost small-btn'; go.style.marginLeft = '8px'; go.textContent = '🔎 미매칭 주문 찾기';
+      go.title = '3PL 개별 주문 리스트에서 품목이 정해지지 않은 주문으로 이동합니다. 다시 누르면 다음 주문으로 갑니다';
+      go.addEventListener('click', unmatchedNext);
+      el.appendChild(go);
+    }
     el.appendChild(hint);
+  }
+  // 누를 때마다 다음 미매칭 주문으로 이동 (12/29)
+  let unmatchedAt = null;
+  function unmatchedNext(){
+    if(aggTab !== '3pl') document.getElementById('tab-3pl-btn').click();
+    const trs = [...document.querySelectorAll('#agg-3pl-detail-wrap tr.tpl-unmatched')];
+    if(!trs.length){ toast('개별 주문 리스트에 미매칭 주문이 없습니다'); return; }
+    const idOf = tr => (tr.querySelector('.detail-row-check') || { dataset: {} }).dataset.id;
+    const i = (trs.findIndex(tr => idOf(tr) === unmatchedAt) + 1) % trs.length, tr = trs[i];
+    unmatchedAt = idOf(tr);
+    tr.scrollIntoView({ block: 'center' });
+    trs.forEach(x => { x.style.outline = ''; }); tr.style.outline = '3px solid var(--danger,#c0392b)'; tr.style.outlineOffset = '-3px';
+    toast(`미매칭 주문 ${i + 1} / ${trs.length}`);
   }
 
   // 집계표 품목 열 순서: 발주(또는 전일재고)가 있는 품목을 왼쪽으로, 그 안에서는 투맛토 500g → 용과 → 투맛토 150g → 기타 순.
@@ -14223,7 +14243,7 @@ function mnShow(id, keepScroll) {
       const itemTd = document.createElement('td');
       const itemSel = document.createElement('select');
       const noneOpt = document.createElement('option');
-      noneOpt.value = ''; noneOpt.textContent = r.itemNameRaw + ' (미매칭)';
+      noneOpt.value = ''; noneOpt.textContent = '⚠ 미매칭 · ' + (r.itemNameRaw || '');   // 칸이 좁아 뒤가 잘리므로 표시를 앞에 (12/29)
       itemSel.appendChild(noneOpt);
       { const cd = r.itemId ? dict.find(d => d.id === r.itemId) : null;
         if(cd){ const opt = document.createElement('option'); opt.value = cd.id; opt.textContent = cd.name; opt.selected = true; itemSel.appendChild(opt); }
@@ -14245,6 +14265,15 @@ function mnShow(id, keepScroll) {
         renderAggTable(); renderThirdPartyAggTable();
       });
       itemTd.appendChild(itemSel);
+      const umNote = document.createElement('div');
+      umNote.style.cssText = 'max-width:190px;margin:3px auto 0;font-size:11px;line-height:1.35;color:var(--danger,#c0392b);white-space:normal;word-break:keep-all;overflow-wrap:anywhere;';
+      itemTd.appendChild(umNote);
+      const umPaint = () => {   // 품목이 없는 주문: 노란 줄 + 상품명 전체
+        const um = !r.itemId; tr.classList.toggle('tpl-unmatched', um);
+        tr.style.background = cxm ? '#fef2f2' : um ? '#fff3bf' : ''; itemSel.style.borderColor = um ? 'var(--danger,#c0392b)' : '';
+        umNote.style.display = um ? 'block' : 'none'; umNote.textContent = um ? (r.itemNameRaw || '(상품명 없음)') + ' — 품목별 합계에 빠져 있음' : '';
+      };
+      umPaint(); itemSel.addEventListener('change', () => { umPaint(); renderUnmatchedAlert(); });
       tr.appendChild(itemTd);
 
       const qtyTd = document.createElement('td');
