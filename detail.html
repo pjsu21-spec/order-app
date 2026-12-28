@@ -274,6 +274,7 @@
             <div class="row-btns">
               <button class="btn-primary" id="copy-btn">📋 HTML 복사</button>
               <button id="zip-btn">📦 이미지 zip 받기</button>
+              <button id="hide-btn" style="display:none;"></button>
               <button id="del-btn" class="btn-danger" style="margin-left:auto;">삭제</button>
             </div>
             <p class="hint" style="margin:10px 0 0;">스마트스토어·쿠팡·11번가·토스쇼핑의 상세설명 <b>HTML</b> 입력칸에 그대로 붙여넣으세요. HTML이 안 되는 몰에는 zip 안의 이미지를 순서대로 올리면 됩니다.</p>
@@ -331,6 +332,10 @@ function pubUrl(id, file){ return IMG_BASE ? `${IMG_BASE}/p/${id}/${file}` : `${
 // 고정 주소: 상세페이지의 n번째 이미지 칸. 이미지를 교체해도 주소가 그대로라 이미 붙여넣은 마켓에도 반영됨 (서버가 slots 기능을 지원할 때만)
 let serverSlots = false;
 function slotUrl(id, n){ return `${WORKER_URL}/s/${id}/${n}.jpg`; }
+// 숨긴 칸: 빈 이미지로 바꿔 두고, 원래 이미지 정보는 빈 이미지의 파일 이름에 적어 둠 → off-<가로>x<세로>-<원래 파일>.png
+//  (원래 이미지는 서버에 그대로 남아 있어 '다시 보이기'로 되돌림. 이미지 서버를 고칠 필요 없음)
+function offOf(file){ const m = /^off-(\d+)x(\d+)-(.+\.(?:jpg|jpeg|png|webp|gif))\.png$/.exec(String(file||'')); return m ? { w:+m[1], h:+m[2], file:m[3] } : null; }
+const realFile = (file) => { const o = offOf(file); return o ? o.file : file; };
 function canEdit(){ return me && !me.readOnly; }
 
 function confirmBox(title, msg, okText = '확인', danger = false){
@@ -421,9 +426,9 @@ function renderList(){
   if (!list.length){ $('plist').innerHTML = `<div class="card empty">검색 결과가 없습니다.</div>`; return; }
   $('plist').innerHTML = `<div class="grid">${list.map(p => `
     <button class="pcard" data-id="${esc(p.id)}">
-      <div class="th" style="${p.thumb ? `background-image:url('${esc(pubUrl(p.id,p.thumb))}')` : ''}"></div>
+      <div class="th" style="${p.thumb ? `background-image:url('${esc(pubUrl(p.id,realFile(p.thumb)))}')${offOf(p.thumb) ? ';opacity:.35' : ''}` : ''}"></div>
       <div class="bd"><div class="nm">${esc(p.title)}</div>
-      <div class="mt">이미지 ${p.count}장 · ${esc(fmtDate(p.updated_at))}${p.updated_by?' · '+esc(p.updated_by):''}</div></div>
+      <div class="mt">${offOf(p.thumb) ? '<b style="color:#b45309;">🙈 숨김 중</b> · ' : ''}이미지 ${p.count}장 · ${esc(fmtDate(p.updated_at))}${p.updated_by?' · '+esc(p.updated_by):''}</div></div>
     </button>`).join('')}</div>`;
   $('plist').querySelectorAll('.pcard').forEach(b => b.onclick = () => openProduct(b.dataset.id));
 }
@@ -485,9 +490,11 @@ $('opt-width').addEventListener('change', renderResult);
 function renderItems(){
   const ro = !canEdit();
   $('imgs').innerHTML = items.map((it, i) => {
-    const src = it.kind==='up' ? pubUrl(cur.id, it.file) : it.thumb;
-    const name = it.kind==='up' ? it.file : it.file.name;
-    const sub = it.kind==='up'
+    const off = it.kind==='up' ? offOf(it.file) : null;
+    const src = it.kind==='up' ? pubUrl(cur.id, realFile(it.file)) : it.thumb;
+    const name = it.kind==='up' ? realFile(it.file) : it.file.name;
+    const sub = off ? `<span class="tag rep">🙈 숨김 중</span>원래 이미지 ${off.w}×${off.h}px`
+      : it.kind==='up'
       ? `<span class="tag up">올라감</span>${it.w}×${it.h}px · ${fmtSize(it.size)}`
       : `<span class="tag ${it.replace ? 'rep' : 'new'}">${it.replace ? i+1 + '번 칸 교체' : '새 이미지'}</span>${it.w ? it.w+'×'+it.h+'px · ' : ''}${fmtSize(it.file.size)}`;
     return `<div class="im ${it.kind==='new'?'new':''}">
@@ -797,9 +804,14 @@ function renderResult(){
         : `⚠ 이미지가 <b>${cc.from}장 → ${cc.to}장</b>으로 줄었습니다. 이미 붙여넣은 마켓에는 뒤의 ${cc.from - cc.to}칸이 빈칸으로 남으니, 아래 HTML을 <b>다시 복사해서 붙여넣는 것</b>을 권장합니다.`;
     }
     else if (!serverSlots){ note.style.display=''; note.innerHTML = 'ℹ 이미지 서버가 아직 예전 버전이라 <b>파일 주소 HTML</b>이 나옵니다. 서버(Worker)를 최신 detail-worker.js로 바꾸면 고정 주소 HTML이 나옵니다.'; }
+    else if (cur.images.some(im => offOf(im.file))){ note.style.display=''; note.classList.add('warn'); note.innerHTML = '🙈 <b>지금 마켓에서 숨긴 상태</b>입니다. HTML은 그대로 두시면 됩니다. 다시 띄우려면 <b>다시 보이기</b>를, 새 공지로 바꾸려면 왼쪽에서 <b>교체</b>하고 저장하세요.'; }
     else note.style.display='none';
     $('slot-hint').style.display = serverSlots ? '' : 'none';
     $('html-out').value = buildHtml(cur);
+    const hb = $('hide-btn'), isOff = cur.images.some(im => offOf(im.file));
+    hb.style.display = (serverSlots && canEdit()) ? '' : 'none';
+    if (!hb.disabled) hb.textContent = isOff ? '👁 다시 보이기' : '🙈 공지 숨기기';
+    hb.title = isOff ? '숨기기 전 이미지로 되돌립니다' : '마켓 HTML은 그대로 두고 이미지만 얇은 빈 이미지로 바꿉니다';
   }
   $('save-hint').textContent = dirty ? '저장하지 않은 변경사항이 있습니다' : (hasSaved ? '저장된 상태입니다' : '');
   renderPreview();
@@ -838,15 +850,54 @@ $('zip-btn').onclick = async () => {
     for (let i=0; i<cur.images.length; i++){
       b.textContent = `📦 받는 중… ${i+1}/${cur.images.length}`;
       const im = cur.images[i];
-      const r = await fetch(pubUrl(cur.id, im.file));
+      const fn = realFile(im.file);
+      const r = await fetch(pubUrl(cur.id, fn));
       if (!r.ok) throw new Error(`${i+1}번 이미지를 받지 못했습니다`);
-      zip.file(`${safe}_${String(i+1).padStart(2,'0')}.${im.file.split('.').pop()}`, await r.blob());
+      zip.file(`${safe}_${String(i+1).padStart(2,'0')}.${fn.split('.').pop()}`, await r.blob());
     }
     const blob = await zip.generateAsync({ type:'blob' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${safe}_상세이미지.zip`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
   } catch(e){ toast(e.message); }
   finally { b.disabled = false; b.textContent = '📦 이미지 zip 받기'; }
+};
+
+// ── 공지 숨기기 / 다시 보이기 ──
+function blankPng(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0,0,w,h); return canvasToBlob(c, 'image/png'); }
+$('hide-btn').onclick = async () => {
+  if (busy || !cur || cur.isNew || !canEdit()) return;
+  if (isDirty()){ toast('저장하지 않은 변경사항이 있습니다. 먼저 저장해주세요'); return; }
+  const show = cur.images.some(im => offOf(im.file));
+  const id = cur.id;
+  const textNote = String(cur.text||'').trim() ? '<br><br>⚠ 「검색용 설명 문구」는 HTML 안에 글자로 들어 있어 숨겨지지 않고 마켓에 남습니다.' : '';
+  if (!(await confirmBox(show ? '다시 보이게 할까요?' : '마켓에서 숨길까요?',
+    `<b>${esc(cur.title)}</b><br><br>` + (show ? '숨기기 전 이미지로 되돌립니다. 이 HTML을 붙여넣은 모든 마켓에 몇 분 안에 다시 나옵니다.'
+      : '이 HTML을 붙여넣은 <b>모든 마켓</b>에서 이미지가 사라지고, 한두 줄 정도의 빈칸만 남습니다. HTML은 그대로 두시면 되고, 이미지는 보관되어 언제든 되돌릴 수 있습니다.' + textNote),
+    show ? '다시 보이기' : '숨기기'))) return;
+  const b = $('hide-btn'); busy = true; b.disabled = true; $('save-btn').disabled = true; $('back-btn').disabled = true;
+  b.textContent = show ? '되돌리는 중…' : '숨기는 중…';
+  try {
+    // 다른 사람이 그사이 바꿨을 수 있으니 서버의 최신 내용으로 처리
+    const p = (await api(`/api/products/${id}`)).product;
+    if (p.updated_at !== cur.updated_at){
+      openEditor(p);
+      throw new Error('그사이 다른 곳에서 바뀐 내용이 있어 새로 불러왔습니다. 확인하고 다시 눌러주세요');
+    }
+    const images = [];
+    for (let i=0; i<p.images.length; i++){
+      const im = p.images[i], off = offOf(im.file);
+      if (show){ images.push(off ? { file:off.file, w:off.w, h:off.h } : im); continue; }
+      const w = p.width || 860, h = i === 0 ? Math.round(w * 40 / 860) : 1;   // 첫 칸만 한두 줄 높이, 나머지 칸은 1px
+      const file = `off-${im.w||0}x${im.h||0}-${im.file}.png`;
+      if (file.length > 84) throw new Error('이미지 이름이 너무 길어 숨길 수 없습니다. 이미지를 교체해서 다시 저장해주세요');
+      await uploadBlob(id, file, await blankPng(w, h), 'image/png');
+      images.push({ file, w, h });
+    }
+    const data = await api(`/api/products/${id}`, { method:'PUT', body: JSON.stringify({ title:p.title, width:p.width, text:p.text, images, thumbs:p.thumbs || [] }) });
+    openEditor(data.product);
+    toast(show ? '다시 보이게 했습니다. 마켓에는 몇 분 안에 나옵니다' : '숨겼습니다. 마켓에서는 몇 분 안에 사라집니다');
+  } catch(e){ toast(e.message); }
+  finally { busy = false; b.disabled = false; $('save-btn').disabled = false; $('back-btn').disabled = false; renderResult(); }
 };
 
 $('del-btn').onclick = async () => {
