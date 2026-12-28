@@ -9320,7 +9320,7 @@ function mnShow(id, keepScroll) {
     if(el) el.textContent = text || '';
   }
   function resetDupConfirm(){
-    dupConfirmKey = '';
+    dupConfirmKey = ''; blankConfirmKey = '';
     const btn = document.getElementById('upload-apply-btn');
     if(btn) btn.textContent = '이 매핑으로 불러오기';
     showUploadDupNote('');
@@ -16127,6 +16127,29 @@ function mnShow(id, keepScroll) {
     }
     return { orderLines, lineSrc, codeVal, optRaw, optText, prodNo, okey, oe, setQ, prodName };
   }
+  // ── 주문번호 칸이 비어 있는 3PL 파일 (12/28 토마스트레이딩): 주문번호 대신 받는 분·품목·수량으로 이미 넣은 주문인지 봄 ──
+  //  같은 분이 다른 날 같은 상품을 또 주문할 수 있어 날짜별로만 비교: 같은 출고일 = 겹치는 줄을 뺌 / 다른 날짜 = 파일 전체가 같을 때만 '이미 불러온 파일'
+  const tplNoOrderNos = (aoa, startRow, col) => !(aoa || []).slice(Math.max(0, startRow - 1)).some(row => cleanCell((row || [])[col]));
+  function tplBlankCounts(company, date){
+    const by = {}, m = new Map();
+    Object.entries(thirdPartyLineItems || {}).forEach(([d, a]) => (Array.isArray(a) ? a : []).forEach(l => {
+      if(!l || l.company !== company || l.orderNo || l.sampleKey || l.ppId || isResendLine(l)) return;
+      if((l.heldFrom || (l.hold && l.hold.from) || d) !== date) return;   // 보류·날짜 옮김한 주문은 처음 들어온 날짜로
+      const k = l.internalOrderNo || l.id, g = by[k] || (by[k] = { l, q: 0 }); g.q += tplQ0(l);
+    }));
+    Object.values(by).forEach(g => { const k = orderLineKey(company, '', g.l.itemNameRaw, tplN0(g.l), g.q); m.set(k, (m.get(k) || 0) + 1); });
+    return m;
+  }
+  // keys = 파일의 주문 줄들 → { n: target 날짜에 이미 있는 줄 수, date: 파일 전체가 이미 들어 있는 날짜 }
+  function tplBlankMatch(company, keys, target){
+    const cnt = d => { const m = tplBlankCounts(company, d); let n = 0; keys.forEach(k => { const v = m.get(k) || 0; if(v > 0){ m.set(k, v - 1); n++; } }); return n; };
+    const n = cnt(target); if(!keys.length) return { n: 0, date: '' };
+    if(n === keys.length) return { n, date: target };
+    const cut = sampleAddDays(getTodayKey(), -14), ds = new Set();
+    Object.entries(thirdPartyLineItems || {}).forEach(([d, a]) => (Array.isArray(a) ? a : []).forEach(l => { if(l && l.company === company){ const o = l.heldFrom || (l.hold && l.hold.from) || d; if(carryIsKey(o) && o >= cut && o !== target) ds.add(o); } }));
+    return { n, date: [...ds].sort().reverse().find(d => cnt(d) === keys.length) || '' };
+  }
+  let blankConfirmKey = '';
   async function ibDupInfo(x){
     const aoa = await ibReadAoa(x.file); if(!aoa || !aoa.length) return null;
     // 목록에서 고른 업체(직접 고른 값 또는 자동 선택) 기준 — 없으면 자동 선택과 같은 규칙
@@ -16149,17 +16172,21 @@ function mnShow(id, keepScroll) {
       const sellerCodeIdx = onDirect ? headerColumnFor('sellerCode', hdr) : -1;
       const rlc = { idx, optInfoIdx, prodNoIdx, sellerCodeIdx, onDirect };
       let total = 0, n = 0;
+      const blank = tplNoOrderNos(aoa, startRow, idx.orderNo), blankKeys = [];
       for(let r = startRow - 1; r < aoa.length; r++){
         const row = aoa[r] || [];
         if(row.every(v => v == null || String(v).trim() === '')) continue;
-        const orderNo = cleanCell(row[idx.orderNo]); if(!orderNo) continue;
+        const orderNo = cleanCell(row[idx.orderNo]); if(!orderNo && !blank) continue;
         const lines = tplRowLines(co.name, row, rlc).orderLines;
         const recipient = idx.recipientName >= 0 ? cleanCell(row[idx.recipientName]) : '';
+        if(blank){ lines.forEach(line => blankKeys.push(orderLineKey(co.name, '', line.itemText, recipient, line.qty))); continue; }
         lines.forEach(line => { total++; const k = orderLineKey(co.name, orderNo, line.itemText, recipient, line.qty), left = have.get(k) || 0; if(left > 0){ have.set(k, left - 1); n++; } });
       }
+      let dayNote = '';
+      if(blank){ const T = tsdFor(co.name, x.name), bm = tplBlankMatch(co.name, blankKeys, T); total = blankKeys.length; n = bm.date ? total : bm.n; if(bm.date && bm.date !== T) dayNote = ' · ' + shortDate(bm.date) + ' 발주'; }
       if(!total) return null;
       if(!n) return { company: co.name, state: 'none', text: `발주서 미반영 (${total}건)`, all: false };
-      if(n === total) return { company: co.name, state: 'all', text: `발주서 반영 완료 (${n}건)`, all: true };
+      if(n === total) return { company: co.name, state: 'all', text: `발주서 반영 완료 (${n}건${dayNote})`, all: true };
       return { company: co.name, state: 'part', text: `발주서 미반영 ${total - n}건 — 불러오면 이미 반영된 ${n}건은 자동 중복 제외`, all: false };
     }
     const keep = uploadedSheetData; let fp = '';
@@ -17849,6 +17876,7 @@ function mnShow(id, keepScroll) {
         return;
       }
     }
+    const blankOk = blankConfirmKey;
     resetDupConfirm();
 
     if(!isThreePl){
@@ -17875,11 +17903,24 @@ function mnShow(id, keepScroll) {
 
     // 3PL: build detailed shipment rows
     // First pass: collect raw order lines grouped by address for address-based box merging (issue 2)
+    // 주문번호가 없는 파일이 다른 날짜 발주에 통째로 들어 있으면 한 번 더 확인
+    if(orderDedupe && tplNoOrderNos(uploadedSheetData, startRow, idx.orderNo)){
+      const hdr = uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || [], od = isOnlineDirect(companyName), col = (f, ...no) => { const i = headerColumnFor(f, hdr); return i >= 0 && !no.includes(i) ? i : -1; };
+      const c = { idx, optInfoIdx: col('optionInfo', idx.optionCode, idx.item), prodNoIdx: col('productNo', idx.item, idx.orderNo), sellerCodeIdx: od ? headerColumnFor('sellerCode', hdr) : -1, onDirect: od }, keys = [];
+      uploadedSheetData.slice(startRow - 1).forEach(row => { row = row || []; if(row.every(v => v == null || String(v).trim() === '')) return; const who = idx.recipientName >= 0 ? cleanCell(row[idx.recipientName]) : ''; tplRowLines(companyName, row, c).orderLines.forEach(l => keys.push(orderLineKey(companyName, '', l.itemText, who, l.qty))); });
+      const bm = tplBlankMatch(companyName, keys, currentDateKey), ck = companyName + '|blank|' + currentDateKey + '|' + fileFingerprint(startRow);
+      if(bm.date && bm.date !== currentDateKey && blankOk !== ck){
+        blankConfirmKey = ck; document.getElementById('upload-apply-btn').textContent = '그래도 불러오기';
+        showUploadDupNote(`⚠ 이 파일의 주문 ${keys.length}건이 ${shortDate(bm.date)} 발주에 이미 모두 들어 있습니다. 중복이 아니라면 "그래도 불러오기"를 누르세요.`);
+        toast('이미 불러온 파일과 같은 내용입니다'); return;
+      }
+    }
     // Build newRows: each original order line stays independent.
     // If a single line has qty > 8 it splits into multiple box rows (same internalOrderNo),
     // but different order lines (different products/items for the same customer) stay separate rows.
     const newRows = [];
     const existingLines = orderDedupe ? existingOrderLineCounts(companyName) : null;
+    const blankLines = orderDedupe && tplNoOrderNos(uploadedSheetData, startRow, idx.orderNo) ? tplBlankCounts(companyName, currentDateKey) : null;   // 주문번호가 하나도 없는 파일: 같은 출고일에 이미 넣은 줄은 뺌
     // 온라인몰 옵션정보 열 ('투맛토 2팩 구성:스테비아 1팩+망고향 1팩') — 옵션 관리 코드가 비어 있는 행에 씀, 수량 열은 주문 수(세트 수)
     const prodNoIdx = (() => { const i = headerColumnFor('productNo', uploadedSheetData[findHeaderRowIdx(uploadedSheetData, startRow)] || []); return i >= 0 && i !== idx.item && i !== idx.orderNo ? i : -1; })();
     const onlineSeen = new Map();   // 이번 파일에서 본 옵션 → 기준정보 › 온라인에 기록
@@ -17934,6 +17975,10 @@ function mnShow(id, keepScroll) {
       const note = idx.note !== undefined && idx.note >= 0 ? cleanCell(row[idx.note]) : '';
 
       orderLines.forEach(line=>{
+        if(blankLines){
+          const bk = orderLineKey(companyName, '', line.itemText, recipientName, line.qty), left = blankLines.get(bk) || 0;
+          if(left > 0){ blankLines.set(bk, left - 1); dupSkipped++; return; }
+        }
         if(existingLines && orderNo){
           // 이전에 불러온 같은 주문 줄이 있으면 건너뜀 (같은 파일 안의 같은 줄끼리는 건드리지 않음)
           const dk = orderLineKey(companyName, orderNo, line.itemText, recipientName, line.qty);
