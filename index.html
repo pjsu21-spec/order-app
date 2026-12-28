@@ -1829,6 +1829,7 @@
       <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-hold-log-btn" title="발송 보류했던 주문을 언제 누가 발송·취소로 처리했는지 봅니다">⏸ 보류 기록</button> <button type="button" class="btn-ghost small-btn" id="tpl-move-btn" title="택배가 쉬는 날처럼 이 날짜 주문을 한꺼번에 다른 발송 날짜로 옮깁니다 (업체별로 고를 수 있음)">📅 발송 날짜 일괄 옮기기</button> <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button> <button type="button" class="btn-ghost small-btn" id="tpl-cp-inv-btn" title="이 날짜 API로 연결된 마켓(쿠팡 · 홈쇼핑모아 · 그립 · 토스쇼핑) 주문의 운송장번호를 마켓에 등록(발송 처리)합니다 — 사무실 PC 마켓 연동 프로그램이 1분 안에 보냅니다">🚚 마켓에 송장 보내기</button></h3>
       <div id="pii-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;"></div>
       <div id="pp-miss-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--hover);font-size:13px;"></div>
+      <div class="row" id="tpl-sort-bar" style="display:none;margin:4px 0 8px;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;"><label>보기 <select id="tpl-sort" title="화면에 보이는 순서만 바뀝니다. 택배사 발주서 순서는 그대로입니다"><option value="">등록한 순서</option><option value="co">업체별로 묶기 (가나다순)</option></select></label><span class="sub" id="tpl-sort-info" style="margin:0;"></span></div>
       <div id="agg-3pl-detail-wrap" class="tbl-scroll"></div>
       <div class="row" id="detail-bulk-bar" style="display:none;">
         <button class="btn-ghost small-btn" id="detail-bulk-hold-btn" title="배송 불가·지연 안내 중인 주문을 이 날짜 집계에서 빼고 발송 보류 목록에 둡니다">⏸ 선택 건 발송 보류</button>
@@ -3650,7 +3651,7 @@
 
 <h3>3PL 택배 처리</h3>
 <ol>
-  <li><b>3PL 출고 집계</b> 탭에서 개별 주문을 확인합니다.</li>
+  <li><b>3PL 출고 집계</b> 탭에서 개별 주문을 확인합니다. 목록 위 <b>보기</b>를 <b>업체별로 묶기</b>로 바꾸면 업체마다 주문 건수와 팩 수가 나오고, 업체 줄을 체크하면 그 업체 주문이 모두 체크됩니다. 화면 순서만 바뀌고 택배사 발주서 순서는 그대로입니다.</li>
   <li><b>택배사 발주서 다운로드</b>: 보내는 분 정보를 확인하고 <span class="mn-b">전체 발주서 다운로드 (.xls)</span>. 일부만 필요하면 목록에서 체크하고 <span class="mn-b">선택 건만 발주서 다운로드</span>.</li>
   <li>택배사가 운송장번호 파일을 주면 <b>운송장번호 업로드</b>에 올리고, 주문번호 열과 운송장번호 열을 지정해 <span class="mn-b">운송장번호 매칭 적용</span>을 누릅니다. <span class="mn-b">💾 이 설정 저장</span>으로 다음번엔 자동 지정됩니다.</li>
   <li><b>카톡으로 주고받기</b>: <span class="mn-b">📤 발주서 카톡 공유</span>를 누르면 제이엠로지스 발주서(.xls)가 휴대폰·PC 공유 창으로 열립니다 → <b>카카오톡</b>을 골라 보냅니다(목록에서 체크한 건이 있으면 그 건만 보낼지 묻습니다). 브라우저가 엑셀 공유를 지원하지 않으면 파일로 내려받아지니, 다운로드한 파일을 카톡 대화창에 끌어다 놓거나(PC) 다운로드 알림에서 공유하세요(휴대폰).</li>
@@ -14055,6 +14056,20 @@ function mnShow(id, keepScroll) {
       renderThirdPartyLineItems();
     };
   }
+  // 개별 주문 리스트 보기 순서 (12/28): 화면 순서만 바꿈 — 저장된 순서·택배사 발주서 순서는 그대로. 이 PC에 기억
+  const TPL_SORT_KEY = 'tpl-line-sort';
+  const tplSortCo = () => { try{ return localStorage.getItem(TPL_SORT_KEY) === 'co'; }catch(e){ return tplSortCo.v === 'co'; } };
+  function tplSortSet(v){
+    tplSortCo.v = v; try{ localStorage.setItem(TPL_SORT_KEY, v); }catch(e){ /* 기억만 못 함 */ }
+    const ck = new Set([...document.querySelectorAll('.detail-row-check:checked')].map(c => c.dataset.id));
+    renderThirdPartyLineItems();
+    document.querySelectorAll('.detail-row-check').forEach(c => { c.checked = ck.has(c.dataset.id); }); tplCoCheckPaint();   // 체크해 둔 주문은 그대로
+  }
+  { const s = document.getElementById('tpl-sort'); if(s) s.addEventListener('change', () => tplSortSet(s.value)); }
+  // 업체 묶음 줄의 체크 칸을 그 업체 주문들의 체크 상태에 맞춤
+  function tplCoCheckPaint(){
+    document.querySelectorAll('.tpl-co-check').forEach(h => { const bs = [...document.querySelectorAll('.detail-row-check')].filter(b => b.dataset.co === h.dataset.co), n = bs.filter(b => b.checked).length; h.checked = n > 0 && n === bs.length; h.indeterminate = n > 0 && n < bs.length; });
+  }
   function renderThirdPartyLineItems(){
     renderUnmatchedAlert();
     try{ ppMissingBar(); }catch(e){ /* 개인구매 알림은 부가 */ }
@@ -14062,6 +14077,8 @@ function mnShow(id, keepScroll) {
     try{ tplHoldRender(); mkcRender(); }catch(e){ console.error(e); }
     const rows = currentLineItems();
     piiRenderBar(rows); piiRenderMigrate();
+    const byCo = tplSortCo(), sortBar = document.getElementById('tpl-sort-bar');
+    if(sortBar){ sortBar.style.display = rows.length ? 'flex' : 'none'; document.getElementById('tpl-sort').value = byCo ? 'co' : ''; document.getElementById('tpl-sort-info').textContent = `업체 ${new Set(rows.map(r => r.company || '')).size}곳 · 주문 ${new Set(rows.map(tplHoldKey)).size}건`; }
     if(rows.length === 0){
       wrap.innerHTML = '<div class="empty">아직 등록된 온라인 주문(3PL) 개별 건이 없습니다. 위에서 온라인 주문 엑셀을 업로드해주세요.</div>';
       document.getElementById('detail-bulk-bar').style.display = 'none';
@@ -14118,7 +14135,17 @@ function mnShow(id, keepScroll) {
     const tbody = document.createElement('tbody');
     // 품목 선택 칸: 줄마다 전체 품목 목록을 미리 만들면(줄 수 × 품목 수) 다시 그릴 때마다 느려서, 지금 품목 하나만 넣어 두고 누를 때 목록을 채움 (12/22)
     const itemOptsHtml = dict.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
-    rows.forEach((r, idx)=>{
+    const viewRows = byCo ? rows.slice().sort((a, b) => String(a.company || '').localeCompare(String(b.company || ''), 'ko')) : rows;   // 같은 업체 안에서는 등록한 순서 그대로
+    const coSum = new Map();
+    if(byCo) rows.forEach(r => { const c = r.company || '', s = coSum.get(c) || { ks: new Set(), q: 0 }; s.ks.add(tplHoldKey(r)); s.q += Number(r.qty) || 0; coSum.set(c, s); });
+    let lastCo = null;
+    viewRows.forEach((r)=>{
+      if(byCo && (r.company || '') !== lastCo){
+        lastCo = r.company || '';
+        const s = coSum.get(lastCo), h = document.createElement('tr'); h.className = 'tpl-co-row'; h.style.background = 'var(--hover)';
+        h.innerHTML = `<td><input type="checkbox" class="tpl-co-check" data-co="${escapeHtml(lastCo)}" title="이 업체 주문 모두 체크"></td><td colspan="13" style="text-align:left;font-weight:700;">${escapeHtml(lastCo || '(업체 없음)')} <span style="font-weight:400;color:var(--muted);">주문 ${s.ks.size}건 · ${Math.round(s.q * 100) / 100}팩</span></td>`;
+        tbody.appendChild(h);
+      }
       const tr = document.createElement('tr'), cxm = mkcOf(r);
       if(cxm) tr.style.background = '#fef2f2';
 
@@ -14126,7 +14153,7 @@ function mnShow(id, keepScroll) {
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.className = 'detail-row-check';
-      checkbox.dataset.id = r.id;
+      checkbox.dataset.id = r.id; checkbox.dataset.co = r.company || '';
       checkTd.appendChild(checkbox);
       tr.appendChild(checkTd);
 
@@ -14303,8 +14330,13 @@ function mnShow(id, keepScroll) {
     }
     wrap.appendChild(table);
 
+    tbody.addEventListener('change', e => {
+      const x = e.target; if(!x.classList) return;
+      if(x.classList.contains('tpl-co-check')){ const on = x.checked; tbody.querySelectorAll('.detail-row-check').forEach(b => { if(b.dataset.co === x.dataset.co) b.checked = on; }); tplCoCheckPaint(); }
+      else if(x.classList.contains('detail-row-check')) tplCoCheckPaint();
+    });
     document.getElementById('detail-select-all').addEventListener('change', (e)=>{
-      document.querySelectorAll('.detail-row-check').forEach(cb=>{ cb.checked = e.target.checked; });
+      document.querySelectorAll('.detail-row-check').forEach(cb=>{ cb.checked = e.target.checked; }); tplCoCheckPaint();
     });
   }
 
