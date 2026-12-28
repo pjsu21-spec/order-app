@@ -12773,7 +12773,7 @@ function mnShow(id, keepScroll) {
       if(rows.length) blocks.push({ rows, sub: sum(rows) });
     });
     const dispatch = r.model.disp.map((x, i) => { metas.push({ type: x.pre ? 'pre' : 'disp', company: x.company, ship: x.shipDate, dkey: x.dispKey || '', ids: x.dispIds || [], cq: x.qty || {} }); return { key: 'd' + i, pre: !!x.pre, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: x.pre ? '' : (x.plan.stock || ''), note: x.shelf } }; });   // 쿠팡 등 줄의 재고사용 (12/10: 품목별 — 생산일 배차·적재 '#disp:' 줄)
-    const pend = (r.model.pend || []).map((x, i) => { metas.push({ type: 'pend', kind: x.kind, company: x.company, ship: x.shipDate, prod: x.prodDate, ids: x.ids || [], packs: x.packs || {} }); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, prod: x.prodDate, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.plan.note } }; });
+    const pend = (r.model.pend || []).map((x, i) => { metas.push({ type: 'pend', kind: x.kind, company: x.company, ship: x.shipDate, prod: x.prodDate, ids: x.ids || [], packs: x.packMap || {} }); return { key: 'w' + i, kind: x.kind, name: x.company + (x.seq > 1 ? ` (${x.seq}차)` : ''), warehouse: x.warehouse, prod: x.prodDate, ship: x.shipDate, qty: x.qty, p: { driver: x.plan.driver, load: x.plan.load, stock: '', note: x.plan.note } }; });
     const total = Object.fromEntries(cols.map(c => [c.L, R2(col15[c.L])]));
     const stock = Object.fromEntries(cols.map(c => [c.L, R2(r.model.stockByCol[c.L])]));
     // 재고사용 합계(박스): 배차·적재의 업체별 재고사용 + 재고 사용 샘플 (현황판과 같은 기준)
@@ -28263,7 +28263,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     const pend = pendG.filter(x => Object.keys(x.colQty).length).map(x => {
       const r = toRow({ name: x.company, colQty: x.colQty, planKey: '#none' });
       const p = x.kind === 'disp' ? planOf(x.prodDate, dispPlanKey(x.company, x.warehouse, x.shipDate, x.seq)) : x.kind === 'smp' ? (x.smp || {}) : planOf(x.kind === 'pre' ? x.shipDate : x.prodDate, x.company);
-      return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, ids: x.ids || [], packs: x.packs || {}, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', x.kind === 'disp' ? dlvText(x.prodDate, x.ids) : '', p.note || ''].filter(Boolean).join(' / ') } });
+      return Object.assign(r, { company: x.company, warehouse: x.warehouse || '', seq: x.seq || 1, prodDate: x.prodDate, shipDate: x.shipDate, kind: x.kind, ids: x.ids || [], packMap: x.packs || {}, plan: { driver: p.driver || '', load: p.load || (x.kind === 'disp' ? 'kpp' : ''), stock: '', note: [x.seq > 1 ? x.seq + '차' : '', x.kind === 'disp' ? dlvText(x.prodDate, x.ids) : '', p.note || ''].filter(Boolean).join(' / ') } });
     });
     // 품목 열별 합계(발주 + 출고일 지정) · 전일 재고
     const col15 = {};
