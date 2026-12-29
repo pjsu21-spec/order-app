@@ -3096,6 +3096,7 @@
 
     <div id="sample-section-form">
       <h3 id="sample-form-title" style="margin-top:0;">샘플 신청</h3>
+      <div id="sample-conf-note" class="sub" style="display:none;margin:0 0 8px;">✅ 확인된 신청이라 <b>연구실 생산 품목과 수량</b>만 바꿀 수 있습니다. 확인 상태는 그대로 유지됩니다. 출고일시·비고·생산본부 품목은 주문 취합 담당자에게 요청하세요.</div>
       <div class="row" style="align-items:center; flex-wrap:wrap;">
         <label style="font-size:13px;">신청자 :</label>
         <strong id="sample-requester-fixed"></strong>
@@ -3382,7 +3383,7 @@
     </div>
     <div class="card" id="lab-acc-card" style="display:none;">
       <h2>👥 연구소 권한 <span class="badge">연구소 관리자</span></h2>
-      <div class="sub" style="margin:0 0 8px;"><b>보기</b>: 의뢰 목록만 · <b>담당</b>: 접수·제작 완료 표시, 다른 사람이 신청한 연구실 생산 샘플 수정(확인 전 · 아래 의뢰의 ✏ 수정) · <b>연구소 관리자</b>: + 이 권한 부여. 메일 알림 설정은 연구소 탭을 볼 수 있는 사람 누구나. 차단하면 연구소 탭이 안 보입니다.</div>
+      <div class="sub" style="margin:0 0 8px;"><b>보기</b>: 의뢰 목록만 · <b>담당</b>: 접수·제작 완료 표시, 다른 사람이 신청한 연구실 생산 샘플 수정(아래 의뢰의 ✏ 수정 · 확인된 뒤에는 연구실 생산 품목·수량만) · <b>연구소 관리자</b>: + 이 권한 부여. 메일 알림 설정은 연구소 탭을 볼 수 있는 사람 누구나. 차단하면 연구소 탭이 안 보입니다.</div>
       <div id="lab-acc-body"></div>
     </div>
     <div class="card" id="lab-dev-card">
@@ -4118,7 +4119,7 @@
   <li><b>생산 구분</b>: 신청 내역의 생산 구분 칸에서 <b>당일 생산 / 전일 생산 / 재고에서 출고</b> 중 하나를 고릅니다(모든 품목에 적용). 발주서 반영일은 자동입니다 — 당일 생산·재고에서 출고는 출고일, 전일 생산은 출고 전날. 이틀 이상 미리 만들 때는 [수정]의 생산 칸에서 <b>미리 생산 (날짜 지정)</b>을 고르세요. 취합 담당자는 모든 신청, 신청자는 확인 전 본인 신청만 바꿀 수 있습니다.</li>
 </ul>
 <div class="mn-tip"><b>팁</b>관리자와 주문 취합 권한이 있는 사람은 홈 화면의 <b>샘플 신청</b> 타일에 미확인 건수가 빨간 숫자로 뜹니다. 타일을 누르면 신청 내역의 미확인 건만 바로 열립니다.</div>
-<div class="mn-note"><b>규칙</b>확인되기 전에는 신청자가 직접 수정·취소할 수 있고, <b>확인된 뒤에는 취합 담당자만</b> 바꿀 수 있습니다. 연구실 생산 품목이 있는 신청은 확인 전이면 <b>연구소 담당</b>도 연구소 탭의 <b>✏ 수정</b>으로 품목·수량까지 수정할 수 있습니다(취소는 신청자·취합 담당자만). 취소한 신청은 어디에도 반영되지 않습니다.</div>
+<div class="mn-note"><b>규칙</b>확인되기 전에는 신청자가 직접 수정·취소할 수 있고, <b>확인된 뒤에는 취합 담당자만</b> 바꿀 수 있습니다(연구실 생산 품목·수량은 연구소 담당도 가능). 연구실 생산 품목이 있는 신청은 확인 전이면 <b>연구소 담당</b>도 연구소 탭의 <b>✏ 수정</b>으로 품목·수량까지 수정할 수 있고, 확인된 뒤에도 제작 완료 전이면 <b>연구실 생산 품목·수량</b>은 수정할 수 있습니다(취소는 신청자·취합 담당자만). 취소한 신청은 어디에도 반영되지 않습니다.</div>
 <div class="mn-tip"><b>팁</b>거래처 발주와 함께 보내는 샘플(예: 스테비아 10박스 + 샘플 2박스)은 영업 담당자가 발주 입력의 <b>🎁 샘플 동봉</b>으로 넣을 수도 있습니다. 매출 금액에는 잡히지 않고 송품장·적재 수량에 들어갑니다. 이카운트에는 <b>SP 거래처는 매출 엑셀에 단가 0원 줄</b>로, 나머지 거래처는 <b>자가사용 엑셀</b>로 들어갑니다. → 발주 · 영업</div>
 <div class="mn-tip"><b>팁</b>집계 / 출고의 집계표에서 "샘플" 줄을 펼치면 신청 건마다 <b>비고</b>를 적을 수 있고, 발주취합 파일·생산 현황판의 샘플 행 비고에 나옵니다.</div>
 </section>
@@ -4399,7 +4400,7 @@ window.ppOpenWrite = () => { window.ppWriteUntil = Date.now() + 60000; };
     if (method === 'GET' || method === 'HEAD' || !url.startsWith(REST)) return false;
     const table = url.slice(REST.length).split(/[?\/]/)[0];
     if (window.TEST_MODE) {
-      if (table === 'rpc') return /\/rpc\/app_admin_/.test(url) ? 'test' : false;   // 로그인·비밀번호 변경은 그대로, 사용자 관리는 막음
+      if (table === 'rpc') return /\/rpc\/app_(admin_|lab_sample)/.test(url) ? 'test' : false;   // 로그인·비밀번호 변경은 그대로, 사용자 관리는 막음
       if (table === 'sessions') return false;
       if (table === 'activity_log') return 'testlog';
       if (table === 'kv_store') {
@@ -4599,7 +4600,7 @@ window.ppOpenWrite = () => { window.ppWriteUntil = Date.now() + 60000; };
           { status: 403, headers: { 'Content-Type': 'application/json', 'X-Readonly-Guard': '1' } }
         ));
       }
-      if (typeof input === 'string' && url.startsWith(REST) && (!url.startsWith(REST + 'rpc/') || url.startsWith(REST + 'rpc/app_vendor_') || url.startsWith(REST + 'rpc/app_market_remove'))) {   // 업체 아이디 관리 함수는 토큰을 헤더로 확인
+      if (typeof input === 'string' && url.startsWith(REST) && (!url.startsWith(REST + 'rpc/') || url.startsWith(REST + 'rpc/app_vendor_') || url.startsWith(REST + 'rpc/app_market_remove') || url.startsWith(REST + 'rpc/app_lab_sample'))) {   // 업체 아이디 관리 함수는 토큰을 헤더로 확인
         tok = appToken();
         if (tok) init = withToken(init, tok);
       }
@@ -5727,7 +5728,7 @@ function applyUserUI() {
       : !s ? '<button type="button" class="btn-primary small-btn" data-lab="recv">접수</button><button type="button" class="btn-ghost small-btn" data-lab="done">바로 완료</button>'
       : s === 'recv' ? '<button type="button" class="btn-primary small-btn" data-lab="done">제작 완료</button><button type="button" class="btn-ghost small-btn" data-lab="clear">되돌리기</button>'
       : '<button type="button" class="btn-ghost small-btn" data-lab="recv">제작 중으로</button>';
-    const edBtn = canEdit() && !cancel && s !== 'done' ? `<button type="button" class="btn-ghost small-btn" data-lab-edit${r.status === '확인' ? ' style="opacity:.6"' : ''} title="품목 · 수량 · 출고일시 · 비고 등을 수정합니다">✏ 수정</button>` : '';
+    const edBtn = canEdit() && !cancel && s !== 'done' ? `<button type="button" class="btn-ghost small-btn" data-lab-edit title="${r.status === '확인' ? '확인된 신청 — 연구실 생산 품목과 수량을 수정합니다' : '품목 · 수량 · 출고일시 · 비고 등을 수정합니다'}">✏ 수정</button>` : '';
     return `<tr data-id="${esc(r.id)}"${cancel ? ' class="lab-cancel"' : ''}><td>${shipText(r.ship_at)}</td><td>${esc(r.requester_name || '')}${r.requester_dept ? `<div class="sub" style="margin:0;font-size:11px;">${esc(r.requester_dept)}</div>` : ''}</td><td>${esc(purposeOf(r))}</td><td>${items}</td><td>${esc(r.ship_method || '')}</td><td class="lab-note">${esc(noteOf(r))}</td><td>${pill}</td><td>${stPill}<div class="lab-btns">${btns}${edBtn}${(() => { const sh = sheetByReq(r.id); return sh ? `<button type="button" class="btn-ghost small-btn" data-sheet title="샘플개발 산출서 열기">📝 산출서 ${won(sheetTotal(sh))}원</button>` : (canEdit() && !cancel ? '<button type="button" class="btn-ghost small-btn" data-sheet title="이 의뢰의 샘플개발 산출서 만들기 (요청 정보 자동 채움)">📝 산출서</button>' : ''); })()}</div></td></tr>`;
   }
   const tableHtml = list => `<div style="overflow-x:auto;"><table class="lab-tbl"><thead><tr><th>출고일시</th><th>신청자</th><th>용도</th><th>연구실 생산 품목</th><th>출고 방식</th><th>비고</th><th>신청 상태</th><th>연구소 진행</th></tr></thead><tbody>${list.map(rowHtml).join('')}</tbody></table></div>`;
@@ -22419,7 +22420,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(!r){ r = (await sbQuery('sample_requests', `?id=eq.${encodeURIComponent(id)}`))[0]; if(r) sampleRows.push(r); }
     if(!r){ toast('삭제된 신청입니다'); if(onSaved) onSaved(); return; }
     if(!(sampleCanEditRow(r) || sampleLabEditor(r))){
-      toast(r.status === '취소' ? '취소된 신청입니다' : sampleLabLocked(r) ? '제작 완료된 신청입니다 — 「제작 중으로」 되돌린 뒤 수정해 주세요' : r.status === '확인' ? '이미 확인된 신청입니다 — 주문 취합 담당자가 「확인 취소」한 뒤 수정할 수 있습니다' : '수정할 권한이 없습니다 (연구소 담당 이상)');
+      toast(r.status === '취소' ? '취소된 신청입니다' : sampleLabLocked(r) ? '제작 완료된 신청입니다 — 「제작 중으로」 되돌린 뒤 수정해 주세요' : '수정할 권한이 없습니다 (연구소 담당 이상)');
       return;
     }
     if(!sampleEditId && sampleItems.length && !confirm('샘플 신청 화면에 쓰던 신청 내용이 있습니다. 수정 창을 열면 그 내용은 지워집니다. 계속할까요?')) return;
@@ -22474,30 +22475,30 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(pd === sd) return it && it.from_stock ? 'stock' : '';
     return pd === sampleAddDays(sd, -1) ? 'prev' : 'custom';
   }
-  const sampleNewItem = skuId => ({ skuId, packs: '', pm: sampleDefaultPm, pmEtc: '', pd: sampleDefaultPd, pdDate: '', on: true });
+  const sampleNewItem = skuId => ({ skuId, packs: '', pm: sampleConf ? '연구실 생산' : sampleDefaultPm, pmEtc: '', pd: sampleConf ? '' : sampleDefaultPd, pdDate: '', on: true });
   // ① 품목 고르기: SKU를 단가그룹(없으면 '기타')별 칩으로 — 누르면 표에 넣고/삭제
   function sampleRenderPicker(){
     const grid = sEl('sample-pick-grid'); if(!grid) return;
     const q = (sEl('sample-pick-q').value || '').trim().toLowerCase();
-    const chosen = new Set(sampleItems.map(it => it.skuId));
+    const chosen = new Set(sampleItems.filter(it => !it.lock).map(it => it.skuId));   // 잠긴 품목(생산본부)은 눌러도 빠지지 않음
     const list = dict.filter(d => !q || String(d.name + ' ' + (d.shortName || '') + ' ' + (d.priceGroup || '')).toLowerCase().includes(q));
     const groups = new Map(); list.forEach(d => { const g = d.priceGroup || '기타'; if(!groups.has(g)) groups.set(g, []); groups.get(g).push(d); });
     grid.innerHTML = groups.size ? [...groups.entries()].map(([g, ds]) => `<div class="smp-pick-g"><span class="smp-pick-gn">${escapeHtml(g)}</span>${ds.map(d => `<button type="button" class="smp-chip${chosen.has(d.id) ? ' on' : ''}" data-id="${escapeHtml(d.id)}">${chosen.has(d.id) ? '✓ ' : ''}${escapeHtml(d.shortName || d.name)}</button>`).join('')}${ds.length > 1 ? `<button type="button" class="smp-chip all" data-g="${escapeHtml(g)}">전체</button>` : ''}</div>`).join('') : '<div class="sub" style="margin:0;">찾는 품목이 없습니다</div>';
     grid.querySelectorAll('.smp-chip[data-id]').forEach(b => b.addEventListener('click', () => {
-      const id = b.dataset.id, i = sampleItems.findIndex(it => it.skuId === id);
+      const id = b.dataset.id, i = sampleItems.findIndex(it => !it.lock && it.skuId === id);
       if(i >= 0) sampleItems.splice(i, 1); else sampleItems.push(sampleNewItem(id));
       sampleRenderItems();
     }));
     grid.querySelectorAll('.smp-chip[data-g]').forEach(b => b.addEventListener('click', () => {
       const ds = groups.get(b.dataset.g) || [], all = ds.every(d => chosen.has(d.id));
-      if(all) sampleItems = sampleItems.filter(it => !ds.some(d => d.id === it.skuId));
-      else ds.forEach(d => { if(!sampleItems.some(it => it.skuId === d.id)) sampleItems.push(sampleNewItem(d.id)); });
+      if(all) sampleItems = sampleItems.filter(it => it.lock || !ds.some(d => d.id === it.skuId));
+      else ds.forEach(d => { if(!sampleItems.some(it => !it.lock && it.skuId === d.id)) sampleItems.push(sampleNewItem(d.id)); });
       sampleRenderItems();
     }));
   }
   // ② 체크한 품목에 수량·생산 방식·생산을 한 번에
   function sampleBulkApply(){
-    const tg = sampleItems.filter(it => it.on !== false && it.skuId);
+    const tg = sampleItems.filter(it => it.on !== false && it.skuId && !it.lock);
     if(!tg.length){ toast('먼저 품목을 고르고 체크해 주세요'); return; }
     const q = sEl('sample-bulk-qty').value.trim(), pm = sEl('sample-bulk-pm').value, pd = sEl('sample-bulk-pd').value;
     if(!q && !pm && pd === '-'){ toast('넣을 수량이나 생산 방식·생산을 골라 주세요'); return; }
@@ -22548,7 +22549,16 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
     sel.style.display = ''; fixed.style.display = 'none';
   }
+  // 확인된 신청을 연구소 담당이 고칠 때(sampleConf): 연구실 생산 품목만 열고 나머지 칸은 잠금
+  let sampleConf = false;
+  function sampleSetConf(on){
+    sampleConf = !!on;
+    ['sample-dept', 'sample-ship-at', 'sample-ship-method', 'sample-ship-method-etc', 'sample-purpose', 'sample-note', 'sample-bulk-pm', ...SMP_PARCEL_KEYS.map(([k]) => 'sample-parcel-' + k)].forEach(id => { const el = sEl(id); if(el) el.disabled = sampleConf; });
+    if(sampleConf) sEl('sample-bulk-pm').value = '';
+    sEl('sample-conf-note').style.display = sampleConf ? '' : 'none';
+  }
   function sampleResetForm(){
+    sampleSetConf(false);
     sampleEditId = null; sampleItems = []; sEl('sample-requester-fixed').textContent = sampleMe().display_name || '';
     if(sEl('sample-pick-q')) sEl('sample-pick-q').value = '';
     ['sample-bulk-qty'].forEach(id => { if(sEl(id)) sEl(id).value = ''; });
@@ -22569,7 +22579,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     const bar = sEl('sample-bulk-bar'); if(bar) bar.style.display = sampleItems.length ? '' : 'none';
     if(!sampleItems.length){ wrap.innerHTML = '<div class="sub" style="margin:6px 0 0;">위에서 품목을 골라 주세요.</div>'; return; }
     const tbl = document.createElement('table'); tbl.className = 'smp-tbl';
-    const allOn = sampleItems.every(it => it.on !== false);
+    const allOn = sampleItems.every(it => it.lock || it.on !== false);
     if(sampleCan('collect')) tbl.classList.add('smp-pd-on');
     { const col = sampleCan('collect'), w = sEl('sample-bulk-pd-wrap'), hr = sEl('sample-pd-hint-req'), hc = sEl('sample-pd-hint-col'); if(w) w.style.display = col ? '' : 'none'; if(hr) hr.style.display = col ? 'none' : ''; if(hc) hc.style.display = col ? '' : 'none'; }
     tbl.innerHTML = `<thead><tr><th><input type="checkbox" class="smp-all" ${allOn ? 'checked' : ''} title="모두 체크/해제"></th><th>품목</th><th>수량(팩)</th><th>생산 방식</th><th class="smp-pd-col">생산</th><th></th></tr></thead>`;
@@ -22599,10 +22609,12 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       pdTd.append(pdSel, pdDate, pdHint);
       const delTd = td(), del = document.createElement('button'); del.type = 'button'; del.className = 'btn-ghost small-btn'; del.textContent = '삭제';
       del.addEventListener('click', () => { sampleItems.splice(i, 1); sampleRenderItems(); }); delTd.appendChild(del);
+      if(it.lock){ tr.style.opacity = '.55'; tr.title = '확인된 신청의 생산본부 품목은 주문 취합 담당자만 바꿀 수 있습니다'; tr.querySelectorAll('input,select,button').forEach(x => { x.disabled = true; }); del.style.display = 'none'; }
+      else if(sampleConf) pmSel.disabled = true;
       tb.appendChild(tr);
     });
     tbl.appendChild(tb); wrap.appendChild(tbl);
-    tbl.querySelector('.smp-all').addEventListener('change', e => { sampleItems.forEach(it => { it.on = e.target.checked; }); tbl.querySelectorAll('tbody input[type=checkbox]').forEach(c => { c.checked = e.target.checked; }); });
+    tbl.querySelector('.smp-all').addEventListener('change', e => { sampleItems.forEach(it => { if(!it.lock) it.on = e.target.checked; }); tbl.querySelectorAll('tbody input[type=checkbox]:not(:disabled)').forEach(c => { c.checked = e.target.checked; }); });
     sampleUpdatePdHints();
   }
   // 품목 줄 → 저장할 품목 목록. 같은 품목+같은 생산 방식은 수량을 합치고, 방식이 다르면 별도 줄로 둔다.
@@ -22637,7 +22649,36 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       return Object.assign({ skuId, name: sampleSkuName(skuId), packs, boxUnit: u || null, boxes: b == null ? null : Math.round(b * 10000) / 10000, production_method: pm }, pdate ? { production_date: pdate } : {}, fs ? { from_stock: true } : {});
     });
   }
+  // 확인된 신청의 연구실 생산 품목 저장 (연구소 담당). 서버 함수가 그 품목만 바꾸고 나머지는 그대로 둠
+  async function sampleSubmitConf(){
+    const old = (sampleRows || []).find(x => x.id === sampleEditId); if(!old) return;
+    const mine = sampleItems.filter(it => !it.lock);
+    if(!mine.length){ toast('연구실 생산 품목이 한 개 이상 있어야 합니다 — 모두 빼려면 주문 취합 담당자에게 요청하세요'); return; }
+    if(mine.some(it => !(Number(it.packs) > 0))){ toast('수량(팩)이 비어 있는 품목이 있습니다. 수량을 넣거나 품목을 빼 주세요'); return; }
+    const all = sampleCollectItems(); if(all.error){ toast(all.error); return; }
+    const items = all.filter(i => i.production_method === '연구실 생산');
+    if(await sampleLabGuard(old.id)) return;
+    const btn = sEl('sample-submit'); btn.disabled = true;
+    try{
+      const res = await fetch(`${SB_URL}/rest/v1/rpc/app_lab_sample_items`, { method: 'POST', headers: { ...sbHeaders }, body: JSON.stringify({ p_id: old.id, p_seen: old.updated_at || null, p_items: items }) });
+      if(res.status === 404){ toast('확인된 신청을 수정하려면 관리자의 「연구소_확인수정_SQL.sql」 실행이 필요합니다'); return; }
+      if(!res.ok) throw new Error(`저장 실패 (${res.status})`);
+      const out = await res.json();
+      if(!out || !out.ok){
+        toast({ perm: '수정할 권한이 없습니다 (연구소 담당 이상)', gone: '삭제된 신청입니다', status: '그 사이 확인이 취소됐거나 취소된 신청입니다 — 닫고 다시 열어 주세요', changed: '그 사이 다른 사람이 이 신청을 바꿨습니다 — 닫고 다시 열어 주세요', done: '제작 완료된 신청입니다 — 「제작 중으로」 되돌린 뒤 수정해 주세요' }[out && out.error] || '수정하지 못했습니다. 품목과 수량을 확인해 주세요');
+        return;
+      }
+      const txt = l => l.map(i => `${i.name || sampleSkuName(i.skuId)} ${i.packs}팩`).join(', ');
+      if(window.labNotify) window.labNotify(old.id);
+      await writeLog('sample_edit', `샘플 신청 수정 (연구소 담당 · 확인됨): ${old.requester_name || ''} ${sampleFmtShip(old.ship_at)} — ${txt((old.items || []).filter(i => sampleItemPm(old, i) === '연구실 생산'))} → ${txt(items)}`);
+      toast('수정했습니다');
+      sampleResetForm(); await sampleLoad(); sampleShow('list');
+      if(sampleModalEnd) sampleModalEnd(true);
+    }catch(e){ toast(e.message); console.error(e); }
+    finally{ btn.disabled = false; }
+  }
   async function sampleSubmit(){
+    if(sampleConf) return sampleSubmitConf();
     const me = sampleMe();
     const shipVal = sEl('sample-ship-at').value;
     if(!shipVal){ toast('출고일시를 입력해주세요'); return; }
@@ -22716,12 +22757,13 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
       const m = sampleItemPm(r, i) || SAMPLE_PROD_METHODS[0];
       const pdk = sampleItemProdDay(r, i);
       const md0 = sampleItemMode(r, i), pdf = { pd: md0, pdDate: md0 === 'custom' ? pdk : '' };
-      return Object.assign(SAMPLE_PROD_METHODS.includes(m) ? { skuId: i.skuId, packs: i.packs, pm: m, pmEtc: '' } : { skuId: i.skuId, packs: i.packs, pm: '기타', pmEtc: m }, pdf, { on: true });
+      return Object.assign(SAMPLE_PROD_METHODS.includes(m) ? { skuId: i.skuId, packs: i.packs, pm: m, pmEtc: '' } : { skuId: i.skuId, packs: i.packs, pm: '기타', pmEtc: m }, pdf, { on: true }, sampleConf && m !== '연구실 생산' ? { on: false, lock: true } : {});
     });
     if(sampleItems.length) sampleDefaultPm = sampleItems[0].pm === '기타' ? SAMPLE_PROD_METHODS[0] : sampleItems[0].pm;
     sampleRenderItems();
   }
   function sampleStartEdit(r){
+    sampleSetConf(sampleLabConf(r));
     sampleEditId = r.id;
     sampleFillFromRow(r);
     if(sampleLabEditor(r)) sEl('sample-requester-fixed').textContent = r.requester_name || '';   // 신청자는 바뀌지 않음
@@ -22732,6 +22774,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   }
   // 신청 복사: 같은 내용을 새 신청으로 채워 두고, 출고일시만 바꿔서 여러 번 등록할 수 있게 한다
   function sampleStartCopy(r){
+    sampleSetConf(false);
     sampleEditId = null;
     sampleFillFromRow(r);
     // 출고일시: 원래 신청의 다음 날 같은 시각 (이미 지난 날짜면 내일 같은 시각)
@@ -22752,9 +22795,11 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   }
   const sampleIsMine = r => { const me = sampleMe(); return r.requester_id === me.id || r.created_by_id === me.id; };
 
+  // 확인된 신청은 '연구실 생산' 품목·수량만 (sampleLabConf, 서버 함수 app_lab_sample_items — 연구소_확인수정_SQL.sql, 12/30)
   // 연구소 담당 · 연구소 관리자: 다른 사람이 신청한 '연구실 생산' 의뢰도 확인 전이면 수정 (취소·삭제는 신청자·주문 취합만). 서버 규칙: 연구소_신청수정_SQL.sql (12/29)
-  const sampleLabEditor = r => !!r && !sampleCan('collect') && !(sampleCan('request') && sampleIsMine(r)) && r.status === '신청' && !sampleLabLocked(r)
+  const sampleLabEditor = r => !!r && !sampleCan('collect') && (r.status === '확인' || (r.status === '신청' && !(sampleCan('request') && sampleIsMine(r)))) && !sampleLabLocked(r)
     && !!window.labMyLevel && ['edit', 'admin'].includes(window.labMyLevel()) && !!window.labHasLab && window.labHasLab(r);
+  const sampleLabConf = r => sampleLabEditor(r) && r.status === '확인';
 
   // ── 신청 내역 ──
   function sampleCanEditRow(r){
