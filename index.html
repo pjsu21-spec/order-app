@@ -14297,7 +14297,8 @@ function mnShow(id, keepScroll) {
       tr.appendChild(itemTd);
 
       const qtyTd = document.createElement('td');
-      qtyTd.textContent = r.qty;
+      if(!r.sampleKey && !r.ppId){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-ghost small-btn'; b.textContent = r.qty + ' ✏'; b.title = '눌러서 이 주문의 품목별 수량을 바꿉니다'; b.addEventListener('click', () => tplManage(r)); qtyTd.appendChild(b); }
+      else qtyTd.textContent = r.qty;
       tr.appendChild(qtyTd);
 
       const boxTd = document.createElement('td');
@@ -15843,6 +15844,18 @@ function mnShow(id, keepScroll) {
     finally{ tplOrdBusy = false; }
   }
   const mkStText = r => { const s = String(r.status || ''), it = r.items || []; return it.length && it.every(i => i.cx) ? '취소' : s === 'ACCEPT' ? '결제완료 (배송준비 전)' : s === 'INSTRUCT' ? '배송준비중' : /^(DEPARTURE|DELIVERING|H304|G11|[TN]DELIVERING)$/.test(s) ? '배송 중' : /^(FINAL_DELIVERY|H305|G13|[TN]DELIVERED)$/.test(s) ? '배송 완료' : /CONFIRM|DECIDED|^G9[01]$|^H601$/.test(s) ? '구매 확정' : '발송 전이 아님 (' + s + ')'; };
+  // 고객 요청으로 구성만 바꾼 주문: 같은 상품 행의 매출 합계가 그대로이도록 팩당 단가를 새 수량에 맞춤 (12/29)
+  //  olds = 바꾸기 전 [{ l, qty }] · qtyOf(l) = 바꾼 뒤 수량 → 바꾼 줄 수
+  function tplKeepAmount(olds, qtyOf){
+    const g = new Map(); let n = 0;
+    olds.forEach(x => { const s = x.l.heldSrc || { b: x.l.sourceBatchId, r: x.l.sourceRowIndex }, k = s.b != null && s.r != null ? s.b + '|' + s.r : 'x|' + (x.l.internalOrderNo || x.l.id); (g.get(k) || g.set(k, []).get(k)).push(x); });
+    g.forEach(a => {
+      if(a.every(x => qtyOf(x.l) === x.qty) || a.some(x => !(Number(x.l.unitPrice) > 0))) return;
+      const was = a.reduce((s, x) => s + Number(x.l.unitPrice) * x.qty, 0), now = a.reduce((s, x) => s + Number(x.l.unitPrice) * qtyOf(x.l), 0); if(!(was > 0) || !(now > 0)) return;
+      a.forEach(x => { if(qtyOf(x.l) > 0){ x.l.unitPrice = Math.round(Number(x.l.unitPrice) * was / now * 100) / 100; n++; } });
+    });
+    return n;
+  }
   // ⚙ 관리: 한 주문의 마켓 상태 · 받는 분 · 수량 · 발송일 · 보류 · 취소 · 삭제를 한 창에서
   function tplManage(r){
     const dk = currentDateKey, fx = tplFixed(r); if(fx){ toast(fx); return; } if(!tplHoldCan()) return;
@@ -15853,7 +15866,9 @@ function mnShow(id, keepScroll) {
     d.innerHTML = `<div style="display:flex;gap:6px 18px;flex-wrap:wrap;margin-bottom:10px;"><span>업체 <b>${escapeHtml(L.company)}</b></span><span>주문번호 <b>${escapeHtml(L.orderNo || '-')}</b></span><span>발송일 <b>${escapeHtml(shortDate(dk))}</b>${L.heldFrom ? ` <span class="sub" style="margin:0;">(원래 ${escapeHtml(shortDate(L.heldFrom))})</span>` : ''}</span><span>마켓 상태 <b data-o="st">확인 중…</b></span></div>
       ${x ? `<div style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-weight:700;">🚫 ${escapeHtml(mkcWhat(x))}</div>` : ''}${closed ? '<div style="margin:0 0 10px;color:var(--danger,#c0392b);">🔒 마감된 날짜라 바꿀 수 없습니다. 마감을 해제한 뒤 바꿔 주세요.</div>' : tr ? '<div style="margin:0 0 10px;color:#b45309;">운송장번호가 붙어 있어 수량과 발송일은 바꿀 수 없습니다. 받는 분 정보를 고치면 택배사에도 따로 알려 주세요.</div>' : ''}
       <table class="mat-t" style="width:100%;"><thead><tr><th>품목</th><th>수량(팩)</th><th>운송장번호</th></tr></thead><tbody>${ls.map((l, i) => `<tr><td>${escapeHtml(nm(l))}${l.boxTotal > 1 ? ` <span class="sub" style="margin:0;">(박스 ${l.boxIndex}/${l.boxTotal})</span>` : ''}</td><td><input type="number" min="0" step="any" data-oq="${i}" value="${Number(l.qty) || 0}" style="width:90px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;text-align:right;background:#fff;"${dis(lockQ)}></td><td>${escapeHtml(l.trackingNo || '-')}</td></tr>`).join('')}</tbody></table>
-      <div class="sub" style="margin:4px 0 10px;">수량을 0으로 하면 그 품목 줄이 빠집니다. 품목을 바꾸려면 목록의 품목 칸을 쓰세요.</div>
+      <div data-o="tot" style="margin:6px 0 0;font-weight:700;"></div>
+      ${ls.some(l => Number(l.unitPrice) > 0) ? `<label style="display:block;margin:6px 0 0;"><input type="checkbox" data-o="keep"${x ? '' : ' checked'}${dis(lockQ)}> 매출 금액은 그대로 (고객 요청으로 구성만 바꿀 때) <span class="sub" style="margin:0;">— 일부 취소·환불로 줄일 때는 체크를 푸세요</span></label>` : ''}
+      <div class="sub" style="margin:4px 0 10px;">수량을 0으로 하면 그 품목 줄이 빠집니다. 품목을 바꾸려면 목록의 품목 칸을 쓰세요. 수량을 바꿔도 마켓 송장 보내기는 그대로 됩니다.</div>
       <div style="display:grid;grid-template-columns:80px 1fr;gap:6px 8px;align-items:center;">${F.map(([f, t]) => `<label for="om-${f}">${t}</label><input id="om-${f}" type="text" data-of="${f}" maxlength="300" value="${escapeHtml(String(L[f] || ''))}"${dis(closed || mask)}>`).join('')}</div>
       <div style="display:flex;justify-content:flex-end;margin:8px 0 12px;"><button type="button" class="btn-primary small-btn" data-o="save"${dis(closed)}>수량 · 받는 분 저장</button></div>
       <div class="row" style="margin:0;padding-top:12px;border-top:1px solid var(--line);gap:8px;align-items:center;flex-wrap:wrap;"><label>발송일 <input type="date" data-o="date" min="${getTodayKey()}"${dis(lockQ || mask)}></label><button type="button" class="btn-ghost small-btn" data-o="move"${dis(lockQ || mask)}>이 날짜로 옮기기</button><span style="flex:1;"></span><button type="button" class="btn-ghost small-btn" data-o="hold"${dis(lockQ || mask)}>⏸ 발송 보류</button><button type="button" class="btn-danger small-btn" data-o="cancel"${dis(closed)}>🚫 취소 처리</button><button type="button" class="btn-ghost small-btn" data-o="del"${dis(closed)} title="잘못 들어간 주문을 발주서에서만 뺍니다. 마켓 주문이면 [다시 받기]로 다시 불러올 수 있습니다">🗑 삭제</button></div>
@@ -15861,6 +15876,9 @@ function mnShow(id, keepScroll) {
     const q = k => d.querySelector(`[data-o="${k}"]`), md = pgModal('⚙ 주문 관리', d, [{ text: '닫기', fn: c => c() }]); let busy = false;
     const run = async fn => { if(busy) return; busy = true; try{ await fn(); }catch(e){ console.error(e); toast('⚠ 처리하지 못했습니다 — 새로고침 후 다시 확인해 주세요', { error: true }); } finally{ busy = false; } };
     const cur = async () => { try{ await uploadSyncLatest(); }catch(e){ /* 저장할 때 다시 합침 */ } if(prodCloseBlocked(dk)) return null; const c = (thirdPartyLineItems[dk] || []).filter(l => l && ids.includes(l.id)); if(c.length !== ids.length){ toast('다른 직원이 방금 바꾼 주문입니다 — 다시 열어 주세요'); md.close(); tplHoldRedraw(); return null; } return c; };
+    const r2 = n => Math.round(n * 100) / 100, tot0 = r2(ls.reduce((a, l) => a + (Number(l.qty) || 0), 0));
+    const totP = () => { const n = r2(ls.reduce((a, l, i) => a + (Number(d.querySelector(`[data-oq="${i}"]`).value) || 0), 0)); q('tot').textContent = n === tot0 ? `합계 ${tot0}팩` : `합계 ${tot0}팩 → ${n}팩 (${n > tot0 ? '+' : ''}${r2(n - tot0)}팩)`; q('tot').style.color = n === tot0 ? '' : 'var(--danger,#c0392b)'; };
+    d.querySelectorAll('[data-oq]').forEach(e => e.addEventListener('input', totP)); totP();
     q('save').addEventListener('click', () => run(async () => {
       const qs = ls.map((l, i) => Number(d.querySelector(`[data-oq="${i}"]`).value)); if(qs.some(n => !(n >= 0))){ toast('수량을 확인해 주세요'); return; }
       if(!lockQ && qs.every(n => n === 0)){ toast('모두 0이면 [취소 처리]나 [삭제]를 눌러 주세요'); return; }
@@ -15871,6 +15889,7 @@ function mnShow(id, keepScroll) {
       if(Object.keys(nv).length && c.some(l => l._pii === 'mask')){ toast('받는 사람 정보를 불러오지 못해 저장하지 않았습니다 — 새로고침 후 다시 해 주세요', { error: true }); return; }   // 가린 값이 진짜 값을 덮지 않게
       const by = new Map(c.map(l => [l.id, l])), txt = [];
       if(chQ.some(i => String(by.get(ids[i]).trackingNo || '').trim())){ toast('그 사이 운송장번호가 붙어 수량을 바꿀 수 없습니다'); md.close(); tplHoldRedraw(); return; }
+      if(chQ.length && q('keep') && q('keep').checked){ const nq = new Map(chQ.map(i => [ids[i], qs[i]])), k = tplKeepAmount(c.map(l => ({ l, qty: Number(l.qty) || 0 })), l => nq.has(l.id) ? nq.get(l.id) : Number(l.qty) || 0); if(k) txt.push('매출 금액 유지'); }
       chQ.forEach(i => {
         const l = by.get(ids[i]), o = Number(l.qty) || 0; tplHoldQty(dk, [Object.assign({}, l, { qty: qs[i] - o })], 1); txt.push(`${nm(l)} ${o} → ${qs[i]}팩`);
         if(qs[i] === 0){ thirdPartyLineItems[dk] = thirdPartyLineItems[dk].filter(z => z !== l); const sb = l.internalOrderNo && thirdPartyLineItems[dk].find(z => z && z.internalOrderNo === l.internalOrderNo && ids.includes(z.id)); if(sb) sb.q0 = tplQ0(sb) + tplQ0(l); } else { if(l.q0 == null) l.q0 = o; l.qty = qs[i]; }   // q0: 처음 수량 (같은 파일을 다시 올려도 중복으로 알아보게)
