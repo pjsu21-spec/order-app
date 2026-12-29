@@ -3382,7 +3382,7 @@
     </div>
     <div class="card" id="lab-acc-card" style="display:none;">
       <h2>👥 연구소 권한 <span class="badge">연구소 관리자</span></h2>
-      <div class="sub" style="margin:0 0 8px;"><b>보기</b>: 의뢰 목록만 · <b>담당</b>: 접수·제작 완료 표시 · <b>연구소 관리자</b>: + 이 권한 부여. 메일 알림 설정은 연구소 탭을 볼 수 있는 사람 누구나. 차단하면 연구소 탭이 안 보입니다.</div>
+      <div class="sub" style="margin:0 0 8px;"><b>보기</b>: 의뢰 목록만 · <b>담당</b>: 접수·제작 완료 표시, 다른 사람이 신청한 연구실 생산 샘플 수정(확인 전 · 샘플 신청 메뉴의 신청 내역) · <b>연구소 관리자</b>: + 이 권한 부여. 메일 알림 설정은 연구소 탭을 볼 수 있는 사람 누구나. 차단하면 연구소 탭이 안 보입니다.</div>
       <div id="lab-acc-body"></div>
     </div>
     <div class="card" id="lab-dev-card">
@@ -4118,7 +4118,7 @@
   <li><b>생산 구분</b>: 신청 내역의 생산 구분 칸에서 <b>당일 생산 / 전일 생산 / 재고에서 출고</b> 중 하나를 고릅니다(모든 품목에 적용). 발주서 반영일은 자동입니다 — 당일 생산·재고에서 출고는 출고일, 전일 생산은 출고 전날. 이틀 이상 미리 만들 때는 [수정]의 생산 칸에서 <b>미리 생산 (날짜 지정)</b>을 고르세요. 취합 담당자는 모든 신청, 신청자는 확인 전 본인 신청만 바꿀 수 있습니다.</li>
 </ul>
 <div class="mn-tip"><b>팁</b>관리자와 주문 취합 권한이 있는 사람은 홈 화면의 <b>샘플 신청</b> 타일에 미확인 건수가 빨간 숫자로 뜹니다. 타일을 누르면 신청 내역의 미확인 건만 바로 열립니다.</div>
-<div class="mn-note"><b>규칙</b>확인되기 전에는 신청자가 직접 수정·취소할 수 있고, <b>확인된 뒤에는 취합 담당자만</b> 바꿀 수 있습니다. 취소한 신청은 어디에도 반영되지 않습니다.</div>
+<div class="mn-note"><b>규칙</b>확인되기 전에는 신청자가 직접 수정·취소할 수 있고, <b>확인된 뒤에는 취합 담당자만</b> 바꿀 수 있습니다. 연구실 생산 품목이 있는 신청은 확인 전이면 <b>연구소 담당</b>도 수정할 수 있습니다(취소는 신청자·취합 담당자만). 취소한 신청은 어디에도 반영되지 않습니다.</div>
 <div class="mn-tip"><b>팁</b>거래처 발주와 함께 보내는 샘플(예: 스테비아 10박스 + 샘플 2박스)은 영업 담당자가 발주 입력의 <b>🎁 샘플 동봉</b>으로 넣을 수도 있습니다. 매출 금액에는 잡히지 않고 송품장·적재 수량에 들어갑니다. 이카운트에는 <b>SP 거래처는 매출 엑셀에 단가 0원 줄</b>로, 나머지 거래처는 <b>자가사용 엑셀</b>로 들어갑니다. → 발주 · 영업</div>
 <div class="mn-tip"><b>팁</b>집계 / 출고의 집계표에서 "샘플" 줄을 펼치면 신청 건마다 <b>비고</b>를 적을 수 있고, 발주취합 파일·생산 현황판의 샘플 행 비고에 나옵니다.</div>
 </section>
@@ -22356,7 +22356,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   // ── 화면 전환 ──
   const SAMPLE_SECTIONS = ['form', 'list', 'sum', 'pp'];
   function sampleShow(sec){
-    if(sec === 'form' && !sampleCan('request')) sec = 'list';
+    if(sec === 'form' && !sampleCan('request') && !sampleEditId) sec = 'list';
     if(sec === 'sum' && !(sampleCan('view') && sampleLevel() !== 'request')) sec = sampleCan('request') ? 'form' : 'list';
     SAMPLE_SECTIONS.forEach(s => {
       sEl('sample-section-' + s).style.display = s === sec ? 'block' : 'none';
@@ -22504,7 +22504,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     sel.style.display = ''; fixed.style.display = 'none';
   }
   function sampleResetForm(){
-    sampleEditId = null; sampleItems = [];
+    sampleEditId = null; sampleItems = []; sEl('sample-requester-fixed').textContent = sampleMe().display_name || '';
     if(sEl('sample-pick-q')) sEl('sample-pick-q').value = '';
     ['sample-bulk-qty'].forEach(id => { if(sEl(id)) sEl(id).value = ''; });
     const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
@@ -22628,12 +22628,13 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     const btn = sEl('sample-submit'); btn.disabled = true;
     try{
       if(sampleEditId){
+        const oldRow = (sampleRows || []).find(x => x.id === sampleEditId), byLab = sampleLabEditor(oldRow), forName = byLab ? oldRow.requester_name || '' : reqName;
         const fields = { ship_at: new Date(shipVal).toISOString(), ship_method: method, requester_dept: dept, production_method: prod, items, note };
         if(sampleCan('collect')){ fields.requester_id = reqId; fields.requester_name = reqName; }
         // 신청자는 확인 전(신청 상태)일 때만 수정 가능 — 서버 조건으로 한 번 더 확인
         const out = await samplePatch(sampleEditId, fields, sampleCan('collect') ? '' : '&status=eq.신청');
-        if(!out.length){ toast('이미 확인되었거나 취소된 신청이라 수정할 수 없습니다'); }
-        else { await writeLog('sample_edit', `샘플 신청 수정: ${reqName} ${sampleFmtShip(fields.ship_at)}`); toast('수정했습니다'); }
+        if(!out.length){ toast(byLab ? '수정하지 못했습니다 — 그 사이 확인·취소됐거나, 관리자의 「연구소_신청수정_SQL.sql」 실행이 필요합니다' : '이미 확인되었거나 취소된 신청이라 수정할 수 없습니다'); }
+        else { await writeLog('sample_edit', `샘플 신청 수정${byLab ? ' (연구소 담당)' : ''}: ${forName} ${sampleFmtShip(fields.ship_at)}`); toast('수정했습니다'); }
       } else {
         const ins = await sbInsert('sample_requests', {
           requester_id: reqId, requester_name: reqName, created_by_id: me.id, created_by_name: me.display_name,
@@ -22677,8 +22678,9 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
   function sampleStartEdit(r){
     sampleEditId = r.id;
     sampleFillFromRow(r);
+    if(sampleLabEditor(r)) sEl('sample-requester-fixed').textContent = r.requester_name || '';   // 신청자는 바뀌지 않음
     sEl('sample-submit').textContent = '수정 저장'; sEl('sample-cancel-edit').style.display = '';
-    sEl('sample-form-title').textContent = '샘플 신청 수정';
+    sEl('sample-form-title').textContent = sampleLabEditor(r) ? `샘플 신청 수정 — ${r.requester_name || ''} 님 신청 (연구소 담당 수정)` : '샘플 신청 수정';
     sampleShow('form');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -22703,6 +22705,10 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     toast('이전 신청 내용을 복사했습니다. 출고일시를 바꿔서 신청하세요');
   }
   const sampleIsMine = r => { const me = sampleMe(); return r.requester_id === me.id || r.created_by_id === me.id; };
+
+  // 연구소 담당 · 연구소 관리자: 다른 사람이 신청한 '연구실 생산' 의뢰도 확인 전이면 수정 (취소·삭제는 신청자·주문 취합만). 서버 규칙: 연구소_신청수정_SQL.sql (12/29)
+  const sampleLabEditor = r => !!r && sampleCan('view') && !sampleCan('collect') && !(sampleCan('request') && sampleIsMine(r)) && r.status === '신청' && !sampleLabLocked(r)
+    && !!window.labMyLevel && ['edit', 'admin'].includes(window.labMyLevel()) && !!window.labHasLab && window.labHasLab(r);
 
   // ── 신청 내역 ──
   function sampleCanEditRow(r){
@@ -22822,7 +22828,7 @@ ALTER TABLE sample_requests ADD COLUMN IF NOT EXISTS production_method text;`;
     if(sampleCan('collect') && r.status === '확인' && !sampleLabLocked(r)) a.push({ label: '확인 취소', short: '확인취소', cls: 'btn-ghost', fn: () => sampleSetStatus(r,
       { status: '신청', confirmed_by_id: null, confirmed_by_name: null, confirmed_at: null },
       `샘플 신청 확인 취소: ${r.requester_name} ${sampleFmtShip(r.ship_at)}`, '확인을 취소했습니다') });
-    if(sampleCanEditRow(r)) a.push({ label: '수정', short: '수정', cls: 'btn-ghost', fn: () => sampleStartEdit(r) });
+    if(sampleCanEditRow(r) || sampleLabEditor(r)) a.push({ label: '수정', short: '수정', cls: 'btn-ghost', fn: () => sampleStartEdit(r) });
     if(sampleCan('request') && (sampleCan('collect') || sampleIsMine(r))) a.push({ label: '복사', short: '복사', cls: 'btn-ghost', fn: () => sampleStartCopy(r) });
     if(sampleCanEditRow(r)) a.push({ label: '신청 취소', short: '취소', cls: 'btn-danger', fn: () => {
       if(!confirm('이 샘플 신청을 취소할까요?')) return;
@@ -30103,7 +30109,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
             const names = window.labLevelNames || { none: '차단', view: '보기', edit: '담당', admin: '연구소 관리자' };
             const cur = labLevels[String(u.id)] || 'none', sel = document.createElement('select');
             ['none', 'view', 'edit', 'admin'].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = names[v]; if(v === cur) o.selected = true; sel.appendChild(o); });
-            sel.title = '보기: 의뢰 목록만 · 담당: 접수·제작 완료 · 연구소 관리자: 연구소 권한 부여';
+            sel.title = '보기: 의뢰 목록만 · 담당: 접수·제작 완료, 다른 사람의 연구실 생산 샘플 수정(확인 전) · 연구소 관리자: 연구소 권한 부여';
             sel.addEventListener('change', async () => {
               sel.disabled = true;
               try{ await window.labSetLevel(u.id, sel.value, u.display_name || u.username); }
