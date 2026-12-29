@@ -32,6 +32,13 @@ const SLOT_CACHE_SEC = 300;           // 고정 주소 캐시 시간(초): 교�
 const BLANK_GIF = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), c => c.charCodeAt(0));
 const FILE_RE = /^[a-z0-9][a-z0-9._-]{0,80}\.(jpg|jpeg|png|webp|gif)$/;
 
+// 예전 파일 주소(/i/p/…)로 이미 여러 마켓에 붙여넣은 상세페이지: 예전 주소로 들어와도 지금 1번 이미지를 보냄 (12/29 배송안내)
+//  이미지가 1장인 상세페이지만 넣을 것 (여러 장이면 몇 번째 이미지인지 알 수 없음)
+//  고정 주소(/s/)가 생긴 11/12 전에 올린 파일만 대상 — 파일 이름 앞 8자리가 올린 시각(36진수). 그 뒤에 올린 파일은 편집 화면이 쓰므로 그대로 보냄
+const FOLLOW_IDS = new Set(['20261110-5s510p']);
+const FOLLOW_BEFORE = Date.parse('2026-11-12T12:00:00+09:00');
+const followsSlot = (id, file) => FOLLOW_IDS.has(id) && /^[a-z0-9]{8,14}-\d+\./.test(file) && parseInt(file.slice(0, 8), 36) < FOLLOW_BEFORE;
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
@@ -280,6 +287,7 @@ export default {
         const key = path.slice(3);
         const m = key.match(/^p\/([^/]+)\/([^/]+)$/);
         if (!m || !ID_RE.test(m[1]) || !FILE_RE.test(m[2])) return new Response('Not found', { status: 404, headers: CORS });
+        if (followsSlot(m[1], m[2])) return serveSlot(request, m[1], 1, ctx, env, url.origin);
         return serveImage(request, key, ctx, env);
       }
 
