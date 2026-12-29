@@ -7433,6 +7433,15 @@ function mnShow(id, keepScroll) {
       if(gone.length){ try{ await piiBulkDelete(gone); gone.forEach(k => { delete piiSaved[k]; const m = /^tpl-pii:(\d{4}-\d{2}-\d{2}):(.+)$/.exec(k); if(m && piiStore[m[1]]) delete piiStore[m[1]][m[2]]; }); }catch(e){ /* 30일 뒤 서버가 지움 */ } }
     }
   }
+  // 아직 따로 저장하지 않은 받는 사람 정보가 있는 줄 (저장하는 동안 새로 들어온 줄)
+  function piiUnsaved(){
+    const cut = piiCutoff(), out = [];
+    Object.keys(thirdPartyLineItems || {}).forEach(d => {
+      const a = thirdPartyLineItems[d]; if(d < cut || !Array.isArray(a)) return;
+      a.forEach(l => { if(!piiScope(l) || !l.id || l._piiFail) return; const src = l._real || (l._pii === 'mask' ? null : l); if(!src) return; const v = piiPick(src); if(piiHasAny(v) && piiSaved[PII_PRE + d + ':' + l.id] !== JSON.stringify(v)) out.push(l); });
+    });
+    return out;
+  }
   // 화면 표시: 권한자도 👁 보기를 누르기 전에는 가린 값
   function piiShow(l, f){
     const v = String((l && l[f]) || '');
@@ -8117,6 +8126,8 @@ function mnShow(id, keepScroll) {
         if(lMap.has(k)){ const lo = lMap.get(k), lj = piiJ(lo);
           // 받는 사람 정보만 고친 줄(저장 JSON에 안 보임)은 서버 줄에 내 값을 얹음
           if(lj === bj && lo._pii === 'real' && piiScope(sl) && JSON.stringify(piiPick(lo)) !== JSON.stringify(piiPick(sl))){ Object.assign(sl, piiPick(lo)); sl._pii = 'real'; delete sl._real; }
+          // 방금 넣어 아직 표시(_pii)가 없는 줄, 가린 값만 보이는 직원이 넣은 줄도 서버 줄이 비어 있으면 내 값을 지킴
+          else if(lj === bj && piiScope(sl) && !piiHasAny(piiPick(sl)) && (lo._real || (lo._pii !== 'mask' && piiHasAny(piiPick(lo))))){ Object.assign(sl, lo._real || piiPick(lo)); delete sl._pii; delete sl._real; piiApply(sl, d); }
           out.push(lj !== bj ? lo : sl); if(lj === bj && lj !== sj) got = true; }
         else if(bj === undefined){ out.push(sl); got = true; }   // 다른 직원이 새로 넣은 줄
         else if(bj !== sj){ out.push(sl); got = true; }          // 내가 삭제했지만 그 사이 다른 직원이 수정한 줄 → 살림
@@ -8308,7 +8319,8 @@ function mnShow(id, keepScroll) {
       let blocked = [];
       if(!allow){ await prodCloseRefresh(); blocked = kvCloseLines(srv); if(blocked.length) got = true; }
       piiApplyAll();
-      try{ await piiSync(); }catch(e){ console.error('개인정보 저장', e); }   // 받는 사람 정보는 따로 저장한 뒤 주문 줄에서 뺌
+      // 저장하는 동안 다른 파일을 불러와 새 줄이 생기면 그 줄의 정보까지 저장한 뒤 주문 줄에서 뺌. 끝까지 못 하면 줄에 남겨 둠 (12/29: 여러 파일을 이어서 불러올 때 받는 분 정보만 사라지던 오류)
+      try{ for(let i = 0; i < 6; i++){ await piiSync(); if(!piiUnsaved().length) break; } piiUnsaved().forEach(l => { l._piiFail = true; }); }catch(e){ console.error('개인정보 저장', e); }   // 받는 사람 정보는 따로 저장한 뒤 주문 줄에서 뺌
       try{ const js = JSON.stringify(thirdPartyLineItems, piiReplacer), sn = kvSnapList(thirdPartyLineItems); await window.storage.set('thirdparty-lineitems', js, true); kvMergeBase.lines = sn; }catch(e){ console.error(e); }   // 기준 = 보낸 내용 (위 발주와 같음)
       if(got){ try{ renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ /* 화면 갱신은 부가 */ } }
       if(blocked.length) kvCloseToast(blocked);
@@ -15812,7 +15824,7 @@ function mnShow(id, keepScroll) {
   }
   // 택배사 발주서를 받기 전: 받는 분이 비었거나 취소된 주문이 들어 있으면 물어봄
   function tplCancelGuard(rows){
-    const nr = new Map(); rows.forEach(l => { if(l && l.orderNo && !l.sampleKey && !l.ppId && (!String(l.recipientName || '').trim() || !String(l.address || '').trim())) nr.set(l.company + '|' + l.orderNo, `${l.company} ${l.orderNo}`); });
+    const nr = new Map(); rows.forEach(l => { const no = l && (l.orderNo || l.internalOrderNo || l.id); if(l && !l.sampleKey && !l.ppId && (!String(l.recipientName || '').trim() || !String(l.address || '').trim())) nr.set(l.company + '|' + no, `${l.company} ${no}`); });
     if(nr.size && !confirm(`⚠ 받는 분 이름이나 주소가 빈 주문 ${nr.size}건이 들어 있습니다.\n\n${[...nr.values()].slice(0, 8).join('\n')}${nr.size > 8 ? '\n…' : ''}\n\n이대로 보내면 배송할 수 없습니다. [취소]를 누르고 정보가 채워진 뒤 다시 받아 주세요.\n그래도 이대로 받을까요?`)) return false;
     const s = new Map(); rows.forEach(l => { const x = mkcOf(l); if(x) s.set(tplHoldKey(l), `${l.company} ${x.no} · ${mkcWhat(x)}`); });
     return !s.size || confirm(`🚫 마켓에서 취소된 주문 ${s.size}건이 들어 있습니다.\n\n${[...s.values()].slice(0, 8).join('\n')}${s.size > 8 ? '\n…' : ''}\n\n[취소]를 누르고 위 빨간 목록에서 먼저 처리하는 것이 좋습니다.\n그래도 이대로 받을까요?`);
