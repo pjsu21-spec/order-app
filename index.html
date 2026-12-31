@@ -1823,13 +1823,14 @@
       <div id="opt-unparsed-note" style="display:none;margin:4px 0 8px;padding:8px 10px;border-radius:8px;background:#fff7e6;border:1px solid #fcd34d;font-size:13px;line-height:1.6;"></div>
       <div id="tpl-cx-box" style="display:none;"></div>
       <div id="tpl-hold-box" style="display:none;"></div>
+      <div id="ds-box" style="display:none;"></div>
       <h3>품목별 합계</h3>
       <div id="agg-3pl-check" style="display:none;"></div>
       <div id="agg-3pl-summary-wrap" style="overflow-x:auto;"></div>
-      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-find-btn" title="주문번호로 어느 날짜 발주서에 있는지 찾고, 발주서에서 빠진 API 주문을 되살립니다">🔎 주문 찾기</button> <button type="button" class="btn-ghost small-btn" id="tpl-hold-log-btn" title="발송 보류했던 주문을 언제 누가 발송·취소로 처리했는지 봅니다">⏸ 보류 기록</button> <button type="button" class="btn-ghost small-btn" id="tpl-move-btn" title="택배가 쉬는 날처럼 이 날짜 주문을 한꺼번에 다른 발송 날짜로 옮깁니다 (업체별로 고를 수 있음)">📅 발송 날짜 일괄 옮기기</button> <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button> <button type="button" class="btn-ghost small-btn" id="tpl-cp-inv-btn" title="이 날짜 API로 연결된 마켓(쿠팡 · 홈쇼핑모아 · 그립 · 토스쇼핑) 주문의 운송장번호를 마켓에 등록(발송 처리)합니다 — 사무실 PC 마켓 연동 프로그램이 1분 안에 보냅니다">🚚 마켓에 송장 보내기</button></h3>
+      <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">개별 주문(택배) 리스트 <button type="button" class="btn-ghost small-btn" id="tpl-find-btn" title="주문번호로 어느 날짜 발주서에 있는지 찾고, 발주서에서 빠진 API 주문을 되살립니다">🔎 주문 찾기</button> <button type="button" class="btn-ghost small-btn" id="tpl-hold-log-btn" title="발송 보류했던 주문을 언제 누가 발송·취소로 처리했는지 봅니다">⏸ 보류 기록</button> <button type="button" class="btn-ghost small-btn" id="tpl-move-btn" title="택배가 쉬는 날처럼 이 날짜 주문을 한꺼번에 다른 발송 날짜로 옮깁니다 (업체별로 고를 수 있음)">📅 발송 날짜 일괄 옮기기</button> <button type="button" class="btn-ghost small-btn" id="tpl-resend-btn" title="택배 사고 등으로 예전 주문을 다시 보낼 때: 예전 날짜 주문을 골라 이 날짜 3PL 발주서에 넣습니다 (업체 주문번호 = 재발송, 매출·명세서엔 다시 안 잡힘)">🔁 재발송 추가</button> <button type="button" class="btn-ghost small-btn" id="ds-set-btn" title="감귤처럼 산지에서 바로 보내는 품목과 직송 업체를 정합니다. 정한 품목은 제이엠 발주서 · 생산 · 재고에서 빠지고 직송 발주서로 따로 나갑니다">🚜 산지 직송 설정</button> <button type="button" class="btn-ghost small-btn" id="tpl-cp-inv-btn" title="이 날짜 API로 연결된 마켓(쿠팡 · 홈쇼핑모아 · 그립 · 토스쇼핑) 주문의 운송장번호를 마켓에 등록(발송 처리)합니다 — 사무실 PC 마켓 연동 프로그램이 1분 안에 보냅니다">🚚 마켓에 송장 보내기</button></h3>
       <div id="pii-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;"></div>
       <div id="pp-miss-bar" class="row" style="margin:4px 0;display:none;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--hover);font-size:13px;"></div>
-      <div class="row" id="tpl-sort-bar" style="display:none;margin:4px 0 8px;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;"><label>보기 <select id="tpl-sort" title="화면에 보이는 순서만 바뀝니다. 택배사 발주서 순서는 그대로입니다"><option value="">등록한 순서</option><option value="co">업체별로 묶기 (가나다순)</option></select></label><span class="sub" id="tpl-sort-info" style="margin:0;"></span></div>
+      <div class="row" id="tpl-sort-bar" style="display:none;margin:4px 0 8px;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;"><label>보기 <select id="tpl-sort" title="화면에 보이는 순서만 바뀝니다. 택배사 발주서 순서는 그대로입니다"><option value="">등록한 순서</option><option value="co">업체별로 묶기 (가나다순)</option></select></label><label style="display:none;">출고처 <select id="tpl-src" title="제이엠으로 나가는 주문과 산지 직송 주문을 나눠 봅니다"></select></label><span class="sub" id="tpl-sort-info" style="margin:0;"></span></div>
       <div id="agg-3pl-detail-wrap" class="tbl-scroll"></div>
       <div class="row" id="detail-bulk-bar" style="display:none;">
         <button class="btn-ghost small-btn" id="detail-bulk-hold-btn" title="배송 불가·지연 안내 중인 주문을 이 날짜 집계에서 빼고 발송 보류 목록에 둡니다">⏸ 선택 건 발송 보류</button>
@@ -1861,6 +1862,7 @@
         <input type="file" id="tracking-file-input" accept=".xlsx,.xls,.csv" style="display:none;">
       </div>
       <div id="tracking-mapping-wrap" style="margin-top:12px; display:none;">
+        <div id="tracking-src-box" style="display:none;margin:0 0 8px;font-size:13px;"><label><b>이 송장의 출고처</b> <select id="tracking-src"><option value="">제이엠(3PL)</option></select></label> <span class="sub" style="margin:0;">고른 출고처의 주문에만 운송장번호를 넣습니다</span></div>
         <div class="row" style="margin-top:0; flex-wrap:wrap; gap:6px;">
           <label style="font-size:13px;">업체 주문번호 열 :</label>
           <select id="tracking-orderno-col"></select>
@@ -3673,6 +3675,12 @@
 <p>마켓에서 취소된 주문이 발주서에 있으면 3PL 출고 집계 위쪽에 <b>빨간 목록</b>으로 나옵니다. 자동으로 지우지 않으니 확인하고 <span class="mn-b">취소 처리</span>를 누르세요. 일부만 취소된 주문은 판매자센터에서 <b>남은 수량</b>을 확인하고 <span class="mn-b">수량 수정</span>으로 맞춘 뒤 <span class="mn-b">확인함</span>을 누릅니다. 연동 프로그램이 약 10분마다 확인하므로 택배사 발주서를 받기 직전에 한 번 더 보세요.</p>
 <p>개별 주문 줄의 <span class="mn-b">⚙ 관리</span>에서 마켓 상태 확인, 수량·받는 분 수정, 발송일 변경, 발송 보류, 취소 처리, 삭제를 할 수 있고 누가 바꿨는지 기록이 남습니다. 마켓의 취소 승인과 환불은 판매자센터에서 해 주세요.</p>
 <p>발주서에서 지웠는데 받은 발주서에 <span class="mn-b">↩ 다시 받기</span>로 남는 주문은 그 버튼을 눌러 <span class="mn-b">목록에서 삭제</span>할 수 있습니다.</p>
+</details>
+
+<details><summary>산지 직송 (감귤처럼 다른 업체가 바로 보내는 품목)</summary>
+<p>3PL 출고 집계의 <span class="mn-b">🚜 산지 직송 설정</span>에서 직송 업체 이름과 택배사, 품목을 정합니다. 적용 시작 날짜부터 그 품목의 온라인 주문은 <b>제이엠 발주서 · 생산 · 재고 · 택배비 건수에서 빠지고</b> 위쪽 <b>산지 직송</b> 칸에 모입니다. 주문을 불러오는 방법과 매출은 그대로입니다.</p>
+<p><span class="mn-b">직송 발주서 다운로드</span> 또는 카톡 공유로 업체에 보내고, 운송장번호가 채워진 파일을 받으면 <span class="mn-b">🚚 직송 송장 올리기</span>로 올려 매칭합니다. 파일의 <b>이 송장의 출고처</b>가 맞는지 확인하세요. 마켓에는 <span class="mn-b">🚚 마켓에 송장 보내기</span>를 누르면 그 업체의 택배사로 등록됩니다.</p>
+<p>한 주문에 제이엠 품목과 직송 품목이 함께 있으면 송장이 두 개라 자동으로 보내지 않습니다. 판매자센터에서 상품별로 직접 등록해 주세요. <span class="mn-b">📊 월별 수량</span>에서 업체 정산용 엑셀을 받을 수 있습니다.</p>
 </details>
 
 <details><summary>생산 근무일과 택배 휴무일 따로 지정</summary>
@@ -7278,7 +7286,7 @@ function mnShow(id, keepScroll) {
     Object.keys(thirdPartyLineItems).filter(k => k.startsWith(monthKey)).sort().forEach(dk => {
       const groups = new Map();   // key -> { co, qty, est }
       (thirdPartyLineItems[dk] || []).forEach(r => {
-        if(!r || !r.company || isResendLine(r)) return;   // 재발송 택배 제외 (원래 발주 날짜에서 셈)
+        if(!r || !r.company || isResendLine(r) || dsOf(r, dk)) return;   // 재발송 · 산지 직송 택배 제외 (원래 발주 날짜에서 셈)
         const tn = String(r.trackingNo || '').trim();
         const key = tn ? r.company + '__T__' + tn : r.company + '__O__' + (r.orderNo || r.internalOrderNo || r.id) + '|' + (r.recipientName || '') + '|' + (r.boxIndex || 1);
         const g = groups.get(key) || { co: r.company, qty: 0, est: !tn };
@@ -7561,6 +7569,56 @@ function mnShow(id, keepScroll) {
   let parsedQueue = null;          // 여러 업체 메시지: { list: [parsed…], idx, date, dateKey, st: ['wait'|'done'|'skip'|'part'], added: [] }
   let agg3plOpen = false;           // 전체 집계표에서 3PL 업체를 펼쳐 보는 중인지 (기본: 한 줄로 접힘)
   let currentDateKey = '';
+  // ══════════════════ 🚜 산지 직송 (12/30) ══════════════════
+  //  품목마다 출고처(직송 업체)를 정해 두면 그 품목의 3PL 개별 주문 줄은 제이엠 발주서·생산·재고·택배비 건수에서 빠지고 직송 업체 발주서로 따로 나감.
+  //  주문 줄(thirdPartyLineItems)과 발주 수량(ordersByDate)은 그대로 → 매출·취소 확인·발송 보류·마켓 송장 보내기는 예전과 같음
+  //  kv 'direct-ship' = { vendors: [{ id, name, cour, off }], items: { 품목id: [{ from: 적용 시작 날짜, v: 업체id | '' }] } } — 날짜별이라 나중에 바꿔도 지난 날짜는 그대로
+  const DS_KEY = 'direct-ship', DS_COUR = { CJGLS: 'CJ대한통운', LOTTE: '롯데택배', HANJIN: '한진택배', EPOST: '우체국택배', LOGEN: '로젠택배', KDEXP: '경동택배' };
+  let DS = { vendors: [], items: {} }, dsErr = false, dsView = '', dsTrkForce = '', dsTrkTouched = false;
+  const dsPlain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  function dsSet(v){
+    const o = { vendors: [], items: {} };
+    if(dsPlain(v)){
+      (Array.isArray(v.vendors) ? v.vendors : []).forEach(x => { if(x && x.id && x.name) o.vendors.push({ id: String(x.id), name: String(x.name), cour: DS_COUR[x.cour] ? x.cour : '', ...(x.off ? { off: true } : {}) }); });
+      Object.entries(dsPlain(v.items) ? v.items : {}).forEach(([id, h]) => { const a = (Array.isArray(h) ? h : []).filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.from)).sort((p, q) => p.from.localeCompare(q.from)); if(a.length) o.items[id] = a; });
+    }
+    DS = o;
+  }
+  // 서버의 최신 설정으로. 못 읽으면 예전 설정을 그대로 두고 dsErr 로 표시 (제이엠 발주서에 직송 주문이 섞여 나가지 않게 내려받기를 막음)
+  async function dsLoad(){
+    const was = JSON.stringify(DS);
+    try{ dsSet(await kvReadJson(DS_KEY)); dsErr = false; }catch(e){ console.error('산지 직송 설정', e); dsErr = true; }
+    return was !== JSON.stringify(DS);
+  }
+  async function dsFresh(){
+    if(await dsLoad()) dsRedraw();
+    if(dsErr) try{ dsRender(); }catch(e){ /* 경고 표시는 부가 */ }
+    if(dsErr) toast('산지 직송 설정을 서버에서 읽지 못했습니다 — 직송 주문이 섞일 수 있어 멈췄습니다. 인터넷 연결을 확인하고 다시 눌러 주세요', { error: true });
+    return !dsErr;
+  }
+  function dsRedraw(){ try{ renderAggTable(); renderThirdPartyAggTable(); renderThirdPartyLineItems(); renderDeliveryCount(); }catch(e){ console.error(e); } }
+  const dsActive = () => DS.vendors.filter(v => !v.off);
+  const dsName = id => (DS.vendors.find(v => v.id === id) || {}).name || '';
+  function dsVendor(itemId, dk){   // 그 날짜의 출고처 업체 id ('' = 우리 · 제이엠)
+    const h = itemId && DS.items[itemId]; if(!h) return '';
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(dk || '') ? dk : currentDateKey; let v = '';
+    h.forEach(e => { if(e.from <= d) v = e.v || ''; });
+    return v && DS.vendors.some(x => x.id === v) ? v : '';
+  }
+  const dsOf = (l, dk) => l ? dsVendor(l.itemId, dk) : '';
+  // 그 날짜 직송 줄의 업체별 품목 수량 (샘플 줄은 발주 수량에 없으므로 뺌, 재발송 줄은 포함)
+  function dsDayQty(dk){
+    const m = {}; if(!Object.keys(DS.items).length) return m;
+    (thirdPartyLineItems[dk] || []).forEach(l => { if(!l || l.sampleKey || !l.company || !dsOf(l, dk)) return; const c = m[l.company] || (m[l.company] = {}); c[l.itemId] = Math.round(((c[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
+    return m;
+  }
+  // { 업체: { 품목id: 팩 } } 에서 직송 수량을 뺀 것 (뺄 것이 없으면 그대로 돌려줌, 원래 자료는 바꾸지 않음)
+  function dsStrip(map, dk){
+    const q = dsDayQty(dk), ks = Object.keys(q).filter(c => map && map[c]); if(!ks.length) return map;
+    const out = Object.assign({}, map);
+    ks.forEach(c => { const co = Object.assign({}, out[c]); Object.entries(q[c]).forEach(([id, n]) => { const v = Math.round(((Number(co[id]) || 0) - n) * 100) / 100; if(v > 0) co[id] = v; else delete co[id]; }); out[c] = co; });
+    return out;
+  }
   let uploadedSheetData = null;
   let uploadedTrackingData = null;
 
@@ -7680,6 +7738,7 @@ function mnShow(id, keepScroll) {
         (r.items || []).forEach(i => {
           if(sampleItemPm(r, i) !== '생산본부 생산') return;
           const p = Number(i.packs) || 0; if(!p || !i.skuId) return;
+          if(/택배/.test(r.ship_method || '') && dsVendor(i.skuId, sd)) return;   // 산지 직송 택배 샘플
           const pd = sampleItemProdDay(r, i);
           add(pd, 'prod', i.skuId, p); add(sd, 'ship', i.skuId, p);
           if(pd < sd){   // 미리 생산한 샘플: 재고 이월에서는 생산일에 빠지고(가용 재고에서 제외), 출고일까지 출고 대기
@@ -7798,7 +7857,7 @@ function mnShow(id, keepScroll) {
   const LOAD_STATE_KEYS = ['dictionary', 'companies', 'delivery-date', 'orders-by-date', 'thirdparty-lineitems', 'raw-materials', 'previous-stock',
     'raw-material-usage', 'company-categories', 'retention-months', 'internal-order-counters', 'uploaded-original-files', 'sender-info',
     'production-template-b64', 'sku-group-map', 'sku-column-map', 'tracking-col-mappings', 'ecount-settings', 'sales-by-date', 'delivery-fee-items',
-    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'online-option-codes', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close', 'kr-holidays', 'kr-holidays-work', 'courier-off', 'pp-prices'];
+    'delivery-courier-name', 'upload-fingerprints', 'dispatch-by-date', 'qc-sample-settings', 'qc-sample-adjust', 'online-products', 'online-option-codes', 'split-by-date', 'order-extras-by-date', 'company-class-tree', 'class-prices', 'prod-plan-close', 'kr-holidays', 'kr-holidays-work', 'courier-off', 'pp-prices', 'direct-ship'];
   // soft=true (화면에서 '새로고침'을 누른 경우): 서버 연결에 실패하면 예외를 던지고 화면의 현재 내용을 그대로 둠
   async function loadState(soft){
     if(window.storage.prefetch){
@@ -7928,6 +7987,7 @@ function mnShow(id, keepScroll) {
       skuColumnMap = scm ? JSON.parse(scm.value) : {};
     }catch(e){ skuColumnMap = {}; }
 
+    await dsLoad();   // 산지 직송 설정 (재고·집계 계산보다 먼저)
     try{
       const tcm = await window.storage.get('tracking-col-mappings', true);
       trackingColMappings = tcm ? JSON.parse(tcm.value) : {};
@@ -10174,10 +10234,10 @@ function mnShow(id, keepScroll) {
   function ordersPhys(dateKey){
     const rs = resendOf(dateKey), rk = Object.keys(rs);
     const base = ordersPhysBase(dateKey);
-    if(!rk.length) return base;
+    if(!rk.length) return dsStrip(base, dateKey);   // 산지 직송은 우리 생산·재고가 아님
     const out = Object.assign({}, base);
     rk.forEach(c => { const co = Object.assign({}, out[c] || {}); Object.entries(rs[c]).forEach(([id, q]) => { co[id] = Math.round(((Number(co[id]) || 0) + q) * 100) / 100; }); out[c] = co; });
-    return out;
+    return dsStrip(out, dateKey);
   }
   function ordersPhysBase(dateKey){
     const orders = ordersByDate[dateKey] || {}, ex = orderExtras[dateKey];
@@ -12413,7 +12473,7 @@ function mnShow(id, keepScroll) {
 
     // Count by unique tracking number per company, using TOTAL qty per tracking number
     // (e.g. 자몽 2팩 + 망고 2팩 with same tracking = 4팩 total = 극소, not 2×극소)
-    const trackingSet = buildTrackingSetByCompany(rows.filter(r=> r.trackingNo && r.trackingNo.trim() && !isResendLine(r)));   // 재발송 택배 제외 (원래 발주에서 잡힘)
+    const trackingSet = buildTrackingSetByCompany(rows.filter(r=> r.trackingNo && r.trackingNo.trim() && !isResendLine(r) && !dsOf(r)));   // 재발송 택배 제외 (원래 발주에서 잡힘) · 산지 직송 제외
 
     if(Object.keys(trackingSet).length === 0){
       wrap.innerHTML = '<div class="empty">운송장번호가 매칭된 주문이 없습니다. 5. 운송장번호 업로드를 먼저 진행해주세요.</div>';
@@ -13372,7 +13432,7 @@ function mnShow(id, keepScroll) {
     if(!body) return;
     const dk = currentDateKey;
     let pendSig = null; try{ pendSig = [preProdFor(dk), pendGroups(dk, null)]; }catch(e){ /* 표시용 */ }
-    const sig = JSON.stringify([dk, ordersByDate[dk], orderExtras[dk], dispatchByDate[dk], splitByDate[dk], previousStock[dk], aggSampleNow(), (shipPlanCache[dk] || {}).rows, pgHeadCache, boardSaved && boardSaved.rev, qcAdjust[dk], pendSig]);
+    const sig = JSON.stringify([dk, ordersByDate[dk], orderExtras[dk], dispatchByDate[dk], splitByDate[dk], previousStock[dk], aggSampleNow(), (shipPlanCache[dk] || {}).rows, pgHeadCache, boardSaved && boardSaved.rev, qcAdjust[dk], pendSig, dsDayQty(dk)]);
     if(!force && sig === aggBoardSig) return;
     if(aggBoardBusy){ aggBoardAgain = true; return; }
     { const ae = document.activeElement; if(ae && ae.tagName === 'INPUT' && body.contains(ae)){ aggBoardSchedule(); return; } }   // 칸을 수정하는 중이면 나중에
@@ -14033,11 +14093,12 @@ function mnShow(id, keepScroll) {
     const filtered = {};
     threePlNames.forEach(name=>{ if(orders[name]) filtered[name] = orders[name]; });
     // 샘플 택배 발송 → 3PL 개별 주문으로 들어간 줄도 합계에 (업체명 '다름달음(샘플)')
-    { const sm = {}; (currentLineItems() || []).filter(l => l && l.sampleKey && l.itemId).forEach(l => { sm[l.itemId] = Math.round(((sm[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
+    { const sm = {}; (currentLineItems() || []).filter(l => l && l.sampleKey && l.itemId && !dsOf(l)).forEach(l => { sm[l.itemId] = Math.round(((sm[l.itemId] || 0) + (Number(l.qty) || 0)) * 100) / 100; });
       if(Object.keys(sm).length) filtered['다름달음(샘플)'] = sm; }
     // 재발송 줄: 따로 줄을 만들지 않고 그 업체 줄에 더함 (발주 수량엔 없고 실물만 나감)
     Object.entries(resendOf(currentDateKey)).forEach(([c, m]) => { const o = Object.assign({}, filtered[c] || {}); Object.entries(m).forEach(([id, q]) => { o[id] = Math.round(((Number(o[id]) || 0) + q) * 100) / 100; }); filtered[c] = o; });
     try{ tplCheckRender(orders, threePlNames); }catch(e){ console.error(e); }
+    { const st = dsStrip(filtered, currentDateKey); Object.keys(filtered).forEach(c => { if(st[c] !== filtered[c]){ if(Object.keys(st[c]).some(k => k !== '_meta' && Number(st[c][k]) > 0)) filtered[c] = st[c]; else delete filtered[c]; } }); }   // 산지 직송은 제이엠 합계에서 뺌
     const table = buildReadonlyAggTable(filtered, '택배 출고 합계', { boxRow: true });
     if(!table){
       wrap.innerHTML = '<div class="empty">3PL 업체 중 아직 확정된 발주가 없습니다.</div>';
@@ -14163,10 +14224,11 @@ function mnShow(id, keepScroll) {
     try{ ppMissingBar(); }catch(e){ /* 개인구매 알림은 부가 */ }
     const wrap = document.getElementById('agg-3pl-detail-wrap');
     try{ tplHoldRender(); mkcRender(); }catch(e){ console.error(e); }
+    try{ dsRender(); }catch(e){ console.error(e); }
     const rows = currentLineItems();
     piiRenderBar(rows); piiRenderMigrate();
     const byCo = tplSortCo(), sortBar = document.getElementById('tpl-sort-bar');
-    if(sortBar){ sortBar.style.display = rows.length ? 'flex' : 'none'; document.getElementById('tpl-sort').value = byCo ? 'co' : ''; document.getElementById('tpl-sort-info').textContent = `업체 ${new Set(rows.map(r => r.company || '')).size}곳 · 주문 ${new Set(rows.map(tplHoldKey)).size}건`; }
+    if(sortBar){ sortBar.style.display = rows.length ? 'flex' : 'none'; document.getElementById('tpl-sort').value = byCo ? 'co' : ''; document.getElementById('tpl-sort-info').textContent = `업체 ${new Set(rows.map(r => r.company || '')).size}곳 · 주문 ${new Set(rows.map(tplHoldKey)).size}건${dsView ? ` · 지금은 ${dsView === '_jm' ? '제이엠' : dsName(dsView)} 주문만 보는 중` : ''}`; }
     if(rows.length === 0){
       wrap.innerHTML = '<div class="empty">아직 등록된 온라인 주문(3PL) 개별 건이 없습니다. 위에서 온라인 주문 엑셀을 업로드해주세요.</div>';
       document.getElementById('detail-bulk-bar').style.display = 'none';
@@ -14193,7 +14255,7 @@ function mnShow(id, keepScroll) {
     // Build total-qty per tracking number so box size reflects the full shipment, not just one row
     const trackingTotalMap = buildTrackingTotalMap(rows.filter(r=>r.trackingNo&&r.trackingNo.trim()));
     // 한 고객(업체+받는 분+연락처+주소)에게 가는 박스 수: 운송장번호가 있으면 운송장 수, 없으면 택배사 발주서의 받는 분 이름(여러 박스면 '박준수1', '박준수2'처럼 따로) 수
-    const custKey = r => [r.company, r.recipientName, r.recipientPhone, r.address].join('|');
+    const custKey = r => [r.company, r.recipientName, r.recipientPhone, r.address, dsOf(r)].join('|');
     const custBoxes = new Map();
     rows.forEach(r => { const k = custKey(r); const s = custBoxes.get(k) || new Set(); s.add(r.trackingNo && r.trackingNo.trim() ? 't:' + r.trackingNo.trim() : 'n:' + tplBoxNo(r)); custBoxes.set(k, s); });
     const multiCust = [];
@@ -14223,9 +14285,10 @@ function mnShow(id, keepScroll) {
     const tbody = document.createElement('tbody');
     // 품목 선택 칸: 줄마다 전체 품목 목록을 미리 만들면(줄 수 × 품목 수) 다시 그릴 때마다 느려서, 지금 품목 하나만 넣어 두고 누를 때 목록을 채움 (12/22)
     const itemOptsHtml = dict.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
-    const viewRows = byCo ? rows.slice().sort((a, b) => String(a.company || '').localeCompare(String(b.company || ''), 'ko')) : rows;   // 같은 업체 안에서는 등록한 순서 그대로
+    const srcRows = dsView ? rows.filter(r => dsView === '_jm' ? !dsOf(r) : dsOf(r) === dsView) : rows;   // 출고처 골라 보기
+    const viewRows = byCo ? srcRows.slice().sort((a, b) => String(a.company || '').localeCompare(String(b.company || ''), 'ko')) : srcRows;   // 같은 업체 안에서는 등록한 순서 그대로
     const coSum = new Map();
-    if(byCo) rows.forEach(r => { const c = r.company || '', s = coSum.get(c) || { ks: new Set(), q: 0 }; s.ks.add(tplHoldKey(r)); s.q += Number(r.qty) || 0; coSum.set(c, s); });
+    if(byCo) srcRows.forEach(r => { const c = r.company || '', s = coSum.get(c) || { ks: new Set(), q: 0 }; s.ks.add(tplHoldKey(r)); s.q += Number(r.qty) || 0; coSum.set(c, s); });
     let lastCo = null;
     viewRows.forEach((r)=>{
       if(byCo && (r.company || '') !== lastCo){
@@ -14283,6 +14346,7 @@ function mnShow(id, keepScroll) {
       tr.appendChild(addrTd);
 
       const itemTd = document.createElement('td');
+      { const dv = dsOf(r); if(dv) itemTd.insertAdjacentHTML('beforeend', `<div style="font-size:11px;font-weight:700;color:#4d7c0f;" title="제이엠 발주서에는 들어가지 않고 직송 발주서로 나갑니다">🚜 직송 · ${escapeHtml(dsName(dv))}</div>`); }
       const itemSel = document.createElement('select');
       const noneOpt = document.createElement('option');
       noneOpt.value = ''; noneOpt.textContent = '⚠ 미매칭 · ' + (r.itemNameRaw || '');   // 칸이 좁아 뒤가 잘리므로 표시를 앞에 (12/29)
@@ -14516,7 +14580,7 @@ function mnShow(id, keepScroll) {
   //  번호는 그날 3PL 개별 주문 전체 기준 (선택 건만 받는 추가 발주서도 같은 번호)
   function tplRecipientLabel(r){
     const ck = x => [x.company, x.recipientName, x.recipientPhone, x.address].join('|'), me = ck(r);
-    const pool = (currentLineItems() || []).filter(x => x && ck(x) === me);
+    const src = dsOf(r), pool = (currentLineItems() || []).filter(x => x && ck(x) === me && dsOf(x) === src);   // 직송과 제이엠은 박스 번호를 따로 매김
     if(!pool.includes(r)) pool.push(r);
     const nos = [...new Set(pool.map(tplBoxNo))].sort((a, b) => a - b);
     return nos.length > 1 ? `${r.recipientName}${nos.indexOf(tplBoxNo(r)) + 1}` : r.recipientName;
@@ -15949,6 +16013,7 @@ function mnShow(id, keepScroll) {
   const CP_COURIER = { code: 'CJGLS', name: 'CJ대한통운' };
   async function cpInvDialog(){
     if(window.accessLevel('order') !== 'full' || !window.piiCan()){ toast('발주자동화 전체 권한과 3PL 개인정보 권한이 있어야 송장을 보낼 수 있습니다'); return; }
+    if(!(await dsFresh())) return;
     const dk = currentDateKey, coMk = new Map();
     try{ const cfg = (await kvReadJson('market-api')) || {}; Object.keys(API_MARKETS).forEach(mk => { apiCoSaved[mk] = (cfg[mk] || {}).co || ''; }); }catch(e){}
     Object.entries(API_MARKETS).forEach(([mk, M]) => { const n = apiCoOf(mk); if(n && !coMk.has(n)) coMk.set(n, mk); });
@@ -15958,7 +16023,7 @@ function mnShow(id, keepScroll) {
       if(!l || !coMk.has(l.company) || isResendLine(l)) return;
       const no = String(l.orderNo || '').trim(); if(!no) return;
       const mk = coMk.get(l.company), k = mk + '|' + no;
-      const x = g.get(k) || { no, mk, tr: [], l }; const t = String(l.trackingNo || '').trim(); if(t && !x.tr.includes(t)) x.tr.push(t); g.set(k, x);
+      const x = g.get(k) || { no, mk, tr: [], l, src: new Set() }; x.src.add(dsOf(l)); const t = String(l.trackingNo || '').trim(); if(t && !x.tr.includes(t)) x.tr.push(t); g.set(k, x);
     });
     if(!g.size){ toast(`${shortDate(dk)} ${[...coMk.keys()].join(' · ')} 개별 주문(주문번호 있는 줄)이 없습니다`); return; }
     const mks = [...new Set([...g.values()].map(x => x.mk))];
@@ -15976,32 +16041,36 @@ function mnShow(id, keepScroll) {
     const byNo = new Map(); mo.forEach(m => { const k = m.market + '|' + m.order_id, a = byNo.get(k) || []; a.push(m); byNo.set(k, a); });
     const rows = [...g.values()].sort((p, q) => mks.indexOf(p.mk) - mks.indexOf(q.mk)).map(x => {
       const ms = byNo.get(x.mk + '|' + x.no) || [], tr = x.tr[0] || '', site = (API_MARKETS[x.mk] || {}).site || '판매자센터';
+      const dv = x.src.size === 1 ? DS.vendors.find(v => v.id === [...x.src][0]) : null, cour = dv ? { code: dv.cour, name: DS_COUR[dv.cour] || '' } : CP_COURIER;
       let st = '', can = false;
       if(!tr) st = '운송장번호 없음';
       else if(!ms.length) st = `주문 보관함에 없음 (최근 3일 밖이거나 연동 전 주문 — ${site}에서 직접)`;
       else if(ms.every(m => m.inv_status === 'done' && m.inv_no === tr)) st = '✅ 보냄' + (ms[0].inv_at ? ' ' + new Date(ms[0].inv_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
       else if(ms.some(m => m.inv_status === 'wait' || m.inv_status === 'sending')) st = '⏳ 보내는 중';
+      else if(x.src.size > 1) st = `⚠ 제이엠과 산지 직송이 함께 있는 주문 — 송장이 두 개라 ${site}에서 상품별로 직접 등록해 주세요`;
+      else if(dv && !cour.code) st = `⚠ ${dv.name} 택배사 미지정 — 🚜 산지 직송 설정에서 골라 주세요`;
+      else if(dv && x.mk === 'coupang' && cour.code !== 'CJGLS') st = `⚠ 쿠팡은 CJ대한통운이 아닌 직송 송장을 아직 자동으로 보내지 않습니다 — ${site}에서 직접`;
       else if(ms.some(m => !['ACCEPT', 'INSTRUCT'].includes(m.status)) && !ms.some(m => m.inv_status === 'fail')) st = `이미 발송 처리됐거나 취소된 주문 (${site})`;
       else { can = true; st = ms.some(m => m.inv_status === 'fail') ? '⚠ 실패 — ' + (ms.find(m => m.inv_status === 'fail').inv_result || '') + ' (다시 보낼 수 있음)' : '보낼 것'; }
-      return { x, ms, tr, st, can };
+      return { x, ms, tr, st, can, cour };
     });
     const wrap = document.createElement('div');
     const stale = mks.filter(mk => { const b = beats[mk], t = b && b.at ? Date.parse(b.at) : 0; return !t || Date.now() - t > 30 * 60000; }).map(mk => API_MARKETS[mk].label);
     const canN = rows.filter(r => r.can).length, multi = mks.length > 1;
     const cnt = mks.map(mk => `${API_MARKETS[mk].label} ${rows.filter(r => r.x.mk === mk).length}건`).join(' · ');
-    wrap.innerHTML = `<div class="sub" style="margin:0 0 8px;">${shortDate(dk)} ${cnt} · 택배사 <b>${CP_COURIER.name}</b> · 한 주문에 운송장이 여러 개면 첫 번째만 보냅니다${stale.length ? ` · <span style="color:var(--danger,#c0392b);font-weight:700;">⚠ 연동 프로그램 응답 없음(${stale.join(' · ')}) — 사무실 PC에서 쿠팡연동.cmd 가 켜져 있어야 보내집니다</span>` : ''}</div>
+    wrap.innerHTML = `<div class="sub" style="margin:0 0 8px;">${shortDate(dk)} ${cnt} · 택배사 <b>${[...new Set(rows.map(r => r.cour.name).filter(Boolean))].map(escapeHtml).join(' · ')}</b> · 한 주문에 운송장이 여러 개면 첫 번째만 보냅니다${stale.length ? ` · <span style="color:var(--danger,#c0392b);font-weight:700;">⚠ 연동 프로그램 응답 없음(${stale.join(' · ')}) — 사무실 PC에서 쿠팡연동.cmd 가 켜져 있어야 보내집니다</span>` : ''}</div>
       <div style="overflow:auto;max-height:60vh;"><table class="mat-t" style="width:100%;"><thead><tr><th><input type="checkbox" data-cpi-all checked></th>${multi ? '<th>마켓</th>' : ''}<th>주문번호</th><th>받는 분</th><th>운송장번호</th><th>상태</th></tr></thead><tbody>${rows.map((r, i) => `<tr${r.can ? '' : ' style="opacity:.6"'}><td>${r.can ? `<input type="checkbox" data-cpi="${i}" checked>` : ''}</td>${multi ? `<td>${escapeHtml(API_MARKETS[r.x.mk].label)}</td>` : ''}<td>${escapeHtml(r.x.no)}</td><td>${escapeHtml(piiMaskName(r.x.l.recipientName || ''))}</td><td>${escapeHtml(r.tr || '-')}${r.x.tr.length > 1 ? ` <span class="sub" style="margin:0;">외 ${r.x.tr.length - 1}</span>` : ''}</td><td>${escapeHtml(r.st)}</td></tr>`).join('')}</tbody></table></div>`;
     const all = wrap.querySelector('[data-cpi-all]'); if(all) all.addEventListener('change', () => wrap.querySelectorAll('[data-cpi]').forEach(c => { c.checked = all.checked; }));
     pgModal('🚚 마켓에 송장 보내기', wrap, [{ text: '닫기', fn: c => c() }, ...(canN ? [{ text: `송장 보내기 (체크한 주문)`, primary: true, fn: async c => {
       const pick = [...wrap.querySelectorAll('[data-cpi]:checked')].map(el => rows[+el.dataset.cpi]).filter(Boolean);
       if(!pick.length){ toast('보낼 주문을 체크해 주세요'); return; }
       const per = [...new Set(pick.map(r => r.x.mk))].map(mk => `${API_MARKETS[mk].label} ${pick.filter(r => r.x.mk === mk).length}건`).join(' · ');
-      if(!confirm(`${per}의 운송장번호를 마켓에 등록(발송 처리)할까요?\n택배사: ${CP_COURIER.name}\n\n등록하면 마켓에서 배송중으로 바뀌고 고객에게 운송장이 안내됩니다.`)) return;
+      if(!confirm(`${per}의 운송장번호를 마켓에 등록(발송 처리)할까요?\n택배사: ${[...new Set(pick.map(r => r.cour.name))].map(n => `${n} ${pick.filter(r => r.cour.name === n).length}건`).join(' · ')}\n\n등록하면 마켓에서 배송중으로 바뀌고 고객에게 운송장이 안내됩니다.`)) return;
       let n = 0, fail = 0; const who = getStaffName() || ((window.currentUser || {}).display_name) || '';
       for(const r of pick){
         for(const m of r.ms){
           try{
-            const res = await fetch(`${SB_URL}/rest/v1/market_orders?id=eq.${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { ...sbHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ inv_no: r.tr, inv_courier: CP_COURIER.code, inv_status: 'wait', inv_by: who, inv_req_at: new Date().toISOString() }) });
+            const res = await fetch(`${SB_URL}/rest/v1/market_orders?id=eq.${encodeURIComponent(m.id)}`, { method: 'PATCH', headers: { ...sbHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ inv_no: r.tr, inv_courier: r.cour.code, inv_status: 'wait', inv_by: who, inv_req_at: new Date().toISOString() }) });
             if(!res.ok) throw new Error('HTTP ' + res.status); n++;
           }catch(e){ console.error(e); fail++; }
         }
@@ -16012,6 +16081,138 @@ function mnShow(id, keepScroll) {
     } }] : [])]);
   }
   { const b = document.getElementById('tpl-cp-inv-btn'); if(b) b.addEventListener('click', () => cpInvDialog().catch(e => { console.error(e); toast('송장 보내기 창을 열지 못했습니다'); })); }
+  // ── 🚜 산지 직송: 화면 · 발주서 · 설정 ──
+  const dsCan = () => window.accessLevel('order') === 'full';
+  function dsRender(){
+    const box = document.getElementById('ds-box'), sel = document.getElementById('tpl-src'); if(!box) return;
+    const all = currentLineItems().filter(Boolean), by = new Map(); all.forEach(l => { const v = dsOf(l); if(v){ if(!by.has(v)) by.set(v, []); by.get(v).push(l); } });
+    const vs = DS.vendors.filter(v => !v.off || by.has(v.id));
+    if(dsView && dsView !== '_jm' && !vs.some(v => v.id === dsView)) dsView = '';
+    if(sel){ sel.innerHTML = '<option value="">모두</option><option value="_jm">제이엠(3PL)만</option>' + vs.map(v => `<option value="${escapeHtml(v.id)}">🚜 ${escapeHtml(v.name)}만</option>`).join(''); sel.value = dsView; sel.parentElement.style.display = vs.length ? '' : 'none'; if(!vs.length) dsView = ''; }
+    if(!vs.length && !dsErr){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    const r2 = n => Math.round(n * 100) / 100;
+    box.style.cssText = 'margin:0 0 12px;padding:10px 12px;border:1px solid #65a30d;border-radius:8px;background:#f7fee7;font-size:13px;';
+    box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><b>🚜 산지 직송</b><span class="sub" style="margin:0;">제이엠 발주서 · 생산 · 재고에는 들어가지 않습니다. 매출에는 그대로 잡힙니다</span></div>`
+      + (dsErr ? '<div style="color:var(--danger,#c0392b);font-weight:700;margin-top:6px;">⚠ 직송 설정을 서버에서 읽지 못했습니다 — 화면을 새로고침해 주세요</div>' : '')
+      + vs.map(v => {
+        const ls = by.get(v.id) || [], g = new Map(); ls.forEach(l => { const k = tplHoldKey(l); g.set(k, g.get(k) !== false && !!String(l.trackingNo || '').trim()); });
+        const its = {}; ls.forEach(l => { its[l.itemId] = r2((its[l.itemId] || 0) + (Number(l.qty) || 0)); });
+        const ok = [...g.values()].filter(Boolean).length;
+        return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed #bef264;"><b>${escapeHtml(v.name)}</b>`
+          + (ls.length ? `<span>주문 <b>${g.size}건</b> · ${Object.entries(its).map(([id, n]) => `${escapeHtml(itemNameById(id))} <b>${n}</b>`).join(' · ')}</span><span style="font-weight:700;color:${ok === g.size ? 'var(--accent)' : '#b45309'};">송장 ${ok}/${g.size}</span>`
+            + `<button type="button" class="btn-primary small-btn" data-ds="xls" data-v="${escapeHtml(v.id)}">직송 발주서 다운로드 (.xls)</button><button type="button" class="btn-ghost small-btn" data-ds="share" data-v="${escapeHtml(v.id)}">📤 카톡 공유</button><button type="button" class="btn-ghost small-btn" data-ds="trk" data-v="${escapeHtml(v.id)}">🚚 직송 송장 올리기</button><button type="button" class="btn-ghost small-btn" data-ds="view" data-v="${escapeHtml(v.id)}">${dsView === v.id ? '모두 보기' : '이 주문만 보기'}</button>`
+            : '<span class="sub" style="margin:0;">이 날짜 주문 없음</span>')
+          + `<button type="button" class="btn-ghost small-btn" data-ds="sum" data-v="${escapeHtml(v.id)}">📊 월별 수량</button>`
+          + (v.cour ? '' : '<span style="color:#b45309;font-weight:700;">⚠ 택배사 미지정 — 마켓에 송장을 보내려면 설정에서 골라 주세요</span>') + '</div>';
+      }).join('');
+    box.style.display = 'block';
+    box.querySelectorAll('[data-ds]').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.v, a = b.dataset.ds;
+      if(a === 'xls' || a === 'share') dsExport(v, a === 'share').catch(e => { console.error(e); toast('직송 발주서를 만들지 못했습니다', { error: true }); });
+      else if(a === 'view'){ dsView = dsView === v ? '' : v; renderThirdPartyLineItems(); if(dsView) document.getElementById('tpl-sort-bar').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      else if(a === 'trk'){ dsTrkForce = v; const z = document.getElementById('tracking-dropzone'); z.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.getElementById('tracking-file-input').click(); }
+      else dsMonth(v);
+    }));
+  }
+  // 제이엠 발주서에 넣을 줄 (직송 제외)
+  const dsMain = rows => rows.filter(l => !dsOf(l));
+  const dsOutNote = n => n > 0 ? ` · 산지 직송 ${n}줄은 빠졌습니다` : '';
+  async function dsExport(vid, share){
+    const dk = currentDateKey; if(!(await dsFresh())) return;
+    if(dk !== currentDateKey) return;
+    const nm = dsName(vid), rows = currentLineItems().filter(l => l && dsOf(l) === vid);
+    if(!rows.length){ toast(`${nm}: 이 날짜 직송 주문이 없습니다`); return; }
+    if(!tplCancelGuard(rows)) return;
+    if(!piiGuard('download', `산지 직송 발주서(${nm}) ${rows.length}건`)) return;
+    const { wb } = jmCourierBook(rows, false), name = `${nm.replace(/[\\/:*?"<>|]/g, ' ')}_직송발주서_${(getDeliveryDateLabel() || currentDateKey).replace(/-/g, '')}.xls`;
+    if(!share){ XLSX.writeFile(wb, name); toast(`${nm} 직송 발주서(${rows.length}줄)가 다운로드되었습니다`); return; }
+    const r = await shareFileOrDownload(new Blob([XLSX.write(wb, { bookType: 'biff8', type: 'array' })], { type: 'application/vnd.ms-excel' }), name, `${nm} 직송 발주서`);
+    if(r === 'shared') toast(`${nm} 직송 발주서(${rows.length}줄)를 공유했습니다`); else if(r === 'download') toast(`직송 발주서를 내려받았습니다(${name}) — 카톡 대화창으로 끌어다 놓으면 보내집니다`);
+  }
+  // 월별 직송 수량 (업체 정산용 · 고객 정보 없음)
+  function dsMonthRows(vid, ym){
+    const m = new Map();
+    Object.keys(thirdPartyLineItems || {}).filter(d => d.startsWith(ym + '-') && d !== HOLD_DK).sort().forEach(d => (thirdPartyLineItems[d] || []).forEach(l => {
+      if(!l || dsOf(l, d) !== vid) return;
+      const kind = l.sampleKey ? '샘플' : isResendLine(l) ? '재발송' : '주문', k = [d, l.company, l.itemId, kind].join('|');
+      const x = m.get(k) || { d, co: l.company, it: itemNameById(l.itemId), kind, o: new Map(), q: 0 }; x.q = Math.round((x.q + (Number(l.qty) || 0)) * 100) / 100;
+      const h = tplHoldKey(l); x.o.set(h, x.o.get(h) !== false && !!String(l.trackingNo || '').trim()); m.set(k, x);
+    }));
+    return [...m.values()].map(x => [x.d, x.co, x.it, x.kind, x.o.size, x.q, [...x.o.values()].filter(v => !v).length]);
+  }
+  function dsMonth(vid){
+    const w = document.createElement('div'), nm = dsName(vid);
+    w.innerHTML = '<label style="font-size:13px;">월 <input type="month" data-m></label><div data-out style="margin-top:10px;max-height:55vh;overflow:auto;"></div><div class="sub" style="margin:8px 0 0;">납품일 기준입니다. 고객 정보는 들어가지 않습니다. 보관 기간이 지난 주문은 나오지 않으니 매달 받아 두세요.</div>';
+    const inp = w.querySelector('[data-m]'), out = w.querySelector('[data-out]'), H = ['납품일', '판매처', '품목', '구분', '주문 건수', '수량', '송장 없는 건수']; let rows = [];
+    const tot = () => ['합계', '', '', '', rows.reduce((s, r) => s + r[4], 0), Math.round(rows.reduce((s, r) => s + r[5], 0) * 100) / 100, rows.reduce((s, r) => s + r[6], 0)];
+    const draw = () => { rows = /^\d{4}-\d{2}$/.test(inp.value) ? dsMonthRows(vid, inp.value) : []; out.innerHTML = rows.length ? `<table class="mat-t" style="width:100%;"><thead><tr>${H.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.concat([tot()]).map((r, i) => `<tr${i === rows.length ? ' style="font-weight:800;"' : ''}>${r.map(c => `<td>${escapeHtml(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<div class="empty">이 달 직송 주문이 없습니다.</div>'; };
+    inp.value = currentDateKey.slice(0, 7); inp.addEventListener('change', draw); draw();
+    pgModal(`📊 ${nm} · 월별 직송 수량`, w, [{ text: '닫기', fn: c => c() }, { text: '엑셀 다운로드', primary: true, fn: () => {
+      if(!rows.length){ toast('이 달 직송 주문이 없습니다'); return; }
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H, ...rows, tot()]), '직송수량'); XLSX.writeFile(wb, `${nm.replace(/[\\/:*?"<>|]/g, ' ')}_직송수량_${inp.value.replace('-', '')}.xlsx`);
+    } }]);
+  }
+  // 설정: 직송 업체(이름 · 택배사)와 품목
+  async function dsSettings(){
+    if(!dsCan()){ toast('발주자동화 전체 권한이 있어야 바꿀 수 있습니다'); return; }
+    if(!(await dsFresh())) return;
+    const base = JSON.stringify(DS), today = getTodayKey(), T = '9999-12-31';
+    let L = dsActive().map(v => ({ id: v.id, name: v.name, cour: v.cour, items: Object.keys(DS.items).filter(id => dsVendor(id, T) === v.id) }));
+    if(!L.length) L = [{ id: cryptoId(), name: '', cour: '', items: [] }];
+    const w = document.createElement('div');
+    w.innerHTML = `<div class="sub" style="margin:0 0 10px;">여기에 넣은 품목은 <b>제이엠 발주서 · 생산 · 재고에서 빠지고</b> 직송 업체 발주서로 따로 나갑니다. 3PL 개별 주문(택배)에만 적용되고, 일반 거래처 발주는 그대로입니다.</div><div data-list style="display:grid;gap:10px;max-height:52vh;overflow:auto;"></div><div style="margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;"><button type="button" class="btn-ghost small-btn" data-add>＋ 직송 업체 추가</button><label style="font-size:13px;">바꾼 품목 적용 시작 날짜 <input type="date" data-from value="${today}"></label><span class="sub" style="margin:0;">이 날짜(납품일)부터 적용되고, 그 전 날짜는 바뀌지 않습니다</span></div>`;
+    const list = w.querySelector('[data-list]');
+    const draw = () => {
+      const used = new Set(L.flatMap(v => v.items)), opts = dict.filter(d => !used.has(d.id)).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko')).map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+      list.innerHTML = L.map((v, i) => `<div style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><input type="text" data-n="${i}" value="${escapeHtml(v.name)}" placeholder="직송 업체 이름" style="width:180px;"><label style="font-size:13px;">택배사 <select data-c="${i}"><option value="">(선택)</option>${Object.entries(DS_COUR).map(([k, n]) => `<option value="${k}"${v.cour === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label><button type="button" class="btn-ghost small-btn" data-x="${i}" style="margin-left:auto;">업체 삭제</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">${v.items.map(id => `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#ecfccb;font-size:13px;">${escapeHtml(itemNameById(id) || '(삭제된 품목)')}<button type="button" data-ri="${escapeHtml(id)}" data-i="${i}" title="빼기" style="border:0;background:none;cursor:pointer;">✕</button></span>`).join('') || '<span class="sub" style="margin:0;">품목 없음</span>'}<select data-ai="${i}" style="max-width:240px;"><option value="">＋ 품목 추가</option>${opts}</select></div></div>`).join('');
+      list.querySelectorAll('[data-n]').forEach(e => e.addEventListener('input', () => { L[+e.dataset.n].name = e.value; }));
+      list.querySelectorAll('[data-c]').forEach(e => e.addEventListener('change', () => { L[+e.dataset.c].cour = e.value; }));
+      list.querySelectorAll('[data-x]').forEach(e => e.addEventListener('click', () => { L.splice(+e.dataset.x, 1); draw(); }));
+      list.querySelectorAll('[data-ri]').forEach(e => e.addEventListener('click', () => { const v = L[+e.dataset.i]; v.items = v.items.filter(id => id !== e.dataset.ri); draw(); }));
+      list.querySelectorAll('[data-ai]').forEach(e => e.addEventListener('change', () => { if(e.value){ L[+e.dataset.ai].items.push(e.value); draw(); } }));
+    };
+    draw(); w.querySelector('[data-add]').addEventListener('click', () => { L.push({ id: cryptoId(), name: '', cour: '', items: [] }); draw(); });
+    let busy = false;
+    pgModal('🚜 산지 직송 설정', w, [{ text: '닫기', fn: c => c() }, { text: '저장', primary: true, fn: async c => {
+      if(busy) return;
+      const use = L.filter(v => v.name.trim() || v.items.length), from = w.querySelector('[data-from]').value, names = use.map(v => v.name.trim());
+      if(names.some(n => !n)){ toast('직송 업체 이름을 적어 주세요'); return; }
+      if(new Set(names).size !== names.length){ toast('이름이 같은 직송 업체가 있습니다'); return; }
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(from)){ toast('적용 시작 날짜를 골라 주세요'); return; }
+      const want = {}; use.forEach(v => v.items.forEach(id => { want[id] = v.id; }));
+      const next = JSON.parse(base), chg = [...new Set([...Object.keys(next.items), ...Object.keys(want)])].filter(id => dsVendor(id, T) !== (want[id] || ''));
+      if(chg.length && from < today && !confirm(`적용 시작 날짜가 지난 날짜(${from})입니다.\n그날부터의 생산 수량과 자동 이월 재고에서도 이 품목의 3PL 주문이 빠집니다.\n\n그대로 저장할까요?`)) return;
+      next.vendors.forEach(v => { if(!use.some(x => x.id === v.id)) v.off = true; });
+      use.forEach(v => { const o = next.vendors.find(x => x.id === v.id), n = { id: v.id, name: v.name.trim(), cour: v.cour }; if(o){ Object.assign(o, n); delete o.off; } else next.vendors.push(n); });
+      chg.forEach(id => { next.items[id] = (next.items[id] || []).filter(e => e.from < from).concat([{ from, v: want[id] || '' }]); });
+      busy = true;
+      try{
+        if(await dsLoad() || dsErr){ if(!dsErr) dsRedraw(); toast(dsErr ? '서버에서 확인하지 못해 저장하지 않았습니다' : '그 사이 다른 직원이 설정을 바꿨습니다 — 창을 닫고 다시 열어 주세요', { error: true }); return; }
+        await window.storage.set(DS_KEY, JSON.stringify(next), true); dsSet(next);
+        try{ writeLog('settings', `산지 직송 설정: ${use.map(v => v.name.trim() + '(' + v.items.map(itemNameById).join(', ') + ')').join(' / ') || '없음'}`); }catch(e){}
+        dsRedraw(); c(); toast(chg.length ? `저장했습니다 — ${shortDate(from)} 납품분부터 적용됩니다` : '저장했습니다');
+      }catch(e){ console.error(e); toast('저장하지 못했습니다. 인터넷 연결을 확인해 주세요', { error: true }); }finally{ busy = false; }
+    } }]);
+  }
+  { const b = document.getElementById('ds-set-btn'); if(b) b.addEventListener('click', () => dsSettings().catch(e => { console.error(e); toast('설정 창을 열지 못했습니다'); }));
+    const s = document.getElementById('tpl-src'); if(s) s.addEventListener('change', () => { dsView = s.value; renderThirdPartyLineItems(); }); }
+  // 송장 파일의 출고처: 주문번호가 가장 많이 맞는 곳을 자동으로 고르고, 같으면 직접 고르게 함
+  function dsTrkDetect(){
+    const box = document.getElementById('tracking-src-box'), sel = document.getElementById('tracking-src'); if(!box || !sel) return;
+    const all = currentLineItems().filter(Boolean), vs = DS.vendors.filter(v => !v.off || all.some(l => dsOf(l) === v.id));
+    box.style.display = vs.length ? '' : 'none';
+    sel.innerHTML = '<option value="?">(골라 주세요)</option><option value="">제이엠(3PL)</option>' + vs.map(v => `<option value="${escapeHtml(v.id)}">🚜 ${escapeHtml(v.name)}</option>`).join('');
+    if(!vs.length){ sel.value = ''; return; }
+    if(dsTrkForce && vs.some(v => v.id === dsTrkForce)){ sel.value = dsTrkForce; dsTrkForce = ''; dsTrkTouched = true; return; }
+    dsTrkForce = '';
+    const oc = letterToIndex(document.getElementById('tracking-orderno-col').value), st = (parseInt(document.getElementById('tracking-start-row').value, 10) || 2) - 1;
+    const nos = new Set((uploadedTrackingData || []).slice(st).map(r => cleanCell((r || [])[oc])).filter(Boolean)), hit = {};
+    all.forEach(l => { const n = [l.orderNo, l.internalOrderNo].find(x => x && nos.has(x)); if(n){ const s = dsOf(l); (hit[s] = hit[s] || new Set()).add(n); } });
+    const c = Object.entries(hit).map(([s, x]) => [s, x.size]).sort((a, b) => b[1] - a[1]);
+    sel.value = !c.length ? '' : c[1] && c[1][1] === c[0][1] ? '?' : c[0][0];
+  }
+  { const s = document.getElementById('tracking-src'); if(s) s.addEventListener('change', () => { dsTrkTouched = true; });
+    const o = document.getElementById('tracking-orderno-col'); if(o) o.addEventListener('change', () => { if(!dsTrkTouched) dsTrkDetect(); }); }
   // ══════════════════ 🏢 업체 발주 링크 (12/23) ══════════════════
   //  업체는 vendor.html 에서 자기 아이디로 로그인해 발주서를 올림 → 서버 표 vendor_uploads → 그 발송 날짜의 받은 발주서에 업체가 골라진 채로 보임
   //  불러오면 imported_at 을 적고(업체 화면 '접수 완료'), 운송장번호가 붙으면 행 번호별로 tracking 에 적음(업체 화면에 자동 표시)
@@ -16648,6 +16849,7 @@ function mnShow(id, keepScroll) {
       }
     }
     wrap.dataset.headerKey = headerKey;
+    dsTrkTouched = false; dsTrkDetect();
   }
 
   // 설정 저장 버튼
@@ -18277,7 +18479,7 @@ function mnShow(id, keepScroll) {
           if(left > 0){ existingLines.set(dk, left - 1); dupSkipped++; return; }
         }
         const internalOrderNo = getNextInternalOrderNo(); // one per order line (옵션 코드가 여러 품목이면 품목마다 1개)
-        const boxQtys = splitIntoBoxes(line.qty); // only splits if qty > 8
+        const boxQtys = dsVendor(line.itemId, currentDateKey) ? [line.qty] : splitIntoBoxes(line.qty); // only splits if qty > 8 (산지 직송은 업체가 포장하므로 나누지 않음)
         boxQtys.forEach((boxQty, boxIdx)=>{
           newRows.push({
             id: cryptoId(),
@@ -18392,8 +18594,10 @@ function mnShow(id, keepScroll) {
     const recipColIdx  = letterToIndex(document.getElementById('tracking-recipient-col').value || '');
     const addrColIdx   = letterToIndex(document.getElementById('tracking-address-col').value || '');
     const startRow     = parseInt(document.getElementById('tracking-start-row').value, 10) || 2;
+    const trkSrc = document.getElementById('tracking-src').value;
+    if(trkSrc === '?'){ toast('이 송장이 제이엠 것인지 직송 업체 것인지 [이 송장의 출고처]에서 골라 주세요', { error: true }); return; }
 
-    const rows = currentLineItems();
+    const rows = currentLineItems().filter(l => dsOf(l) === trkSrc);   // 고른 출고처의 주문만 (함께 산 주문의 다른 쪽 줄에 번호가 들어가지 않게)
 
     // 주문번호가 중복인지 확인
     const orderNoCounts = {};
@@ -18514,7 +18718,7 @@ function mnShow(id, keepScroll) {
     saveLineItems();
     renderThirdPartyLineItems();
     renderDeliveryCount();
-    toast(`운송장번호 ${matched}건 매칭 완료${already ? ` · 이미 들어 있음 ${already}건` : ''}${other ? ` · 다른 운송장이 이미 있어 그대로 둠 ${other}건` : ''}${unmatched ? ` · ${unmatched}건은 주문번호를 찾지 못함 (예: ${missNos.join(', ')})` : ''}`, unmatched ? { error: true } : undefined);
+    toast(`${trkSrc ? dsName(trkSrc) + ' 직송 · ' : ''}운송장번호 ${matched}건 매칭 완료${already ? ` · 이미 들어 있음 ${already}건` : ''}${other ? ` · 다른 운송장이 이미 있어 그대로 둠 ${other}건` : ''}${unmatched ? ` · ${unmatched}건은 주문번호를 찾지 못함 (예: ${missNos.join(', ')})` : ''}`, unmatched ? { error: true } : undefined);
   });
 
   // 샘플 택배·재발송은 발주 수량(매출)에 없는 실물 → 제이엠 파일로 실적을 등록할 때도 합계에 넣지 않음 (12/23: 샘플이 '다름달음' 발주로 한 번 더 잡히던 것)
@@ -18805,7 +19009,7 @@ function mnShow(id, keepScroll) {
   });
 
   document.getElementById('export-delivery-count-btn').addEventListener('click', ()=>{
-    const allRows = currentLineItems().filter(r=> r.trackingNo && r.trackingNo.trim() && !isResendLine(r));   // 재발송 택배 제외
+    const allRows = currentLineItems().filter(r=> r.trackingNo && r.trackingNo.trim() && !isResendLine(r) && !dsOf(r));   // 재발송 택배 제외
     if(allRows.length === 0){ toast('운송장번호가 매칭된 주문이 없습니다'); return; }
 
     const dateLabel = getDeliveryDateLabel() || currentDateKey;
@@ -19081,7 +19285,7 @@ function mnShow(id, keepScroll) {
     const lineItems = thirdPartyLineItems[dateKey] || [];
     const feeItemsBySize = {};
     deliveryFeeItems.forEach(fi=>{ feeItemsBySize[fi.size] = fi; });
-    const trackingSet = buildTrackingSetByCompany(lineItems.filter(r=> r.trackingNo && r.trackingNo.trim() && !r.sampleKey && !isResendLine(r)));   // 샘플 택배비는 자가사용 엑셀로
+    const trackingSet = buildTrackingSetByCompany(lineItems.filter(r=> r.trackingNo && r.trackingNo.trim() && !r.sampleKey && !isResendLine(r) && !dsOf(r, dateKey)));   // 샘플 택배비는 자가사용 엑셀로
     const feeCountByCompany = {};
     Object.entries(trackingSet).forEach(([companyName, trackMap])=>{
       feeCountByCompany[companyName] = {};
@@ -19805,7 +20009,7 @@ function mnShow(id, keepScroll) {
   // 택배비 건수(업체·사이즈별) — 이카운트 매출입력과 같은 방식
   function stmFeeCounts(){
     const out = {};
-    const tracked = currentLineItems().filter(r => r.trackingNo && r.trackingNo.trim() && !isResendLine(r));   // 재발송 택배는 원래 발주에서 이미 청구
+    const tracked = currentLineItems().filter(r => r.trackingNo && r.trackingNo.trim() && !isResendLine(r) && !dsOf(r));   // 재발송 택배는 원래 발주에서 이미 청구
     Object.entries(buildTrackingSetByCompany(tracked)).forEach(([cn, trackMap]) => {
       out[cn] = {};
       trackMap.forEach(({ size }) => { out[cn][size] = (out[cn][size] || 0) + 1; });
@@ -21266,7 +21470,8 @@ function mnShow(id, keepScroll) {
         outRows.forEach((row, idx)=>{
           if(idx < startRow - 1 || !trackingStrByRowIdx[idx]) return;
           while(row.length <= cIdx) row.push('');
-          row[cIdx] = courierName;
+          const dl = rows.find(r => r.trackingNo && r.sourceRowIndex != null && Number(r.sourceRowIndex) === idx && (batch.batchId ? r.sourceBatchId === batch.batchId : batchIdx === 0) && dsOf(r, dk)), dc = dl && (DS.vendors.find(v => v.id === dsOf(dl, dk)) || {}).cour;
+          row[cIdx] = (dc && DS_COUR[dc]) || courierName;
         });
       }
 
@@ -21315,8 +21520,9 @@ function mnShow(id, keepScroll) {
   }
   window.shareFileOrDownload = shareFileOrDownload;
   document.getElementById('share-courier-form-btn').addEventListener('click', async ()=>{
-    const all = currentLineItems();
-    if(all.length === 0){ toast('3PL 개별 주문 건이 없습니다'); return; }
+    if(!(await dsFresh())) return;
+    const every = currentLineItems(), all = dsMain(every);
+    if(all.length === 0){ toast(every.length ? '제이엠으로 보낼 주문이 없습니다 (모두 산지 직송)' : '3PL 개별 주문 건이 없습니다'); return; }
     if(!piiGuard('download', '제이엠로지스 발주서 공유')) return;
     const ids = new Set(Array.from(document.querySelectorAll('.detail-row-check:checked')).map(cb => cb.dataset.id));
     let rows = all, extra = false;
@@ -21328,7 +21534,7 @@ function mnShow(id, keepScroll) {
     const { wb, name } = jmCourierBook(rows, extra);
     const blob = new Blob([XLSX.write(wb, { bookType: 'biff8', type: 'array' })], { type: 'application/vnd.ms-excel' });
     const r = await shareFileOrDownload(blob, name, '제이엠로지스 발주서');
-    if(r === 'shared') toast(`발주서(${rows.length}건)를 공유했습니다`);
+    if(r === 'shared') toast(`발주서(${rows.length}건)를 공유했습니다${dsOutNote(every.length - all.length)}`);
     else if(r === 'download'){
       const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
       toast(mobile
@@ -21338,9 +21544,10 @@ function mnShow(id, keepScroll) {
   });
 
   // 첨부해주신 제이엠로지스 발주서 양식 그대로, 오늘 3PL 전체 개별 주문을 담아 .xls로 다운로드
-  document.getElementById('export-courier-form-btn').addEventListener('click', ()=>{
-    const rows = currentLineItems();
-    if(rows.length === 0){ toast('3PL 개별 주문 건이 없습니다'); return; }
+  document.getElementById('export-courier-form-btn').addEventListener('click', async ()=>{
+    if(!(await dsFresh())) return;
+    const every = currentLineItems(), rows = dsMain(every);   // 산지 직송 줄은 직송 발주서로
+    if(rows.length === 0){ toast(every.length ? '제이엠으로 보낼 주문이 없습니다 (모두 산지 직송)' : '3PL 개별 주문 건이 없습니다'); return; }
     if(!tplCancelGuard(rows)) return;
     if(!piiGuard('download', '택배사 발주서 ' + rows.length + '건')) return;
     const senderName = document.getElementById('sender-name').value.trim();
@@ -21359,15 +21566,17 @@ function mnShow(id, keepScroll) {
     XLSX.utils.book_append_sheet(wb, ws, 'Sheet');
     const dateLabel = (getDeliveryDateLabel() || currentDateKey).replace(/-/g,'');
     XLSX.writeFile(wb, `제이엠로지스_발주서_${dateLabel}.xls`);
-    toast('택배사 발주서(.xls)가 다운로드되었습니다');
+    toast(`택배사 발주서(.xls)가 다운로드되었습니다${dsOutNote(every.length - rows.length)}`);
   });
 
   // 선택 건만 발주서
-  document.getElementById('export-courier-selected-btn').addEventListener('click', ()=>{
+  document.getElementById('export-courier-selected-btn').addEventListener('click', async ()=>{
     const checked = Array.from(document.querySelectorAll('.detail-row-check:checked'));
     if(checked.length === 0){ toast('개별 주문 리스트에서 출력할 주문을 먼저 체크해주세요'); return; }
     const selectedIds = new Set(checked.map(cb=>cb.dataset.id));
-    const rows = currentLineItems().filter(r=>selectedIds.has(r.id));
+    if(!(await dsFresh())) return;
+    const picked = currentLineItems().filter(r=>selectedIds.has(r.id)), rows = dsMain(picked);
+    if(!rows.length){ toast('체크한 주문이 모두 산지 직송입니다 — 위 🚜 산지 직송 칸의 [직송 발주서 다운로드]를 쓰세요'); return; }
     if(!tplCancelGuard(rows)) return;
     if(!piiGuard('download', '택배사 발주서(선택) ' + checked.length + '건')) return;
     const senderName = document.getElementById('sender-name').value.trim();
@@ -21385,7 +21594,7 @@ function mnShow(id, keepScroll) {
     XLSX.utils.book_append_sheet(wb, ws, 'Sheet');
     const dateLabel = (getDeliveryDateLabel() || currentDateKey).replace(/-/g,'');
     XLSX.writeFile(wb, `제이엠로지스_추가발주서_${dateLabel}.xls`);
-    toast(`${rows.length}건 추가 발주서가 다운로드되었습니다`);
+    toast(`${rows.length}건 추가 발주서가 다운로드되었습니다${dsOutNote(picked.length - rows.length)}`);
   });
 
   // ── 반품/환불 기능 ──
@@ -28111,7 +28320,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
     //  줄 합계가 발주 수량과 다르면(줄이 빠졌거나 따로 수정한 경우) 예전처럼 3PL 줄에 합쳐 둠
     function ppParcelEntries(name){
       if(!dateKey) return false;
-      const lines = ((thirdPartyLineItems || {})[dateKey] || []).filter(l => l && l.company === name && l.itemId && Number(l.qty) > 0);
+      const lines = ((thirdPartyLineItems || {})[dateKey] || []).filter(l => l && l.company === name && l.itemId && Number(l.qty) > 0 && !dsOf(l, dateKey));
       if(!lines.length) return false;
       const r2 = v => Math.round(v * 100) / 100, tot = {}, o = orders[name] || {};
       lines.forEach(l => { tot[l.itemId] = r2((tot[l.itemId] || 0) + Number(l.qty)); });
@@ -28177,6 +28386,7 @@ ALTER TABLE sorting_shipment ADD COLUMN IF NOT EXISTS sku_name text;`;
         // 오늘 생산분과 전일 생산분(재고 사용)은 줄을 나눠 재고 사용량을 알 수 있게 함
         if(/택배/.test(r.ship_method || '') && (!i.fromStock || i.shown)){   // 택배 발송 샘플 → 3PL 줄에 합침 (3PL 출고 집계·택배사 발주서에도 '샘플(택배)'로 들어감)
           const d1 = dict.find(x => x.id === i.skuId), q1 = Number(i.packs) || 0; if(!d1 || q1 <= 0) return;
+          if(dsVendor(i.skuId, r.ship_at ? sampleDayKey(r.ship_at) : dateKey)) return;   // 산지 직송 택배 샘플은 우리가 만들지 않음
           const sd1 = r.ship_at && dateKey ? sampleDayKey(r.ship_at) : '', later = !i.fromStock && sd1 > dateKey ? sd1 : '';   // 오늘 생산 · 나중 출고 (12/30): 오늘 3PL 줄과 섞지 않음
           const sgp = sampleGroupOf(r, false), pkey = '#smpp:' + sgp.key + (later ? '@' + later : '');
           let te = entries.find(e => e.parcel && e.planKey === pkey);
