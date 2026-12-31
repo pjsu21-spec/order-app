@@ -3715,6 +3715,7 @@
 
 <details><summary>API 주문을 지우고 다시 받기</summary>
 <p>옵션 코드를 등록하지 않아 품목이 비어 있으면, 개별 주문 리스트의 품목 칸에서 바로 골라도 됩니다. 처음부터 다시 받으려면 그 업체 발주를 삭제하고 옵션 코드를 등록한 뒤, 받은 발주서의 <span class="mn-b">↩ 다시 받기</span>를 눌러 불러옵니다. 최근 7일에 불러온 발송 전 주문만 됩니다.</p>
+<p>주문에 <b>확인되지 않은 옵션 코드</b>가 있으면 불러오기 전에 멈추고 코드를 알려 줍니다. 기준정보 › 온라인 › 옵션 코드에서 품목과 팩 수를 넣고 <span class="mn-b">저장(확인)</span>한 뒤 다시 불러오세요. 그립은 코드 끝에 <b>-GRIP</b>이 있든 없든 같은 코드로 봅니다.</p>
 <p>옵션 코드를 나중에 등록했으면 3PL 출고 집계 위쪽의 <span class="mn-b">🔄 옵션 구성으로 다시 맞추기</span>로 이미 불러온 미매칭 주문에 바로 적용할 수 있습니다.</p>
 <p>주문 하나가 어디 있는지 모를 때는 개별 주문 리스트의 <span class="mn-b">🔎 주문 찾기</span>에 주문번호를 넣으세요. 발주서에 없는 발송 전 API 주문은 <span class="mn-b">받은 발주서로 되살리기</span>로 다시 불러옵니다.</p>
 <p>API 사용 시작을 누르기 전에 들어온 주문은 <span class="mn-b">📥 사용 시작 전 주문 가져오기</span>를 눌러 필요한 것만 체크해 가져옵니다(최근 3일).</p>
@@ -8847,6 +8848,15 @@ function mnShow(id, keepScroll) {
   let onlineCodes = { v: 1, codes: {} };
   const OPT_CODE_RE = /^(?=.*[A-Za-z])[A-Za-z0-9][A-Za-z0-9_.\-]{1,39}$/;   // 영문이 하나 이상 있는 영문·숫자 코드 (숫자뿐인 건 마켓 번호로 봄)
   const isOptCode = v => OPT_CODE_RE.test(String(v || '').trim());
+  // 코드 → 등록된 구성. 그립은 연동 프로그램이 코드 끝의 '-GRIP'을 떼고 보내므로 'DBT750-4'와 'DBT750-4-GRIP'을 같은 코드로 봄 (12/31: 4팩이 1팩으로 들어감)
+  //  확인된 코드를 먼저 씀 · 돌려줌: { key: 쓴 코드, e: 등록 내용 또는 null }
+  function ocFind(company, code){
+    const C = onlineCodes.codes || {}, k = String(code || '').trim().toUpperCase(), e = C[k] || null;
+    if(!k || (e && e.status === 'ok')) return { key: k, e };
+    let grip = /그립|grip/i.test(company || ''); try{ grip = grip || apiCoOf('grip') === company; }catch(x){ /* 이름으로만 */ }
+    if(grip){ const a = /-GRIP$/.test(k) ? k.slice(0, -5) : k + '-GRIP', x = C[a]; if(x && x.status === 'ok') return { key: a, e: x }; }
+    return { key: k, e };
+  }
   async function onlineCodesSave(mutate){
     let cur = { v: 1, codes: {} };
     try{ const r = await window.storage.get('online-option-codes', true); const v = r && r.value ? JSON.parse(r.value) : null; if(v && v.codes) cur = v; }catch(e){ throw new Error('최신 옵션 코드를 읽지 못했습니다'); }
@@ -16519,6 +16529,8 @@ function mnShow(id, keepScroll) {
     if(of && typeof of === 'object'){ ofMerge(of); kvMergeBase.orig = ofSnap(of); }
     if(tp && typeof tp === 'object'){ try{ await piiLoad(); }catch(e){ /* 가린 값으로 */ } Object.keys(tp).forEach(d => { if(Array.isArray(tp[d])) tp[d].forEach(l => piiApply(l, d)); }); const sn = kvSnapList(tp); kvMergeLines(tp); kvMergeBase.lines = sn; piiApplyAll(); }
     if(fp && typeof fp === 'object') uploadFingerprints = fp;
+    // 다른 PC에서 방금 등록·수정한 옵션 코드도 바로 쓰게 (12/31)
+    { const [oc, op] = await Promise.all([read('online-option-codes'), read('online-products')]); if(oc && oc.codes) onlineCodes = oc; if(op && op.map) onlineProducts = op; }
     udSyncAt = Date.now();
     try{ renderThirdPartyAggTable(); renderThirdPartyLineItems(); }catch(e){ /* 화면 갱신은 부가 */ }
   }
@@ -16601,18 +16613,18 @@ function mnShow(id, keepScroll) {
     const dso = !optCell && !oiCell ? splitDetailOption(itemTextRaw) : null;
     const optText = optRaw || oiCell || (dso ? dso.code : '');
     const prodName = dso ? dso.name : itemTextRaw;
-    let prodNo = '', okey = '', oe = null;
+    let prodNo = '', okey = '', oe = null, codeKey = '';
     const setQ = parseFloat(qtyRaw) > 0 ? parseFloat(qtyRaw) : 1;
     // 기준정보 › 온라인: 확인된 옵션이면 그 구성으로 (옵션 글자 읽은 결과 대신)
     if(c.onDirect && (codeVal || optText || c.prodNoIdx >= 0)){
       prodNo = c.prodNoIdx >= 0 ? cleanCell(row[c.prodNoIdx]) : ''; okey = onlineKeyOf(prodNo, prodName, optText);
-      oe = codeVal ? (onlineCodes.codes || {})[codeVal.toUpperCase()] || null : onlineEntry(companyName, okey);
+      if(codeVal){ const f = ocFind(companyName, codeVal); oe = f.e; codeKey = f.key; } else oe = onlineEntry(companyName, okey);
       if(oe && oe.status === 'ok' && (oe.comp || []).some(x => x.itemId && Number(x.packs) > 0)){
         orderLines = oe.comp.filter(x => x.itemId && Number(x.packs) > 0).map(x => ({ itemText: itemNameById(x.itemId) || itemTextRaw, itemId: x.itemId, qty: Math.round(Number(x.packs) * setQ * 100) / 100 }));
         lineSrc = 'conf';
       }
     }
-    return { orderLines, lineSrc, codeVal, optRaw, optText, prodNo, okey, oe, setQ, prodName };
+    return { orderLines, lineSrc, codeVal, codeKey, optRaw, optText, prodNo, okey, oe, setQ, prodName };
   }
   // ── 주문번호 칸이 비어 있는 3PL 파일 (12/28 토마스트레이딩): 주문번호 대신 받는 분·품목·수량으로 이미 넣은 주문인지 봄 ──
   //  같은 분이 다른 날 같은 상품을 또 주문할 수 있어 날짜별로만 비교: 같은 출고일 = 겹치는 줄을 뺌 / 다른 날짜 = 파일 전체가 같을 때만 '이미 불러온 파일'
@@ -16760,6 +16772,7 @@ function mnShow(id, keepScroll) {
           lastToast = ''; udSyncAt = Date.now();   // 방금 최신 자료로 맞췄으므로 그대로 진행
           apply.click();
           if(apply.textContent === '그래도 불러오기'){ resetDupConfirm(); res.push({ x, co, ok: false, why: '같은 내용 파일을 이미 불러옴 (건너뜀)' }); continue; }
+          if(ocStop){ res.push({ x, co, ok: false, why: '확인되지 않은 옵션 코드: ' + ocStop.map(o => o.code + (o.read ? '' : ' (구성을 못 읽음)')).join(', ') + ' — 🗂 기준정보 › 온라인 › 옵션 코드에서 확인한 뒤 다시 불러오세요' }); ocStop = null; continue; }
           ibMarkDone(x.file); ibChk.set(x.key, false);
           res.push({ x, co, ok: true, why: lastToast });
           await new Promise(r => setTimeout(r, 150));
@@ -18337,7 +18350,34 @@ function mnShow(id, keepScroll) {
   );
 
   document.getElementById('upload-apply-btn').addEventListener('click', uploadApply);
+  // ── 확인되지 않은 옵션 코드가 있으면 불러오기 전에 멈춤 (12/31) — 예전엔 상품명으로 찾아 1팩으로 넣고 나중에 알렸음 ──
+  let ocStop = null, ocPass = null;   // ocStop: 방금 멈춘 까닭(한 번에 불러오기 결과에 씀) · ocPass: [이대로 불러오기]를 누른 자료
+  function ocUnconfirmed(company, aoa, startRow, idx){
+    const out = new Map(); if(!isOnlineDirect(company)) return out;
+    const hdr = aoa[findHeaderRowIdx(aoa, startRow)] || [], col = (f, ...no) => { const i = headerColumnFor(f, hdr); return i >= 0 && !no.includes(i) ? i : -1; };
+    const c = { idx, optInfoIdx: col('optionInfo', idx.optionCode, idx.item), prodNoIdx: col('productNo', idx.item, idx.orderNo), sellerCodeIdx: headerColumnFor('sellerCode', hdr), onDirect: true };
+    const have = existingOrderLineCounts(company);   // 이미 똑같이 들어간 주문 줄은 다시 묻지 않음 (수량이 다르면 새 줄로 들어가므로 물어봄)
+    aoa.slice(startRow - 1).forEach(row => {
+      row = row || []; if(row.every(v => v == null || String(v).trim() === '')) return;
+      const no = idx.orderNo >= 0 ? cleanCell(row[idx.orderNo]) : '', who = idx.recipientName >= 0 ? cleanCell(row[idx.recipientName]) : '';
+      const R = tplRowLines(company, row, c); if(!R.codeVal || !R.orderLines.length || R.lineSrc === 'conf') return;
+      if(no && R.orderLines.every(l => have.get(orderLineKey(company, no, l.itemText, who, l.qty)) > 0)) return;
+      const k = R.codeVal.toUpperCase(), read = R.lineSrc !== 'name' && R.lineSrc !== 'unparsed' && R.orderLines.every(l => l.itemId), x = out.get(k) || { code: k, name: R.prodName, option: R.optText, n: 0, read: true, comp: '' };
+      x.n++; if(!read) x.read = false; else if(!x.comp) x.comp = R.orderLines.map(l => itemNameById(l.itemId) + ' ' + Math.round(l.qty / R.setQ * 100) / 100 + '팩').join(' + ');
+      out.set(k, x);
+    });
+    return out;
+  }
+  function ocStopShow(company, list){
+    const d = document.createElement('div'), all = list.every(x => x.read); d.style.cssText = 'font-size:13px;max-height:64vh;overflow:auto;';
+    d.innerHTML = '<div style="margin:0 0 8px;"><b>' + escapeHtml(company) + '</b> 주문은 아직 넣지 않았습니다. 아래 코드의 품목 구성이 확인되지 않아 팩 수가 틀릴 수 있습니다.</div>' +
+      '<table class="mat-t" style="width:100%;"><thead><tr><th>옵션 코드</th><th>상품 / 옵션</th><th>주문</th><th>지금 읽은 구성 (1세트)</th></tr></thead><tbody>' + list.map(x => '<tr><td style="font-family:monospace;font-weight:700;white-space:nowrap;">' + escapeHtml(x.code) + '</td><td>' + escapeHtml([x.name, x.option].filter(Boolean).join(' / ')) + '</td><td style="white-space:nowrap;">' + x.n + '건</td><td>' + (x.read ? escapeHtml(x.comp) : '<b style="color:var(--danger,#c0392b);">읽지 못함</b>') + '</td></tr>').join('') + '</tbody></table>' +
+      '<div class="sub" style="margin:8px 0 0;">🗂 기준정보 › 온라인 › 옵션 코드에서 품목과 팩 수를 넣고 <b>[저장(확인)]</b>한 뒤 다시 불러오세요. (목록에 없으면 [+ 새 옵션 코드])' + (all ? '<br>위 구성이 모두 맞으면 [이대로 불러오기]를 눌러도 됩니다.' : '') + '</div>';
+    const src = uploadedSheetData;
+    pgModal('⚠ 확인되지 않은 옵션 코드 ' + list.length + '개', d, [{ text: '닫기', primary: !all, fn: c => c() }].concat(all ? [{ text: '이대로 불러오기', primary: true, fn: c => { c(); if(uploadedSheetData !== src || document.getElementById('upload-company-select').value !== company){ toast('그 사이 파일이나 업체가 바뀌었습니다 — 다시 불러와 주세요'); return; } ocPass = src; document.getElementById('upload-apply-btn').click(); } }] : []));
+  }
   function uploadApplyRun(){
+    ocStop = null;
     const companyName = document.getElementById('upload-company-select').value;
     if(!companyName){ toast('업체를 선택해주세요'); return; }
     if(!uploadedSheetData){ toast('먼저 파일을 업로드해주세요'); return; }
@@ -18369,6 +18409,11 @@ function mnShow(id, keepScroll) {
         return;
       }
     }
+    if(isThreePl && ocPass !== uploadedSheetData){
+      const un = [...ocUnconfirmed(companyName, uploadedSheetData, startRow, idx).values()];
+      if(un.length){ ocStop = un; if(!TSD.batch) ocStopShow(companyName, un); toast('확인되지 않은 옵션 코드가 있어 불러오지 않았습니다: ' + un.map(x => x.code).join(', ')); return; }
+    }
+    ocPass = null;
     const blankOk = blankConfirmKey;
     resetDupConfirm();
 
@@ -18444,7 +18489,7 @@ function mnShow(id, keepScroll) {
           const prodNo = RL.prodNo, okey = RL.okey, oe = RL.oe, setQ = RL.setQ;
           const rowPrice = mkRowSetPrice(companyName, hdrRow, row, setQ);   // 1세트 금액 = 업체별 매출 금액 기준 (기본: 할인 후 정산 금액)
           const setPrice = rowPrice > 0 ? rowPrice : (oe && Number(oe.price) > 0 ? Number(oe.price) : 0);
-          const seenMap = codeVal ? codeSeen : onlineSeen, skey = codeVal ? codeVal.toUpperCase() : okey;
+          const seenMap = codeVal ? codeSeen : onlineSeen, skey = codeVal ? RL.codeKey || codeVal.toUpperCase() : okey;
           const sx = seenMap.get(skey) || { productNo: prodNo, productName: RL.prodName || itemTextRaw, option: optText, name: [RL.prodName || itemTextRaw, optText].filter(Boolean).join(' / '), markets: new Set(), n: 0, comp: null, price: 0 };
           sx.n++; sx.markets.add(companyName); if(setPrice > 0) sx.price = setPrice;
           if(!sx.comp && orderLines.length && orderLines.every(l => l.itemId)){ const cm = {}; orderLines.forEach(l => { cm[l.itemId] = Math.round(((cm[l.itemId] || 0) + l.qty / setQ) * 100) / 100; }); sx.comp = Object.entries(cm).map(([itemId, packs]) => ({ itemId, packs })); }
